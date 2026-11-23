@@ -1,0 +1,50 @@
+import { Route, Routes } from "react-router-dom";
+import { Navbar } from "./components/layout/Navbar";
+import { Footer } from "./components/layout/Footer";
+import { WalletProvider } from "./context/WalletContext";
+import { DonationProvider } from "./context/DonationContext";
+import { AuthProvider } from "./context/AuthContext";
+import { FamilyRegistryProvider } from "./context/FamilyRegistryContext";
+import DashboardPage from "./pages/DashboardPage";
+import FamiliesPage from "./pages/FamiliesPage";
+import LedgerPage from "./pages/LedgerPage";
+import AdminPage from "./pages/AdminPage";
+import DonatePage from "./pages/DonatePage";
+import NotFoundPage from "./pages/NotFoundPage";
+import LoginPage from "./pages/LoginPage";
+import HelpPage from "./pages/HelpPage";
+import { HelpRequestProvider } from "./context/HelpRequestContext";
+import { PayoutApprovalProvider } from "./context/PayoutApprovalContext";
+
+export default function App() {
+  return (
+    <WalletProvider>
+      <AuthProvider>
+        <FamilyRegistryProvider>
+          <DonationProvider>
+          <HelpRequestProvider>
+          <PayoutApprovalProvider>
+        <div className="flex min-h-screen flex-col">
+          <Navbar />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/families" element={<FamiliesPage />} />
+              <Route path="/ledger" element={<LedgerPage />} />
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/donate" element={<DonatePage />} />
+              <Route path="/help" element={<HelpPage />} />
+                <Route path="/login" element={<LoginPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </main>
+          <Footer />
+        </div>
+          </PayoutApprovalProvider>
+          </HelpRequestProvider>
+          </DonationProvider>
+        </FamilyRegistryProvider>
+      </AuthProvider>
+    </WalletProvider>
+  );
+}

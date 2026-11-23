@@ -1,0 +1,41 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Rust / Cargo build output — fully reproducible, never commit
+target/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+.env*
+!.env.example
+
+# Kiro IDE — ignore generated/cache files but keep project config
+.kiro/*
+!.kiro/hooks/
+!.kiro/hooks/**
+!.kiro/steering/
+!.kiro/steering/**
+!.kiro/agents/
+!.kiro/agents/**
+!.kiro/skills/
+!.kiro/skills/**

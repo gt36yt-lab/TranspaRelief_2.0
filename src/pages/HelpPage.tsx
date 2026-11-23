@@ -1,0 +1,130 @@
+import { useState, type FormEvent } from "react";
+import { ArrowRight, CheckCircle2, ClipboardList, LifeBuoy, MapPin, MessageCircle, Phone, ShieldAlert } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useHelpRequests } from "../context/HelpRequestContext";
+import { useFamilyRegistry } from "../context/FamilyRegistryContext";
+import { calamitySummary, getFamilyTotalCostPhp } from "../data/mockData";
+import { formatPhp } from "../lib/format";
+import { Badge } from "../components/ui/Badge";
+import { StampBadge } from "../components/ui/StampBadge";
+
+const REQUEST_TYPES = [
+  "Food or water",
+  "Shelter or home repair",
+  "Medical or hygiene needs",
+  "Delivery follow-up",
+  "Registration correction",
+  "Other urgent concern",
+];
+
+export default function HelpPage() {
+  const { user } = useAuth();
+  const { requests, addRequest } = useHelpRequests();
+  const { families } = useFamilyRegistry();
+  const [familyId, setFamilyId] = useState("");
+  const [requestType, setRequestType] = useState(REQUEST_TYPES[0]);
+  const [message, setMessage] = useState("");
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const signedInAsFamily = user?.role === "family";
+  const familyRecord = signedInAsFamily ? families.find((family) => family.id === familyId.trim().toUpperCase()) : undefined;
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!message.trim()) return;
+    const request = addRequest({
+      familyId: familyId.trim().toUpperCase() || "Unassigned",
+      requesterName: user?.name || "Unidentified household",
+      requestType,
+      message: message.trim(),
+    });
+    setSubmitted(request.id);
+    setMessage("");
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+      <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
+        <section>
+          <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">Family support desk</span>
+          <h1 className="mt-2 max-w-2xl font-display text-4xl font-bold text-ink-950">Help should be easy to ask for.</h1>
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-khaki-700">
+            Families affected by {calamitySummary.calamityName} can check their assistance record or send a request directly to the {calamitySummary.cityName} response team in {calamitySummary.provinceName}, {calamitySummary.countryName}. You do not need a wallet to ask for help.
+          </p>
+
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+              <LifeBuoy className="h-5 w-5 text-alert-500" />
+              <h2 className="mt-3 text-sm font-semibold text-ink-950">Need assistance?</h2>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">Send a request and include your barangay so the team can route it.</p>
+            </div>
+            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+              <ClipboardList className="h-5 w-5 text-signal-600" />
+              <h2 className="mt-3 text-sm font-semibold text-ink-950">Track your record</h2>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">Sign in as an affected family to see registered needs and delivery status.</p>
+            </div>
+            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+              <ShieldAlert className="h-5 w-5 text-verified-600" />
+              <h2 className="mt-3 text-sm font-semibold text-ink-950">Urgent danger</h2>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">For immediate safety risks, contact your barangay emergency desk first.</p>
+            </div>
+          </div>
+
+          {signedInAsFamily && (
+            <section className="mt-8 rounded-xl border border-verified-500/40 bg-verified-500/5 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-verified-700">Family access active</span>
+                  <h2 className="mt-1 font-display text-xl font-bold text-ink-950">Welcome, {user.name}</h2>
+                  <p className="mt-1 text-xs text-khaki-700">Enter your privacy-friendly family ID to view the record shared with the response team.</p>
+                </div>
+                <Badge tone="verified">Signed in</Badge>
+              </div>
+              <label className="mt-4 block text-xs font-medium text-ink-950">
+                Family ID
+                <input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 font-mono text-sm uppercase focus:border-verified-500 sm:max-w-xs" />
+              </label>
+              {familyId && !familyRecord && <p className="mt-2 text-xs text-alert-700">We could not find that demo record. Check the ID on your registration slip or send a request below.</p>}
+              {familyRecord && <div className="mt-4 border-t border-verified-500/20 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><span className="font-mono text-sm font-semibold text-ink-950">{familyRecord.alias}</span><span className="ml-2 text-xs text-khaki-600"><MapPin className="mr-1 inline h-3 w-3" />{familyRecord.barangay}</span></div>
+                  <StampBadge label={familyRecord.deliveryStatus === "in_transit" ? "In transit" : familyRecord.deliveryStatus === "delivered" ? "Delivered" : "Pending"} tone={familyRecord.deliveryStatus === "delivered" ? "verified" : familyRecord.deliveryStatus === "in_transit" ? "transit" : "pending"} />
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Registered needs</span><span className="mt-1 block text-sm font-semibold text-ink-950">{familyRecord.needs.length} items</span></div>
+                  <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Assistance value</span><span className="mt-1 block font-mono text-sm font-semibold text-ink-950">{formatPhp(getFamilyTotalCostPhp(familyRecord))}</span></div>
+                </div>
+              </div>}
+            </section>
+          )}
+        </section>
+
+        <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><MessageCircle className="h-4 w-4 text-alert-500" /> Send a help request</div>
+          <p className="mt-2 text-xs leading-relaxed text-khaki-700">Your request receives a tracking ID and is saved in this browser for the City response desk demo.</p>
+          {submitted ? (
+            <div className="mt-6 rounded-lg border border-verified-500/40 bg-verified-500/8 p-4">
+              <CheckCircle2 className="h-5 w-5 text-verified-600" />
+              <h2 className="mt-2 text-sm font-semibold text-ink-950">Request submitted</h2>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">Tracking ID: <span className="font-mono font-semibold text-ink-950">{submitted}</span>. Keep this ID for follow-up with your barangay desk.</p>
+              <p className="mt-3 text-xs font-semibold text-verified-700">{requests.filter((request) => request.status !== "resolved").length} open request(s) in this browser</p>
+              <button type="button" onClick={() => setSubmitted(null)} className="mt-4 text-xs font-semibold text-verified-700 underline underline-offset-2">Send another request</button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              {!signedInAsFamily && <label className="block text-xs font-medium text-ink-950">Family ID or name used at registration<span className="relative mt-1.5 block"><ClipboardList className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span></label>}
+              <label className="block text-xs font-medium text-ink-950">What do you need help with?<select value={requestType} onChange={(event) => setRequestType(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">{REQUEST_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label>
+              <label className="block text-xs font-medium text-ink-950">Message<span className="mt-1.5 block"><textarea required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened and where you are staying..." rows={5} className="w-full resize-none rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" /></span></label>
+              <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Submit request <ArrowRight className="h-4 w-4" /></button>
+            </form>
+          )}
+          <div className="mt-6 border-t border-paper-200 pt-4">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-khaki-600">Other ways to reach the desk</span>
+            <div className="mt-3 space-y-2 text-xs text-ink-950"><a href="tel:911" className="flex items-center gap-2 hover:text-alert-600"><Phone className="h-4 w-4 text-alert-500" /> Call 911 for immediate danger</a><span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-signal-600" /> Visit your barangay help desk</span></div>
+          </div>
+          {!signedInAsFamily && <Link to="/login" state={{ from: "/help" }} className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-verified-700 hover:text-verified-600">Sign in as an affected family <ArrowRight className="h-3.5 w-3.5" /></Link>}
+        </aside>
+      </div>
+    </div>
+  );
+}
