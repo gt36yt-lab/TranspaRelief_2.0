@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { HelpRequestReasonValue } from "../types";
+import type { HelpRequestReasonValue, IslandGroup } from "../types";
 
 export type HelpRequestStatus = "new" | "acknowledged" | "in_progress" | "resolved";
 
@@ -9,6 +9,15 @@ export interface HelpRequest {
   requesterName: string;
   requestType: HelpRequestReasonValue;
   message: string;
+  islandGroup?: IslandGroup;
+  region?: string;
+  province?: string;
+  cityMunicipality?: string;
+  barangay?: string;
+  regionPsgcCode?: string;
+  provincePsgcCode?: string;
+  cityPsgcCode?: string;
+  barangayPsgcCode?: string;
   status: HelpRequestStatus;
   createdAt: string;
 }

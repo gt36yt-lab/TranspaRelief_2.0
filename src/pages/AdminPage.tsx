@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, ClipboardCheck, Inbox, Landmark, LogOut, MessageCircle, PackageCheck, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, Inbox, Landmark, LogOut, Map, MessageCircle, PackageCheck, Send, ShieldCheck, UserPlus } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { FamilyForm } from "../components/admin/FamilyForm";
@@ -11,8 +11,9 @@ import { VerificationApprovalsPanel } from "../components/admin/VerificationAppr
 import { NeedsAssessmentPanel } from "../components/admin/NeedsAssessmentPanel";
 import { ReliefAllocationPanel } from "../components/admin/ReliefAllocationPanel";
 import { FamilyMessagesPanel } from "../components/admin/FamilyMessagesPanel";
+import { DisasterManagementPanel } from "../components/DisasterManagementPanel";
 
-type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment" | "allocations" | "messages";
+type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment" | "allocations" | "messages" | "disasters";
 
 const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "approvals", label: "User & Verification Approvals", icon: BadgeCheck },
@@ -24,6 +25,7 @@ const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "assessment", label: "Needs Assessment", icon: ClipboardCheck },
   { id: "allocations", label: "Relief Allocations", icon: PackageCheck },
   { id: "messages", label: "Family Inquiries / Messages", icon: MessageCircle },
+  { id: "disasters", label: "Disaster Management", icon: Map },
 ];
 
 export default function AdminPage() {
@@ -101,6 +103,7 @@ export default function AdminPage() {
           {tab === "assessment" && <NeedsAssessmentPanel />}
           {tab === "allocations" && <ReliefAllocationPanel />}
           {tab === "messages" && <FamilyMessagesPanel />}
+          {tab === "disasters" && <DisasterManagementPanel />}
         </div>
       </div>
     </div>

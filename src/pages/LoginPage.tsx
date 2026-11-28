@@ -3,17 +3,25 @@ import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth, type UserRole } from "../context/AuthContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
-import { KIDAPAWAN_BARANGAYS } from "../data/mockData";
+import { useDisasters } from "../context/DisasterContext";
+import { LEGACY_FAMILY_LOCATION } from "../data/philippineLocations";
 import { compressEvidenceImage } from "../lib/imageStorage";
 import type { ImpactLocation, StoredEvidenceImage } from "../types";
+import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 
 type RegistrationRole = Exclude<UserRole, "super_admin">;
 type ViewMode = "sign_in" | "register";
+type CompletePsgcLocation = PsgcLocationSelection & {
+  islandGroup: "Luzon" | "Visayas" | "Mindanao";
+  regionPsgcCode: string;
+  provincePsgcCode: string;
+  cityPsgcCode: string;
+};
 
 const ROLE_COPY: Record<UserRole, { label: string; description: string }> = {
-  donor: { label: "Donor", description: "Browse families, donate, and follow the public ledger." },
+  donor: { label: "Donor", description: "Support verified disaster campaigns and follow contribution updates." },
   family: { label: "Affected family", description: "Register your household and request support." },
-  lgu: { label: "LGU Personnel", description: "Apply for verified access to municipal response tools." },
+  lgu: { label: "LGU Personnel", description: "Apply for verified access to local response tools in your region." },
   super_admin: { label: "Super Admin", description: "Review LGU personnel and family verification applications." },
 };
 
@@ -44,6 +52,24 @@ function generatedFamilyId(existingIds: Set<string>): string {
   return familyId;
 }
 
+function assertCompletePsgcLocation(
+  location: PsgcLocationSelection,
+  requireBarangay: boolean,
+): asserts location is CompletePsgcLocation {
+  if (
+    location.islandGroup === "all"
+    || !location.region
+    || !location.province
+    || !location.cityMunicipality
+    || !location.regionPsgcCode
+    || !location.provincePsgcCode
+    || !location.cityPsgcCode
+    || (requireBarangay && (!location.barangay || !location.barangayPsgcCode))
+  ) {
+    throw new Error("Select a complete official location from the PSGC lists.");
+  }
+}
+
 export default function LoginPage() {
   const [mode, setMode] = useState<ViewMode>("sign_in");
   const [role, setRole] = useState<RegistrationRole>("donor");
@@ -56,8 +82,12 @@ export default function LoginPage() {
   const [employeeId, setEmployeeId] = useState("");
   const [employeeIdImage, setEmployeeIdImage] = useState<StoredEvidenceImage | null>(null);
   const [familyId, setFamilyId] = useState("");
-  const [barangay, setBarangay] = useState<string>(KIDAPAWAN_BARANGAYS[0]);
+  const [locationSelection, setLocationSelection] = useState<PsgcLocationSelection>({
+    ...LEGACY_FAMILY_LOCATION,
+    barangay: "Poblacion",
+  });
   const [householdSize, setHouseholdSize] = useState(4);
+  const [disasterName, setDisasterName] = useState("");
   const [impactProofImage, setImpactProofImage] = useState<StoredEvidenceImage | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +95,11 @@ export default function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const { signInDemo, signInRegistered, registerDonor, registerLgu, registerFamilyAccount } = useAuth();
   const { families, registerBeneficiary } = useFamilyRegistry();
+  const { disasters } = useDisasters();
+  const activeDisasters = disasters.filter((disaster) =>
+    disaster.status !== "Rejected" && disaster.status !== "Closed",
+  );
+  const selectedDisasterName = disasterName || activeDisasters[0]?.title || "Unspecified incident";
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -110,28 +145,48 @@ export default function LoginPage() {
     setErrorMessage(null);
     setNotice(null);
     try {
+      const selectedLocation = locationSelection;
       if (role === "donor") {
         const result = registerDonor({ name, email, walletAddress, displayNamePublic });
         if (!result.ok) throw new Error(result.error);
         setNotice("Donor account created. Your name display preference is saved on this browser.");
         navigate("/", { replace: true });
       } else if (role === "lgu") {
+        assertCompletePsgcLocation(selectedLocation, false);
         if (!employeeIdImage) throw new Error("Upload a valid government or LGU employee ID image.");
-        const result = registerLgu({ name, email, position, employeeId, employeeIdImage });
+        const result = registerLgu({
+          name, email, position, employeeId, employeeIdImage,
+          islandGroup: selectedLocation.islandGroup,
+          region: selectedLocation.region,
+          province: selectedLocation.province,
+          cityMunicipality: selectedLocation.cityMunicipality,
+          regionPsgcCode: selectedLocation.regionPsgcCode,
+          provincePsgcCode: selectedLocation.provincePsgcCode,
+          cityPsgcCode: selectedLocation.cityPsgcCode,
+        });
         if (!result.ok) throw new Error(result.error);
         setNotice("Application submitted. Your account is pending Super Admin verification.");
         navigate("/admin", { replace: true });
       } else {
+        assertCompletePsgcLocation(selectedLocation, true);
         if (!impactProofImage) throw new Error("Upload a proof-of-impact photo to register your household.");
         const linkedFamilyId = familyId.trim().toUpperCase() || generatedFamilyId(new Set(families.map((family) => family.id)));
         const impactLocation = await captureLocation();
         registerBeneficiary({
           id: linkedFamilyId,
           alias: `Family #${linkedFamilyId}`,
-          disasterName: "Typhoon Salakot",
-          barangay,
+          disasterName: selectedDisasterName,
+          islandGroup: selectedLocation.islandGroup,
+          region: selectedLocation.region,
+          province: selectedLocation.province,
+          cityMunicipality: selectedLocation.cityMunicipality,
+          barangay: selectedLocation.barangay,
+          regionPsgcCode: selectedLocation.regionPsgcCode,
+          provincePsgcCode: selectedLocation.provincePsgcCode,
+          cityPsgcCode: selectedLocation.cityPsgcCode,
+          barangayPsgcCode: selectedLocation.barangayPsgcCode,
           householdSize,
-          urgency: "moderate",
+          urgency: "Moderate Priority",
           needs: [],
           amountFundedPhp: 0,
           deliveryStatus: "pending",
@@ -141,7 +196,18 @@ export default function LoginPage() {
           impactProofImage,
           impactLocation,
         });
-        const result = registerFamilyAccount({ name, email, familyId: linkedFamilyId });
+        const result = registerFamilyAccount({
+          name, email, familyId: linkedFamilyId,
+          islandGroup: selectedLocation.islandGroup,
+          region: selectedLocation.region,
+          province: selectedLocation.province,
+          cityMunicipality: selectedLocation.cityMunicipality,
+          barangay: selectedLocation.barangay,
+          regionPsgcCode: selectedLocation.regionPsgcCode,
+          provincePsgcCode: selectedLocation.provincePsgcCode,
+          cityPsgcCode: selectedLocation.cityPsgcCode,
+          barangayPsgcCode: selectedLocation.barangayPsgcCode,
+        });
         if (!result.ok) throw new Error(result.error);
         setNotice(`${linkedFamilyId} was registered. Relief eligibility is pending an on-site LGU inspection.`);
         navigate("/help", { replace: true });
@@ -163,9 +229,9 @@ export default function LoginPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1fr_440px] md:items-center">
       <div>
-        <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">City of Kidapawan · account access</span>
+        <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">Philippines · Nationwide Relief Watch</span>
         <h1 className="mt-2 max-w-xl font-display text-4xl font-bold text-ink-950">Take part in the response.</h1>
-        <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">Donors can contribute and choose how their name appears publicly. Affected families can register for inspection. LGU personnel must be approved before using response tools.</p>
+        <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">Donors can contribute and choose how their name appears publicly. Affected families from across the Philippines can register for inspection. LGU personnel from any region must be approved before using response tools.</p>
         <div className="mt-6 rounded-xl border border-signal-500/30 bg-signal-500/5 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><ShieldCheck className="h-4 w-4 text-signal-600" /> Quick demo access</div>
           <p className="mt-1 text-xs text-khaki-700">Use these local demo identities to review the workflows.</p>
@@ -227,6 +293,7 @@ export default function LoginPage() {
 
             {role === "lgu" && (
               <>
+                <PsgcLocationPicker value={locationSelection} onChange={setLocationSelection} required includeBarangay={false} />
                 <label className="block text-xs font-medium text-ink-950">Official Position / Department
                   <input required value={position} onChange={(event) => setPosition(event.target.value)} placeholder="e.g. MDRRMO Field Officer" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
                 </label>
@@ -245,16 +312,16 @@ export default function LoginPage() {
                 <label className="block text-xs font-medium text-ink-950">Family ID <span className="font-normal text-khaki-600">(optional; generated if blank)</span>
                   <input value={familyId} onChange={(event) => setFamilyId(event.target.value.toUpperCase())} placeholder="FAM-1234" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 font-mono text-sm focus:border-signal-500" />
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-xs font-medium text-ink-950">Barangay / Location
-                    <select value={barangay} onChange={(event) => setBarangay(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">
-                      {KIDAPAWAN_BARANGAYS.map((item) => <option key={item} value={item}>{item}</option>)}
-                    </select>
-                  </label>
-                  <label className="block text-xs font-medium text-ink-950">Household size
-                    <input type="number" min={1} max={30} required value={householdSize} onChange={(event) => setHouseholdSize(Number(event.target.value))} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
-                  </label>
-                </div>
+                <PsgcLocationPicker value={locationSelection} onChange={setLocationSelection} required />
+                <label className="block text-xs font-medium text-ink-950">Affected disaster / incident
+                  <select required value={selectedDisasterName} onChange={(event) => setDisasterName(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">
+                    {activeDisasters.length === 0 && <option value="Unspecified incident">Unspecified incident</option>}
+                    {activeDisasters.map((disaster) => <option key={disaster.id} value={disaster.title}>{disaster.title} · {disaster.region}</option>)}
+                  </select>
+                </label>
+                <label className="block text-xs font-medium text-ink-950">Household size
+                  <input type="number" min={1} max={30} required value={householdSize} onChange={(event) => setHouseholdSize(Number(event.target.value))} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
+                </label>
                 <label className="block text-xs font-medium text-ink-950">Proof of Impact Photo
                   <input required type="file" accept="image/*" onChange={(event) => void handleEvidenceFile(event.target.files?.[0], setImpactProofImage)} className="mt-1.5 block w-full text-xs text-khaki-700" />
                 </label>

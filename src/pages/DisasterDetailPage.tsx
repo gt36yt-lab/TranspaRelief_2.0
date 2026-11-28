@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { ArrowLeft, Copy, ExternalLink, MapPin, Share2, ShieldCheck } from "lucide-react";
+import { PhilippinesDisasterMap } from "../components/PhilippinesDisasterMap";
+import { useDisasters } from "../context/DisasterContext";
+import { formatPhilippineLocation } from "../data/philippineLocations";
+import { formatNumber, formatPhp } from "../lib/format";
+import type { DisasterReport } from "../types";
+
+function formatTimestamp(value: string) {
+  return new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function exportSituationLog(report: DisasterReport) {
+  const rows = [
+    ["Timestamp", "Updated by", "Summary", "Changed fields"],
+    ...report.updatesLog.map((entry) => [
+      entry.timestamp,
+      entry.updatedBy,
+      entry.summary,
+      entry.changedFields.join("; "),
+    ]),
+  ];
+  const csv = rows.map((row) => row.map((field) => `"${field.replaceAll('"', '""')}"`).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${report.id}-updates.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export default function DisasterDetailPage() {
+  const { disasterId } = useParams();
+  const { disasters } = useDisasters();
+  const [shareMessage, setShareMessage] = useState("");
+  const report = disasters.find((item) => item.id === disasterId);
+
+  if (!report) return <Navigate to="/" replace />;
+
+  const selectedReport = report;
+  const active = selectedReport.status !== "Pending" && selectedReport.status !== "Rejected" && selectedReport.status !== "Closed";
+  const localUrl = `${window.location.origin}/disaster/${encodeURIComponent(selectedReport.id)}`;
+
+  async function shareReport() {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: selectedReport.title, text: `${selectedReport.title} — ${formatPhilippineLocation(selectedReport)}`, url: localUrl });
+        setShareMessage("Disaster report shared.");
+        return;
+      }
+      await navigator.clipboard.writeText(localUrl);
+      setShareMessage("Disaster link copied to clipboard.");
+    } catch (error) {
+      setShareMessage(error instanceof Error ? `Share failed: ${error.message}` : "Share failed.");
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#0B121E] text-white">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
+        <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white">
+          <ArrowLeft className="h-4 w-4" /> Back to Disaster Watch
+        </Link>
+
+        <header className="rounded-3xl border border-white/10 bg-[#111B2B] p-5 shadow-xl sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="max-w-3xl">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-orange-200">
+                {report.id} · {report.islandGroup} · {report.disasterType}
+              </p>
+              <h1 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-5xl">{report.title}</h1>
+              <p className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+                <MapPin className="h-4 w-4 shrink-0 text-orange-300" /> {formatPhilippineLocation(report)}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold">{report.status}</span>
+              <span className="rounded-full border border-orange-200/30 bg-orange-200/10 px-3 py-1.5 text-xs font-semibold text-orange-100">{report.severity}</span>
+              {report.stateOfCalamity && <span className="inline-flex items-center gap-1 rounded-full border border-red-200/30 bg-red-200/10 px-3 py-1.5 text-xs font-semibold text-red-100"><ShieldCheck className="h-3.5 w-3.5" />State of Calamity</span>}
+            </div>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {active && <Link to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-full bg-orange-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-orange-300">Support this campaign</Link>}
+            <Link to="/ledger" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Open public ledger <ExternalLink className="h-3.5 w-3.5" /></Link>
+            <button type="button" onClick={() => exportSituationLog(report)} className="rounded-full border border-white/20 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Export updates CSV</button>
+            <button type="button" onClick={shareReport} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2.5 text-sm font-semibold hover:bg-white/10"><Share2 className="h-3.5 w-3.5" />Share report</button>
+          </div>
+          {shareMessage && <p role="status" className="mt-3 text-xs text-emerald-200">{shareMessage}</p>}
+          {report.isSeedData && <p className="mt-5 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-xs leading-relaxed text-amber-100">Illustrative scenario, not an official live alert. Confirm emergency instructions with local government and national agencies.</p>}
+        </header>
+
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            ["Affected families", formatNumber(report.affectedFamiliesCount)],
+            ["Estimated impact", formatPhp(report.estimatedImpactPhp)],
+            ["LGU calamity fund", report.lguCalamityFundPhp === undefined ? "Not reported" : formatPhp(report.lguCalamityFundPhp)],
+            ["Verified needs", report.totalVerifiedNeedPhp === undefined ? "Not reported" : formatPhp(report.totalVerifiedNeedPhp)],
+            ["Barangays affected", formatNumber(report.barangaysAffected.length)],
+            ["Last updated", formatTimestamp(report.lastUpdatedAt)],
+          ].map(([label, value]) => (
+            <article key={label} className="rounded-2xl border border-white/10 bg-[#111B2B] p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+              <p className="mt-2 font-mono text-lg font-bold text-white">{value}</p>
+            </article>
+          ))}
+        </section>
+
+        {selectedReport.latitude !== undefined && selectedReport.longitude !== undefined && (
+          <PhilippinesDisasterMap
+            disasters={disasters}
+            selectedDisaster={report}
+            selectedIslandGroup={report.islandGroup}
+            onSelectDisaster={() => undefined}
+            onSelectIslandGroup={() => undefined}
+          />
+        )}
+
+        <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+          <article className="rounded-2xl border border-white/10 bg-[#111B2B] p-5 sm:p-7">
+            <h2 className="font-display text-xl font-bold">Situation summary</h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">{report.impactSummary}</p>
+            <h3 className="mt-6 text-sm font-bold">Affected barangays</h3>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {report.barangaysAffected.map((barangay) => <li key={barangay} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200">{barangay}</li>)}
+            </ul>
+            {report.alertLevel && <p className="mt-5 inline-flex rounded-full border border-orange-200/25 bg-orange-200/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-100">{report.alertLevel}</p>}
+            {report.stateOfCalamity && (
+              <div className="mt-5 rounded-xl border border-red-200/20 bg-red-200/5 p-4">
+                <p className="font-semibold text-red-100">State of Calamity declaration</p>
+                <p className="mt-1 text-xs text-slate-300">{report.calamityDeclarationRef || "Declaration reference not provided"}{report.calamityDeclaredDate ? ` · ${report.calamityDeclaredDate}` : ""}</p>
+              </div>
+            )}
+          </article>
+
+          <article className="rounded-2xl border border-white/10 bg-[#111B2B] p-5 sm:p-7">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-xl font-bold">Timestamped updates</h2>
+                <p className="mt-1 text-xs text-slate-400">Local record of report and situation changes.</p>
+              </div>
+              <button type="button" onClick={() => exportSituationLog(report)} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-semibold hover:bg-white/10"><Copy className="h-3 w-3" />Export CSV</button>
+            </div>
+            <ol className="mt-5 space-y-4">
+              {[...report.updatesLog].reverse().map((entry) => (
+                <li key={entry.id} className="border-l border-orange-300/40 pl-4">
+                  <p className="text-[10px] font-semibold text-orange-200">{formatTimestamp(entry.timestamp)} · {entry.updatedBy}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200">{entry.summary}</p>
+                  <p className="mt-1 text-[9px] text-slate-500">{entry.changedFields.join(" · ")}</p>
+                </li>
+              ))}
+            </ol>
+          </article>
+        </section>
+
+        {report.supportingDocuments.length > 0 && (
+          <section className="rounded-2xl border border-white/10 bg-[#111B2B] p-5 sm:p-7">
+            <h2 className="font-display text-xl font-bold">Supporting documents</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {report.supportingDocuments.map((document, index) => (
+                <a key={`${document.fileName}-${index}`} href={document.dataUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 bg-white/5 px-3 py-3 text-xs text-orange-100 underline underline-offset-2">{document.fileName}</a>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

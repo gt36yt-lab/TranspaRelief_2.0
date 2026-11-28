@@ -38,6 +38,7 @@ function isDonorContributionUpdate(value: unknown): value is DonorContributionUp
     && typeof update.donorName === "string"
     && typeof update.donorPublic === "boolean"
     && (update.donorIdentityName === undefined || typeof update.donorIdentityName === "string")
+    && (update.disasterId === undefined || typeof update.disasterId === "string")
     && typeof update.amountPhp === "number"
     && Number.isFinite(update.amountPhp)
     && ["donation_received", "allocated_to_verified_household", "claimed_verified"].includes(String(update.status))
@@ -68,6 +69,7 @@ function createDonorUpdate(
     ...(donation.donorEmail ? { donorEmail: donation.donorEmail } : {}),
     ...(donation.donorWalletAddress ? { donorWalletAddress: donation.donorWalletAddress } : {}),
     ...(donation.donorIdentityName ? { donorIdentityName: donation.donorIdentityName } : {}),
+    ...(donation.disasterId ? { disasterId: donation.disasterId } : {}),
     donorName: donation.donorAlias,
     donorPublic: donation.donorPublic !== false,
     ...(donation.familyId ? { familyId: donation.familyId } : {}),

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import type { ReliefAllocation } from "../../types";
 import { formatDate, formatPhp } from "../../lib/format";
+import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
+import { formatPhilippineLocation } from "../../data/philippineLocations";
 
 export function ReceiptProofViewer({
   allocation,
@@ -11,6 +13,11 @@ export function ReceiptProofViewer({
   triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { families } = useFamilyRegistry();
+  const family = families.find((record) => record.id.toUpperCase() === allocation.familyId.toUpperCase());
+  const location = family
+    ? formatPhilippineLocation({ ...family, barangay: family.barangay })
+    : allocation.barangay;
 
   if (
     allocation.status !== "claimed_verified"
@@ -49,7 +56,7 @@ export function ReceiptProofViewer({
                   Proof of Relief Receipt
                 </h2>
                 <p className="mt-1 text-xs text-khaki-700">
-                  {allocation.familyId} · {allocation.familyAlias} · {allocation.barangay}
+                  {allocation.familyId} · {allocation.familyAlias} · {location}
                 </p>
               </div>
               <button

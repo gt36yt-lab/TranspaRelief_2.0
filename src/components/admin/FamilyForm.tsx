@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, UserPlus } from "lucide-react";
 import { formatPhp } from "../../lib/format";
-import { KIDAPAWAN_BARANGAYS } from "../../data/mockData";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
-import type { Family } from "../../types";
+import { useDisasters } from "../../context/DisasterContext";
+import { LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
+import type { Family, IslandGroup } from "../../types";
 import { verifyHouseholdIdentity } from "../../lib/identity";
+import { normalizeUrgencyValue, URGENCY_LEVELS } from "../../lib/urgency";
+import { PsgcLocationPicker, type PsgcLocationSelection } from "../PsgcLocationPicker";
 
 interface DraftNeed {
   id: string;
@@ -20,9 +23,13 @@ function nextDraftId() {
 }
 
 export function FamilyForm() {
-  const [barangay, setBarangay] = useState<string>(KIDAPAWAN_BARANGAYS[0]);
+  const [locationSelection, setLocationSelection] = useState<PsgcLocationSelection>({
+    ...LEGACY_FAMILY_LOCATION,
+    barangay: "Poblacion",
+  });
+  const [disasterName, setDisasterName] = useState("Typhoon Salakot");
   const [householdSize, setHouseholdSize] = useState(4);
-  const [urgency, setUrgency] = useState<"critical" | "high" | "moderate">("moderate");
+  const [urgency, setUrgency] = useState<Family["urgency"]>("Moderate Priority");
   const [needs, setNeeds] = useState<DraftNeed[]>([
     { id: nextDraftId(), label: "Emergency Food Packs", quantity: 2, unitCostPhp: 750 },
   ]);
@@ -33,6 +40,10 @@ export function FamilyForm() {
   const [verificationNote, setVerificationNote] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const { queueFamily, pendingFamilies, syncPendingFamilies } = useFamilyRegistry();
+  const { disasters } = useDisasters();
+  const activeDisasters = disasters.filter((disaster) =>
+    disaster.status !== "Rejected" && disaster.status !== "Closed",
+  );
 
   const total = needs.reduce((s, n) => s + n.quantity * n.unitCostPhp, 0);
 
@@ -53,6 +64,16 @@ export function FamilyForm() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (
+      locationSelection.islandGroup === "all"
+      || !locationSelection.regionPsgcCode
+      || !locationSelection.provincePsgcCode
+      || !locationSelection.cityPsgcCode
+      || !locationSelection.barangayPsgcCode
+    ) {
+      setConfirmation("Select a complete official region, province, city, and barangay before registering.");
+      return;
+    }
     setVerifying(true);
     const nextId = `FAM-${Math.floor(1000 + Math.random() * 9000)}`;
     const verification = await verifyHouseholdIdentity(identityReference);
@@ -60,8 +81,16 @@ export function FamilyForm() {
     const family: Family = {
       id: nextId,
       alias: `Family #${nextId}`,
-      disasterName: "Typhoon Salakot",
-      barangay,
+      disasterName: disasterName.trim() || activeDisasters[0]?.title || "Unspecified incident",
+      islandGroup: locationSelection.islandGroup,
+      region: locationSelection.region,
+      province: locationSelection.province,
+      cityMunicipality: locationSelection.cityMunicipality,
+      barangay: locationSelection.barangay,
+      regionPsgcCode: locationSelection.regionPsgcCode,
+      provincePsgcCode: locationSelection.provincePsgcCode,
+      cityPsgcCode: locationSelection.cityPsgcCode,
+      barangayPsgcCode: locationSelection.barangayPsgcCode,
       householdSize,
       urgency,
       needs: needs.map((need) => ({ ...need })),
@@ -75,9 +104,27 @@ export function FamilyForm() {
     queueFamily(family);
     const queued = !navigator.onLine;
     setConfirmation(
-      `${nextId} ${queued ? "saved offline" : "registered"} in ${barangay} — ${needs.length} need${needs.length !== 1 ? "s" : ""} totaling ${formatPhp(total)} ${queued ? "queued for sync" : "added to the master inventory"}.`,
+      `${nextId} ${queued ? "saved offline" : "registered"} in ${locationSelection.barangay} — ${needs.length} need${needs.length !== 1 ? "s" : ""} totaling ${formatPhp(total)} ${queued ? "queued for sync" : "added to the master inventory"}.`,
     );
-    setSmsPayload(`TR|FAM|${nextId}|${barangay}|${householdSize}|${urgency}|${needs.map((need) => `${need.label}:${need.quantity}`).join(",")}`);
+    const encodedNeeds = needs.map((need) => `${need.label}:${need.quantity}`).join(",");
+    setSmsPayload([
+      "TR",
+      "FAM3",
+      nextId,
+      locationSelection.islandGroup,
+      locationSelection.region,
+      locationSelection.regionPsgcCode,
+      locationSelection.province,
+      locationSelection.provincePsgcCode,
+      locationSelection.cityMunicipality,
+      locationSelection.cityPsgcCode,
+      locationSelection.barangay,
+      locationSelection.barangayPsgcCode,
+      String(householdSize),
+      urgency,
+      encodedNeeds,
+      disasterName,
+    ].map((part, index) => index < 3 ? part : encodeURIComponent(part)).join("|"));
     setIdentityReference("");
     setNeeds([{ id: nextDraftId(), label: "", quantity: 1, unitCostPhp: 0 }]);
     setHouseholdSize(4);
@@ -86,32 +133,110 @@ export function FamilyForm() {
 
   function importSmsPayload() {
     const parts = smsImport.trim().split("|");
-    if (parts.length < 7 || parts[0] !== "TR" || parts[1] !== "FAM") {
-      setConfirmation("Invalid relay payload. Expected a TR|FAM SMS generated by the field form.");
+    if (parts[0] !== "TR" || !["FAM", "FAM2", "FAM3"].includes(parts[1])) {
+      setConfirmation("Invalid relay payload. Expected a TR|FAM, TR|FAM2, or TR|FAM3 SMS record.");
       return;
     }
-    const [,, id, importedBarangay, importedSize, importedUrgency, importedNeeds] = parts;
-    if (!KIDAPAWAN_BARANGAYS.includes(importedBarangay as typeof KIDAPAWAN_BARANGAYS[number])) {
-      setConfirmation(`Unknown barangay: ${importedBarangay}. Check the official Kidapawan directory.`);
-      return;
+    let importedFamily: Family;
+    if (parts[1] === "FAM3") {
+      if (parts.length < 16) {
+        setConfirmation("Incomplete TR|FAM3 payload. Check the household location and needs fields.");
+        return;
+      }
+      try {
+        const [
+          , , id, encodedGroup, encodedRegion, encodedRegionCode,
+          encodedProvince, encodedProvinceCode, encodedCity, encodedCityCode,
+          encodedBarangay, encodedBarangayCode, importedSize, encodedUrgency,
+          encodedNeeds, encodedDisaster,
+        ] = parts;
+        const importedGroup = decodeURIComponent(encodedGroup) as IslandGroup;
+        if (!["Luzon", "Visayas", "Mindanao"].includes(importedGroup)) throw new Error("Invalid island group");
+        const importedNeeds = decodeURIComponent(encodedNeeds);
+        importedFamily = {
+          id,
+          alias: `Family #${id}`,
+          disasterName: decodeURIComponent(encodedDisaster) || "Unspecified incident",
+          islandGroup: importedGroup,
+          region: decodeURIComponent(encodedRegion),
+          regionPsgcCode: decodeURIComponent(encodedRegionCode),
+          province: decodeURIComponent(encodedProvince),
+          provincePsgcCode: decodeURIComponent(encodedProvinceCode),
+          cityMunicipality: decodeURIComponent(encodedCity),
+          cityPsgcCode: decodeURIComponent(encodedCityCode),
+          barangay: decodeURIComponent(encodedBarangay),
+          barangayPsgcCode: decodeURIComponent(encodedBarangayCode),
+          householdSize: Number(importedSize) || 1,
+          urgency: normalizeUrgencyValue(decodeURIComponent(encodedUrgency)),
+          needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
+            const [label, quantity] = entry.split(":");
+            return { id: `sms-${index}`, label, quantity: Number(quantity) || 1, unitCostPhp: 0 };
+          }),
+          amountFundedPhp: 0,
+          deliveryStatus: "pending",
+          registeredOn: new Date().toISOString().slice(0, 10),
+        };
+      } catch {
+        setConfirmation("The TR|FAM3 payload contains an invalid location or encoding.");
+        return;
+      }
+    } else if (parts[1] === "FAM2") {
+      if (parts.length < 12) {
+        setConfirmation("Incomplete TR|FAM2 payload. Check the household location and needs fields.");
+        return;
+      }
+      try {
+        const [, , id, encodedGroup, encodedRegion, encodedProvince, encodedCity, encodedBarangay, importedSize, importedUrgency, encodedNeeds, encodedDisaster] = parts;
+        const importedGroup = decodeURIComponent(encodedGroup) as IslandGroup;
+        if (!["Luzon", "Visayas", "Mindanao"].includes(importedGroup)) throw new Error("Invalid island group");
+        const importedNeeds = decodeURIComponent(encodedNeeds);
+        importedFamily = {
+          id,
+          alias: `Family #${id}`,
+          disasterName: decodeURIComponent(encodedDisaster) || "Unspecified incident",
+          islandGroup: importedGroup,
+          region: decodeURIComponent(encodedRegion),
+          province: decodeURIComponent(encodedProvince),
+          cityMunicipality: decodeURIComponent(encodedCity),
+          barangay: decodeURIComponent(encodedBarangay),
+          householdSize: Number(importedSize) || 1,
+          urgency: normalizeUrgencyValue(decodeURIComponent(importedUrgency)),
+          needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
+            const [label, quantity] = entry.split(":");
+            return { id: `sms-${index}`, label, quantity: Number(quantity) || 1, unitCostPhp: 0 };
+          }),
+          amountFundedPhp: 0,
+          deliveryStatus: "pending",
+          registeredOn: new Date().toISOString().slice(0, 10),
+        };
+      } catch {
+        setConfirmation("The TR|FAM2 payload contains an invalid location or encoding.");
+        return;
+      }
+    } else {
+      if (parts.length < 7) {
+        setConfirmation("Incomplete TR|FAM payload. Check the original legacy relay fields.");
+        return;
+      }
+      const [,, id, importedBarangay, importedSize, importedUrgency, importedNeeds] = parts;
+      importedFamily = {
+        id,
+        alias: `Family #${id}`,
+        disasterName: "Typhoon Salakot",
+        barangay: importedBarangay,
+        householdSize: Number(importedSize) || 1,
+        urgency: normalizeUrgencyValue(importedUrgency),
+        needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
+          const [label, quantity] = entry.split(":");
+          return { id: `sms-${index}`, label, quantity: Number(quantity) || 1, unitCostPhp: 0 };
+        }),
+        amountFundedPhp: 0,
+        deliveryStatus: "pending",
+        registeredOn: new Date().toISOString().slice(0, 10),
+      };
     }
-    const importedFamily: Family = {
-      id,
-      alias: `Family #${id}`,
-      disasterName: "Typhoon Salakot",
-      barangay: importedBarangay,
-      householdSize: Number(importedSize) || 1,
-      urgency: importedUrgency === "critical" || importedUrgency === "high" ? importedUrgency : "moderate",
-      needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
-        const [label, quantity] = entry.split(":");
-        return { id: `sms-${index}`, label, quantity: Number(quantity) || 1, unitCostPhp: 0 };
-      }),
-      amountFundedPhp: 0,
-      deliveryStatus: "pending",
-      registeredOn: new Date().toISOString().slice(0, 10),
-    };
     queueFamily(importedFamily);
-    setConfirmation(`${id} imported from SMS relay and ${navigator.onLine ? "added to the registry" : "queued offline"}.`);
+    setConfirmation(`${importedFamily.id} imported from SMS relay and ${navigator.onLine ? "added to the registry" : "queued offline"}.`);
     setSmsImport("");
   }
 
@@ -122,26 +247,13 @@ export function FamilyForm() {
           Register a Family
         </h3>
         <p className="mt-1 text-xs text-khaki-700">
-          Ground officials log new households and itemize what they need.
+          LGU personnel across the Philippines log new households and itemize what they need.
           Aliases are generated automatically — never store real names here.
         </p>
       </div>
 
+      <PsgcLocationPicker value={locationSelection} onChange={setLocationSelection} required />
       <div className="grid gap-4 sm:grid-cols-3">
-        <label className="text-xs font-medium text-ink-950">
-          Barangay
-          <select
-            value={barangay}
-            onChange={(e) => setBarangay(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500"
-          >
-            {KIDAPAWAN_BARANGAYS.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-        </label>
         <label className="text-xs font-medium text-ink-950">
           Household size
           <input
@@ -159,12 +271,16 @@ export function FamilyForm() {
             onChange={(e) => setUrgency(e.target.value as typeof urgency)}
             className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500"
           >
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="moderate">Moderate</option>
+            {URGENCY_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
           </select>
         </label>
       </div>
+      <label className="block text-xs font-medium text-ink-950">Affected disaster / incident
+        <select value={disasterName} onChange={(event) => setDisasterName(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">
+          {activeDisasters.length === 0 && <option value="Unspecified incident">Unspecified incident</option>}
+          {activeDisasters.map((disaster) => <option key={disaster.id} value={disaster.title}>{disaster.title} · {disaster.region}</option>)}
+        </select>
+      </label>
 
       <div className="rounded-xl border border-verified-500/30 bg-verified-500/5 p-4">
         <div className="flex items-center justify-between gap-2"><span className="font-mono text-[10px] font-bold uppercase tracking-widest text-verified-700">Privacy-preserving identity check</span><span className="text-[10px] text-verified-700">SHA-256 · raw value discarded</span></div>
@@ -249,7 +365,7 @@ export function FamilyForm() {
         <p className="mt-2 text-xs leading-relaxed text-khaki-700">Records are stored on this device during an outage and replayed automatically when connectivity returns. For SMS relay, send this compact payload to the configured LGU relay number.</p>
         {smsPayload && <div className="mt-3 flex flex-wrap gap-2"><code className="min-w-0 flex-1 rounded-md bg-paper-50 px-3 py-2 text-[10px] text-ink-950 break-all">{smsPayload}</code><a href={`sms:?body=${encodeURIComponent(smsPayload)}`} className="rounded-full bg-signal-500 px-3 py-2 text-[11px] font-semibold text-ink-950">Open SMS</a></div>}
         {pendingFamilies.length > 0 && <button type="button" onClick={syncPendingFamilies} className="mt-3 text-xs font-semibold text-signal-700 underline underline-offset-2">Sync queued records now</button>}
-        <div className="mt-4 border-t border-signal-500/20 pt-3"><label className="block text-[11px] font-semibold text-ink-950">Import incoming SMS relay payload<textarea value={smsImport} onChange={(event) => setSmsImport(event.target.value)} rows={2} placeholder="TR|FAM|FAM-1234|Amas|5|critical|Emergency Food Packs:2" className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2.5 py-2 font-mono text-[10px] focus:border-signal-500" /></label><button type="button" onClick={importSmsPayload} disabled={!smsImport.trim()} className="mt-2 rounded-full border border-signal-500/50 px-3 py-1.5 text-[11px] font-semibold text-signal-700 disabled:opacity-40">Import SMS record</button></div>
+        <div className="mt-4 border-t border-signal-500/20 pt-3"><label className="block text-[11px] font-semibold text-ink-950">Import incoming SMS relay payload<textarea value={smsImport} onChange={(event) => setSmsImport(event.target.value)} rows={2} placeholder="TR|FAM|FAM-1234|Amas|5|Very High Priority|Emergency Food Packs:2" className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2.5 py-2 font-mono text-[10px] focus:border-signal-500" /></label><button type="button" onClick={importSmsPayload} disabled={!smsImport.trim()} className="mt-2 rounded-full border border-signal-500/50 px-3 py-1.5 text-[11px] font-semibold text-signal-700 disabled:opacity-40">Import SMS record</button></div>
       </div>
 
       {confirmation && (

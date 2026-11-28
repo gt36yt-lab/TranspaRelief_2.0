@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, Image as ImageIcon, UserCheck, XCircle } from "lucide-react";
 import { useAuth, AUTHORIZED_LGU_CAP } from "../../context/AuthContext";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
+import { formatPhilippineLocation } from "../../data/philippineLocations";
 
 export function VerificationApprovalsPanel() {
   const { user, registeredUsers, approveLgu, rejectLgu, updateFamilyAccountVerification } = useAuth();
@@ -59,7 +60,7 @@ export function VerificationApprovalsPanel() {
               <article key={applicant.id} className="grid gap-4 rounded-lg border border-paper-300 bg-paper-100 p-4 sm:grid-cols-[1fr_180px]">
                 <div>
                   <h5 className="text-sm font-semibold text-ink-950">{applicant.name}</h5>
-                  <p className="mt-1 text-xs text-khaki-700">{applicant.position || "Position not provided"} · Employee ID: {applicant.employeeId || "Not provided"}</p>
+                  <p className="mt-1 text-xs text-khaki-700">{applicant.position || "Position not provided"} · {formatPhilippineLocation(applicant)} · Employee ID: {applicant.employeeId || "Not provided"}</p>
                   {applicant.email && <p className="mt-1 text-xs text-khaki-600">{applicant.email}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {isSuperAdmin ? (
@@ -98,7 +99,7 @@ export function VerificationApprovalsPanel() {
               return (
                 <article key={family.id} className="grid gap-4 rounded-lg border border-paper-300 bg-paper-100 p-4 sm:grid-cols-[1fr_200px]">
                   <div>
-                    <h5 className="text-sm font-semibold text-ink-950">{family.id} · {family.barangay}</h5>
+                    <h5 className="text-sm font-semibold text-ink-950">{family.id} · {formatPhilippineLocation({ ...family, barangay: family.barangay })}</h5>
                     <p className="mt-1 text-xs text-khaki-700">Household head: {family.householdHeadName || "Not provided"} · Household size: {family.householdSize}</p>
                     <p className="mt-1 text-xs text-khaki-700">
                       Geotag: {location?.latitude !== null && location?.latitude !== undefined && location.longitude !== null && location.longitude !== undefined

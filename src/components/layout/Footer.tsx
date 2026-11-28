@@ -1,5 +1,4 @@
 import { Compass } from "lucide-react";
-import { calamitySummary } from "../../data/mockData";
 import { LGU_WALLET_ADDRESS, NETWORK } from "../../lib/stellar";
 import { truncateAddress } from "../../lib/format";
 
@@ -14,16 +13,15 @@ export function Footer() {
               <span className="font-display text-sm font-bold">TranspaRelief</span>
             </div>
             <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-signal-400">
-              City of Kidapawan
+              Republic of the Philippines · Nationwide Relief Watch
             </p>
             <p className="mt-2 max-w-xs text-xs leading-relaxed text-paper-300/80">
-              An open ledger for calamity relief in {calamitySummary.cityName},{" "}
-              {calamitySummary.provinceName}, {calamitySummary.countryName}. Every peso donated is tracked from Stellar wallet to warehouse to household.
+              A disaster-response coordination demo spanning the current PSGC region catalog, including NIR, across Luzon, Visayas, and Mindanao. Household, allocation, and ledger records are stored in this browser.
             </p>
           </div>
           <div>
             <div className="font-mono text-[10px] uppercase tracking-widest text-khaki-500">
-              LGU Treasury Wallet
+              Configured Relief Treasury Wallet
             </div>
             <p className="mt-2 break-all font-mono text-xs text-paper-300/80">
               {truncateAddress(LGU_WALLET_ADDRESS, 10, 10)}
@@ -42,7 +40,7 @@ export function Footer() {
           </div>
         </div>
         <div className="mt-8 border-t border-ink-800 pt-5 text-[11px] text-paper-300/60">
-          © {new Date().getFullYear()} TranspaRelief · City of Kidapawan · Province of Cotabato, Philippines. Demo environment.
+          © {new Date().getFullYear()} TranspaRelief · Republic of the Philippines. Browser-local demo environment.
         </div>
       </div>
     </footer>

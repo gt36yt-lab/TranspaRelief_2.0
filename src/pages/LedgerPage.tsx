@@ -6,13 +6,17 @@ import { LedgerEntryRow } from "../components/ledger/LedgerFeed";
 import { useDonations } from "../context/DonationContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../components/relief/ReceiptProofViewer";
+import { formatPhilippineLocation } from "../data/philippineLocations";
+import { useDisasters } from "../context/DisasterContext";
+import { Link } from "react-router-dom";
 
 type Filter = "all" | "inflow" | "outflow";
 
 export default function LedgerPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const { donations } = useDonations();
-  const { reliefAllocations } = useFamilyRegistry();
+  const { disasters } = useDisasters();
+  const { families, reliefAllocations } = useFamilyRegistry();
 
   const publicDonations = useMemo(
     () => donations.map((donation) =>
@@ -42,6 +46,9 @@ export default function LedgerPage() {
     .filter((e) => e.type === "outflow")
     .reduce((s, e) => s + e.phpAmount, 0)
     + claimedAllocations.reduce((sum, allocation) => sum + allocation.allocatedAmountPhp, 0);
+  const openCampaigns = disasters.filter((report) =>
+    report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery",
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -57,10 +64,9 @@ export default function LedgerPage() {
         The Stellar Ledger Feed
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-khaki-700">
-        Every donation in, every disbursement out — pulled directly from
-        Horizon and cross-checked against a delivery receipt before it's
-        marked verified.
+        Review household and disaster-campaign contributions with their regional destination, alongside local supplier disbursements and beneficiary proof.
       </p>
+      <p className="mt-2 text-[10px] text-khaki-600">The included supplier and transaction-hash examples are Kidapawan demo records. New household and disaster campaign entries show their Philippine location when recorded.</p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-verified-500/30 bg-verified-500/5 p-5">
@@ -81,6 +87,30 @@ export default function LedgerPage() {
         </div>
       </div>
 
+      <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div><h2 className="font-display text-base font-bold text-ink-950">Disaster campaign coverage</h2><p className="mt-1 text-[10px] text-khaki-600">Regional and provincial campaign tags across Luzon, Visayas, and Mindanao.</p></div>
+          <Link to="/donate" className="text-[10px] font-semibold text-signal-700 underline underline-offset-2">Support a campaign</Link>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {openCampaigns.map((report) => {
+            const familyFunding = families
+              .filter((family) => family.disasterName.trim().toLowerCase() === report.title.trim().toLowerCase())
+              .reduce((sum, family) => sum + family.amountFundedPhp, 0);
+            const campaignDonations = donations
+              .filter((donation) => donation.disasterId === report.id)
+              .reduce((sum, donation) => sum + donation.phpEquivalent, 0);
+            return <Link key={report.id} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 hover:border-signal-500">
+              <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
+              <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
+              <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.barangaysAffected.join(", ")}</span>
+              <span className="mt-2 block font-mono-num text-[10px] font-semibold text-verified-700">{formatPhp(familyFunding + campaignDonations)} tracked</span>
+            </Link>;
+          })}
+          {openCampaigns.length === 0 && <p className="text-xs text-khaki-600">No open disaster campaigns.</p>}
+        </div>
+      </section>
+
       <div className="mt-8 inline-flex rounded-full border border-paper-300 bg-paper-100 p-1">
         {(["all", "inflow", "outflow"] as Filter[]).map((f) => (
           <button
@@ -97,13 +127,18 @@ export default function LedgerPage() {
       </div>
 
       <div className="mt-5 space-y-3">
-        {visibleClaims.map((allocation) => (
+        {visibleClaims.map((allocation) => {
+          const family = families.find((record) => record.id.toUpperCase() === allocation.familyId.toUpperCase());
+          const location = family
+            ? formatPhilippineLocation({ ...family, barangay: family.barangay })
+            : allocation.barangay;
+          return (
           <article id={`claim-${allocation.id}`} key={allocation.id} className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <span className="inline-flex rounded-full border border-verified-500/30 bg-verified-500/10 px-2.5 py-1 text-[10px] font-semibold text-verified-700">Claimed &amp; Verified</span>
                 <h2 className="mt-2 text-sm font-semibold text-ink-950">Relief package handed over to {allocation.familyAlias}</h2>
-                <p className="mt-1 text-xs text-khaki-600">{allocation.familyId} · {allocation.barangay} · {allocation.claimedAt ? formatDate(allocation.claimedAt) : ""}</p>
+                <p className="mt-1 text-xs text-khaki-600">{allocation.familyId} · {location} · {allocation.claimedAt ? formatDate(allocation.claimedAt) : ""}</p>
               </div>
               <span className="font-mono-num text-sm font-semibold text-ink-950">{formatPhp(allocation.allocatedAmountPhp)}</span>
             </div>
@@ -115,7 +150,8 @@ export default function LedgerPage() {
               <ReceiptProofViewer allocation={allocation} />
             </div>
           </article>
-        ))}
+          );
+        })}
         {filtered.map((entry) => (
           <LedgerEntryRow key={entry.id} entry={entry} />
         ))}

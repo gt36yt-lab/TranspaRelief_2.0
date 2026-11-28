@@ -5,6 +5,7 @@ import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { NeedsPriorityBadge } from "../NeedsPriorityBadge";
 import type { NeedsAssessment, NeedsAssessmentRatings } from "../../types";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../../lib/needsAssessment";
+import { formatPhilippineLocation } from "../../data/philippineLocations";
 
 type RatingInputs = { [Key in keyof NeedsAssessmentRatings]: number | null };
 
@@ -89,7 +90,7 @@ export function NeedsAssessmentPanel() {
     return families.filter((family) =>
       !query
       || family.id.toLowerCase().includes(query)
-      || family.barangay.toLowerCase().includes(query),
+      || `${family.barangay} ${family.cityMunicipality ?? ""} ${family.province ?? ""} ${family.region ?? ""}`.toLowerCase().includes(query),
     );
   }, [families, familySearch]);
   const registeredSelection = families.find((family) => family.id.toUpperCase() === familyId.toUpperCase());
@@ -188,7 +189,7 @@ export function NeedsAssessmentPanel() {
               type="search"
               value={familySearch}
               onChange={(event) => setFamilySearch(event.target.value)}
-              placeholder="Search by Family ID or barangay"
+              placeholder="Search by Family ID or Philippine location"
               className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm"
             />
           </label>
@@ -201,7 +202,7 @@ export function NeedsAssessmentPanel() {
             >
               <option value="">Choose a family (or enter an ID below)</option>
               {filteredFamilies.map((family) => (
-                <option key={family.id} value={family.id}>{family.id} · {family.barangay}</option>
+                <option key={family.id} value={family.id}>{family.id} · {formatPhilippineLocation({ ...family, barangay: family.barangay })}</option>
               ))}
             </select>
           </label>
@@ -317,11 +318,16 @@ export function NeedsAssessmentPanel() {
           <p className="rounded-lg border border-dashed border-paper-300 p-4 text-sm text-khaki-600">No assessments have been saved yet.</p>
         ) : (
           <div className="space-y-3">
-            {orderedAssessments.map((assessment) => (
+            {orderedAssessments.map((assessment) => {
+              const family = families.find((record) => record.id.toUpperCase() === assessment.familyId.toUpperCase());
+              const location = family
+                ? formatPhilippineLocation({ ...family, barangay: family.barangay })
+                : assessment.barangay;
+              return (
               <article key={assessment.id} className="rounded-lg border border-paper-300 bg-white/60 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h4 className="text-sm font-semibold text-ink-950">{assessment.familyId} · {assessment.barangay}</h4>
+                    <h4 className="text-sm font-semibold text-ink-950">{assessment.familyId} · {location}</h4>
                     <p className="mt-1 text-[11px] text-khaki-600">
                       Assessed by {assessment.assessorName} ({assessment.assessorRole === "lgu" ? "LGU Personnel" : "Super Admin"}) · {new Date(assessment.assessedAt).toLocaleString()}
                     </p>
@@ -333,7 +339,8 @@ export function NeedsAssessmentPanel() {
                 </p>
                 <p className="mt-2 whitespace-pre-wrap text-xs text-ink-950">{assessment.observations}</p>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

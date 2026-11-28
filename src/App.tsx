@@ -16,12 +16,15 @@ import HelpPage from "./pages/HelpPage";
 import { HelpRequestProvider } from "./context/HelpRequestContext";
 import { PayoutApprovalProvider } from "./context/PayoutApprovalContext";
 import { MessageProvider } from "./context/MessageContext";
+import { DisasterProvider } from "./context/DisasterContext";
+import DisasterDetailPage from "./pages/DisasterDetailPage";
 
 export default function App() {
   return (
     <WalletProvider>
       <AuthProvider>
         <FamilyRegistryProvider>
+          <DisasterProvider>
           <MessageProvider>
           <DonationProvider>
           <HelpRequestProvider>
@@ -36,6 +39,7 @@ export default function App() {
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/donate" element={<DonatePage />} />
               <Route path="/help" element={<HelpPage />} />
+              <Route path="/disaster/:disasterId" element={<DisasterDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
@@ -46,6 +50,7 @@ export default function App() {
           </HelpRequestProvider>
           </DonationProvider>
           </MessageProvider>
+          </DisasterProvider>
         </FamilyRegistryProvider>
       </AuthProvider>
     </WalletProvider>

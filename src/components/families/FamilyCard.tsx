@@ -1,6 +1,5 @@
 import { MapPin, Users } from "lucide-react";
-import { Link } from "react-router-dom";
-import type { Family } from "../../types";
+import type { Family, UrgencyLevel } from "../../types";
 import { getFamilyTotalCostPhp } from "../../data/mockData";
 import { formatPhp } from "../../lib/format";
 import { Badge } from "../ui/Badge";
@@ -9,13 +8,15 @@ import { ProgressBar } from "../ui/ProgressBar";
 import { NeedsPriorityBadge } from "../NeedsPriorityBadge";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
+import { formatUrgencyLabel, normalizeUrgencyValue } from "../../lib/urgency";
+import { formatPhilippineLocation, LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
 
-const URGENCY_TONE = {
-  critical: "alert",
-  high: "signal",
-  moderate: "khaki",
-  low: "verified",
-} as const;
+const URGENCY_TONE: Record<UrgencyLevel, "alert" | "signal" | "khaki" | "verified"> = {
+  "Very High Priority": "alert",
+  "High Priority": "signal",
+  "Moderate Priority": "khaki",
+  "Low Priority": "verified",
+};
 
 const DELIVERY_STAMP = {
   delivered: { label: "Delivered", tone: "verified" },
@@ -28,6 +29,14 @@ export function FamilyCard({ family }: { family: Family }) {
   const { reliefAllocations } = useFamilyRegistry();
   const totalCost = getFamilyTotalCostPhp(family);
   const pct = totalCost > 0 ? (family.amountFundedPhp / totalCost) * 100 : 0;
+  const urgency = normalizeUrgencyValue(family.urgency);
+  const location = formatPhilippineLocation({
+    islandGroup: family.islandGroup ?? LEGACY_FAMILY_LOCATION.islandGroup,
+    region: family.region ?? LEGACY_FAMILY_LOCATION.region,
+    province: family.province ?? LEGACY_FAMILY_LOCATION.province,
+    cityMunicipality: family.cityMunicipality ?? LEGACY_FAMILY_LOCATION.cityMunicipality,
+    barangay: family.barangay,
+  });
   const stamp = DELIVERY_STAMP[family.deliveryStatus];
   const latestClaim = reliefAllocations
     .filter((allocation) => allocation.familyId.toUpperCase() === family.id.toUpperCase() && allocation.status === "claimed_verified")
@@ -49,21 +58,25 @@ export function FamilyCard({ family }: { family: Family }) {
                 ? <span className="rounded-full bg-alert-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-alert-700">Verification rejected</span>
                 : <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Inspection pending</span>}
           </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-khaki-600">
-            <MapPin className="h-3 w-3" />
-            {family.barangay}
-            <span className="mx-1">·</span>
-            <Users className="h-3 w-3" />
-            {family.householdSize} members
+          <div className="mt-1 space-y-1 text-[11px] text-khaki-600">
+            <div className="flex items-start gap-1">
+              <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+              <span>{location}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Users className="h-3 w-3" />
+              {family.householdSize} members
+            </div>
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Badge tone={URGENCY_TONE[family.urgency]}>{family.urgency}</Badge>
-          {family.latestNeedsAssessment && (
+          {family.latestNeedsAssessment ? (
             <NeedsPriorityBadge
               score={family.latestNeedsAssessment.weightedScore}
               level={family.latestNeedsAssessment.priorityLevel}
             />
+          ) : (
+            <Badge tone={URGENCY_TONE[urgency]}>{formatUrgencyLabel(urgency)}</Badge>
           )}
         </div>
       </div>
@@ -95,14 +108,9 @@ export function FamilyCard({ family }: { family: Family }) {
 
       <div className="mt-4 flex items-center justify-between gap-2">
         <StampBadge label={stamp.label} tone={stamp.tone} />
-        {family.verificationStatus === "verified" ? (
-          <Link
-            to={`/donate?family=${family.id}`}
-            className="rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-semibold text-paper-50 transition-colors hover:bg-alert-600"
-          >
-            Fund this family
-          </Link>
-        ) : <span className="text-[10px] font-medium text-khaki-600">Awaiting inspection</span>}
+        <span className="text-[10px] font-medium text-khaki-600">
+          {family.verificationStatus === "verified" ? "Allocated by response team" : "Awaiting inspection"}
+        </span>
       </div>
       {latestClaim && (
         <div className="mt-3 border-t border-paper-200 pt-3">

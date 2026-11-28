@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Save } from "lucide-react";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
-import type { Family, UrgencyLevel } from "../../types";
+import { getRegionsForIslandGroup } from "../../data/philippineLocations";
+import type { Family, IslandGroup, UrgencyLevel } from "../../types";
+import { URGENCY_LEVELS } from "../../lib/urgency";
 
 export function FamilyRegistryEditor() {
   const { families, updateFamily } = useFamilyRegistry();
@@ -9,6 +11,7 @@ export function FamilyRegistryEditor() {
   const selected = families.find((family) => family.id === selectedId) ?? families[0];
   const [draft, setDraft] = useState<Family | undefined>(selected);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const regionOptions = getRegionsForIslandGroup(draft?.islandGroup ?? "Mindanao");
 
   function choose(id: string) {
     setSelectedId(id);
@@ -52,9 +55,16 @@ export function FamilyRegistryEditor() {
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="text-xs font-medium text-ink-950">Public alias<input value={draft.alias} onChange={(event) => update({ alias: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
       <label className="text-xs font-medium text-ink-950">Specific disaster<input value={draft.disasterName} onChange={(event) => update({ disasterName: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
+      <label className="text-xs font-medium text-ink-950">Island group<select value={draft.islandGroup ?? "Mindanao"} onChange={(event) => {
+        const islandGroup = event.target.value as IslandGroup;
+        update({ islandGroup, region: getRegionsForIslandGroup(islandGroup)[0]?.label ?? "" });
+      }} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">{(["Luzon", "Visayas", "Mindanao"] as IslandGroup[]).map((group) => <option key={group}>{group}</option>)}</select></label>
+      <label className="text-xs font-medium text-ink-950">Region<select value={draft.region ?? ""} onChange={(event) => update({ region: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">{regionOptions.map((option) => <option key={option.code} value={option.label}>{option.label}</option>)}</select></label>
+      <label className="text-xs font-medium text-ink-950">Province<input required value={draft.province ?? ""} onChange={(event) => update({ province: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
+      <label className="text-xs font-medium text-ink-950">City / Municipality<input required value={draft.cityMunicipality ?? ""} onChange={(event) => update({ cityMunicipality: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
       <label className="text-xs font-medium text-ink-950">Barangay<input value={draft.barangay} onChange={(event) => update({ barangay: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
       <label className="text-xs font-medium text-ink-950">Household size<input type="number" min={1} value={draft.householdSize} onChange={(event) => update({ householdSize: Number(event.target.value) })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
-      <label className="text-xs font-medium text-ink-950">Urgency<select value={draft.urgency} onChange={(event) => update({ urgency: event.target.value as UrgencyLevel })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm"><option value="critical">Critical</option><option value="high">High</option><option value="moderate">Moderate</option><option value="low">Low</option></select></label>
+      <label className="text-xs font-medium text-ink-950">Urgency<select value={draft.urgency} onChange={(event) => update({ urgency: event.target.value as UrgencyLevel })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">{URGENCY_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
       <label className="text-xs font-medium text-ink-950">Amount funded (PHP)<input type="number" min={0} value={draft.amountFundedPhp} onChange={(event) => update({ amountFundedPhp: Number(event.target.value) })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
       <label className="text-xs font-medium text-ink-950">Delivery status<select disabled={draft.deliveryStatus === "claimed_verified"} value={draft.deliveryStatus} onChange={(event) => update({ deliveryStatus: event.target.value as Family["deliveryStatus"] })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm disabled:opacity-70"><option value="pending">Pending</option><option value="in_transit">In transit</option><option value="delivered">Delivered</option><option value="claimed_verified">Claimed &amp; Verified (receipt submitted)</option></select></label>
     </div>

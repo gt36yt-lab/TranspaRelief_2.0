@@ -3,6 +3,7 @@ import { PackagePlus, Send } from "lucide-react";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useDonations } from "../../context/DonationContext";
 import { formatDate, formatPhp } from "../../lib/format";
+import { formatPhilippineLocation } from "../../data/philippineLocations";
 import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
 
 export function ReliefAllocationPanel() {
@@ -80,7 +81,7 @@ export function ReliefAllocationPanel() {
             className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm"
           >
             <option value="">Select a verified family</option>
-            {verifiedFamilies.map((family) => <option key={family.id} value={family.id}>{family.id} · {family.alias} · {family.barangay}</option>)}
+            {verifiedFamilies.map((family) => <option key={family.id} value={family.id}>{family.id} · {family.alias} · {formatPhilippineLocation({ ...family, barangay: family.barangay })}</option>)}
           </select>
         </label>
         <label className="block text-xs font-medium text-ink-950">
@@ -140,12 +141,17 @@ export function ReliefAllocationPanel() {
           <p className="rounded-lg border border-dashed border-paper-300 p-4 text-sm text-khaki-600">No relief packages have been allocated.</p>
         ) : (
           <div className="space-y-3">
-            {reliefAllocations.map((allocation) => (
+            {reliefAllocations.map((allocation) => {
+              const family = families.find((record) => record.id.toUpperCase() === allocation.familyId.toUpperCase());
+              const location = family
+                ? formatPhilippineLocation({ ...family, barangay: family.barangay })
+                : allocation.barangay;
+              return (
               <article key={allocation.id} className="rounded-lg border border-paper-300 bg-white/60 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-semibold text-ink-950">{allocation.familyId} · {allocation.familyAlias}</h4>
-                    <p className="mt-1 text-[11px] text-khaki-600">{allocation.barangay} · {formatDate(allocation.allocatedAt)} · Source: {allocation.sourceName}</p>
+                    <p className="mt-1 text-[11px] text-khaki-600">{location} · {formatDate(allocation.allocatedAt)} · Source: {allocation.sourceName}</p>
                   </div>
                   <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${allocation.status === "claimed_verified" ? "border-verified-500/30 bg-verified-500/10 text-verified-700" : "border-signal-500/30 bg-signal-500/10 text-signal-700"}`}>
                     {allocation.status === "claimed_verified" ? "Claimed & Verified" : "Ready for Claiming"}
@@ -162,7 +168,8 @@ export function ReliefAllocationPanel() {
                   </div>
                 )}
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

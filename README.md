@@ -1,9 +1,9 @@
 # TranspaRelief
 
-A transparent, Stellar-backed disaster relief dashboard for Local Government
-Units. It connects macro-level calamity fund accounting to micro-level family
-needs, and lets donors watch a peso turn into a Stellar transaction, then a
-vendor receipt, then a delivered sack of rice.
+A nationwide Philippine disaster-response coordination demo for participating
+Local Government Units across Luzon, Visayas, and Mindanao. It combines
+disaster reporting with family needs, relief claims, donor updates, and a
+Stellar-backed public ledger.
 
 This is a **frontend-only** build: Vite + React + TypeScript + Tailwind CSS,
 with real `@stellar/stellar-sdk` + `@stellar/freighter-api` wiring for wallet
@@ -46,22 +46,36 @@ reads will gracefully fall back to the cached sample figures.
 
 | Route       | Purpose |
 | ----------- | ------- |
-| `/`         | Hero calamity summary, LGU fund vs. shortfall (hover for detail), master needs inventory table with PHP/XLM/USDC/PHPC toggle |
-| `/families` | Family Registry — searchable, filterable cards with itemized needs and a "Fund this family" deep link into Donate |
+| `/`         | Nationwide Philippine Disaster Watch — island-group map, disaster search and filters, national impact counters, and update feed; local sample fund and needs dashboard remains available below |
+| `/families` | Nationwide Family Registry — filter by island group, PSGC region, province/city, and barangay; view privacy-safe household records |
+| `/disaster/:disasterId` | Public local command view — location, status, situation log, supporting documents, campaign link, and CSV export |
 | `/ledger`   | Public Stellar ledger feed — donor inflows and vendor outflows, each with a Stellar Expert link |
-| `/admin`    | LGU Management Portal — family registry, weighted needs assessments, budget, payouts, help requests, verification approvals, and family message threads |
-| `/donate`   | Connect Freighter or test the GCash, Maya, and PayPal demo checkout paths; donors can follow contribution milestones |
+| `/admin`    | LGU Management Portal — disaster report review and lifecycle, family registry, weighted needs assessments, budget, payouts, help requests, verification approvals, and family message threads |
+| `/donate`   | Browse regional disaster campaigns and tag a contribution to a disaster; GCash, Maya, and PayPal remain local demo checkout paths |
 | `/help`     | Submit and track help requests, or message the LGU response team for a registered family |
 
 ## Accounts and verification (local demo)
 
+- The Disaster Watch is a browser-local coordination demo. Its seeded Luzon,
+  Visayas, and Mindanao events are illustrative scenarios, not official or
+  real-time emergency alerts; consult local government and national agencies
+  for current instructions. The PSGC location catalog currently includes
+  Negros Island Region (NIR) alongside the 17 original regions. The Super Admin
+  can create reports and set map coordinates; verified LGU Personnel and the
+  Super Admin can review reports and post updates in `/admin`.
+- The map silhouette is a simplified [Natural Earth](https://www.naturalearthdata.com/)
+  boundary. Seed pins use city-level reference coordinates from
+  [OpenStreetMap](https://www.openstreetmap.org/copyright), not incident-level
+  geolocation; newly submitted reports can be pinned manually on the map.
 - Four demo identities are available: Super Admin, LGU Personnel, Affected
   Family, and Donor. Quick demo sign-in buttons are provided on `/login`.
 - LGU registrations require position, employee ID, and an uploaded ID image.
-  They remain pending until approved by the Super Admin; no more than 10
-  registered LGU personnel can be verified.
+  Island group, region, province, and city/municipality are captured for
+  applications across the current PSGC region catalog. They remain pending until approved by
+  the Super Admin; no more than 10 registered LGU personnel can be verified.
 - Family registrations include household details, a proof-of-impact image, and
-  an optional browser geotag. They remain ineligible for relief allocation
+  nationwide location details, an affected incident, and an optional browser
+  geotag. They remain ineligible for relief allocation
   until verified after an on-site inspection by verified LGU Personnel or the
   Super Admin.
 - Uploaded evidence is resized to at most 600 pixels wide and stored as JPEG
@@ -72,8 +86,13 @@ reads will gracefully fall back to the cached sample figures.
   assessments using the 40/30/20/10 weighted factors. Scores and assessment
   history persist in browser local storage, update the family priority, and
   appear on the family card.
-- Family-specific donations and LGU allocations create ready-to-claim relief
-  records for verified families. The matching family account must submit a
+- Family urgency labels are standardized as Very High Priority, High Priority,
+  Moderate Priority, and Low Priority. Legacy browser records are normalized
+  when loaded so they remain visible in cards and registry filters.
+- Existing browser records may contain family donations; new donor contributions
+  are directed to disaster campaigns rather than individual households. LGU
+  allocations create ready-to-claim relief records for verified families. The
+  matching family account must submit a
   signed receipt (scan or e-signature) and a handover photo to mark the
   package “Claimed & Verified”; the public family card and ledger link to the
   stored proof.
@@ -109,9 +128,10 @@ reads will gracefully fall back to the cached sample figures.
 - Family registrations created in the LGU portal are written to local storage
   immediately, even when the device is offline. They replay into the local
   registry when the browser emits an `online` event.
-- The field form creates a compact `TR|FAM|...` SMS relay payload and an `sms:`
-  handoff. A production SMS gateway should authenticate and validate that
-  payload before importing it into the central registry.
+- The field form creates an expanded `TR|FAM2|...` SMS relay payload with
+  household location fields; legacy `TR|FAM|...` payloads remain importable.
+  A production SMS gateway should authenticate and validate relay payloads
+  before importing them into a central registry.
 - Supplier payouts use a local two-of-three approval queue in the demo. The
   Soroban contract also exposes `configure_signers`, `propose_payout`,
   `approve_payout`, and `get_payout`; deploy and wire those calls before
@@ -159,4 +179,5 @@ and transaction hashes.
   Expert links won't resolve to a real transaction.
 - The production bundle includes the full `@stellar/stellar-sdk`; splitting
   it behind a lazy-loaded `/donate` route would meaningfully shrink the
-  initial JS payload for a real deployment.
+  initial JS payload for a real deployment. The PSGC package also adds a
+  substantial nationwide address catalog to the client bundle.

@@ -11,7 +11,9 @@ import type {
   StoredEvidenceImage,
 } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
-import { calculateWeightedNeedsScore, getNeedsPriorityLevel } from "../lib/needsAssessment";
+import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../lib/needsAssessment";
+import { normalizeUrgencyValue } from "../lib/urgency";
+import { getIslandGroupForRegion, LEGACY_FAMILY_LOCATION, normalizeRegionLabel } from "../data/philippineLocations";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const QUEUE_KEY = "transparelief.offline-family-queue";
@@ -60,16 +62,22 @@ interface FamilyRegistryValue {
 const FamilyRegistryContext = createContext<FamilyRegistryValue | null>(null);
 
 function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationStatus): Family {
+  const region = normalizeRegionLabel(family.region) || LEGACY_FAMILY_LOCATION.region;
   return {
     ...family,
     barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
+    islandGroup: family.islandGroup ?? getIslandGroupForRegion(region) ?? LEGACY_FAMILY_LOCATION.islandGroup,
+    region,
+    province: family.province?.trim() || LEGACY_FAMILY_LOCATION.province,
+    cityMunicipality: family.cityMunicipality?.trim() || LEGACY_FAMILY_LOCATION.cityMunicipality,
     disasterName: family.disasterName || calamitySummary.calamityName,
+    urgency: normalizeUrgencyValue(family.urgency),
     verificationStatus: family.verificationStatus ?? defaultStatus,
   };
 }
 
 function readFamilies(): Family[] {
-  if (typeof window === "undefined") return initialFamilies;
+  if (typeof window === "undefined") return initialFamilies.map((family) => withLegacyDefaults(family, "verified"));
   try {
     const value = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
     return Array.isArray(value)
@@ -84,7 +92,9 @@ function readPendingFamilies(): Family[] {
   if (typeof window === "undefined") return [];
   try {
     const value = JSON.parse(window.localStorage.getItem(QUEUE_KEY) ?? "[]");
-    return Array.isArray(value) ? (value as Family[]) : [];
+    return Array.isArray(value)
+      ? (value as Family[]).map((family) => withLegacyDefaults(family, "unverified"))
+      : [];
   } catch {
     return [];
   }
@@ -199,18 +209,19 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", sync);
   }, [pendingFamilies]);
   function updateFamily(family: Family) {
+    const normalizedFamily = withLegacyDefaults(family, family.verificationStatus ?? "unverified");
     setFamilies((current) => current.map((item) => {
-      if (item.id !== family.id) return item;
+      if (item.id !== normalizedFamily.id) return item;
       const currentAssessment = item.latestNeedsAssessment;
-      const incomingAssessment = family.latestNeedsAssessment;
+      const incomingAssessment = normalizedFamily.latestNeedsAssessment;
       const latestNeedsAssessment = currentAssessment && incomingAssessment
         ? new Date(currentAssessment.assessedAt).getTime() > new Date(incomingAssessment.assessedAt).getTime()
           ? currentAssessment
           : incomingAssessment
         : currentAssessment ?? incomingAssessment;
       return {
-        ...family,
-        deliveryStatus: item.deliveryStatus === "claimed_verified" ? item.deliveryStatus : family.deliveryStatus,
+        ...normalizedFamily,
+        deliveryStatus: item.deliveryStatus === "claimed_verified" ? item.deliveryStatus : normalizedFamily.deliveryStatus,
         ...(latestNeedsAssessment ? { latestNeedsAssessment } : {}),
       };
     }));
@@ -242,9 +253,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     let nextFamilies: Family[] | undefined;
 
     if (matchingFamily) {
-      const urgency = savedAssessment.priorityLevel === "very_high"
-        ? "critical"
-        : savedAssessment.priorityLevel;
+      const urgency = normalizeUrgencyValue(NEEDS_PRIORITY_LABELS[savedAssessment.priorityLevel]);
       nextFamilies = families.map((family) => family.id === matchingFamily.id
         ? { ...family, urgency, latestNeedsAssessment: savedAssessment }
         : family);
@@ -398,7 +407,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     if (families.some((item) => item.id === family.id)) {
       throw new Error("That family ID is already registered.");
     }
-    const newFamily = { ...family, verificationStatus: "unverified" as const };
+    const newFamily = { ...withLegacyDefaults(family, "unverified"), verificationStatus: "unverified" as const };
     const nextFamilies = [newFamily, ...families];
     writeLocalStorageJson(STORAGE_KEY, nextFamilies);
     setFamilies(nextFamilies);
@@ -412,9 +421,10 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   }
   function syncPendingFamilies() {
     if (pendingFamilies.length === 0) return;
+    const normalizedPendingFamilies = pendingFamilies.map((family) => withLegacyDefaults(family, "unverified"));
     setFamilies((current) => {
       const ids = new Set(current.map((item) => item.id));
-      return [...current, ...pendingFamilies.filter((item) => !ids.has(item.id))];
+      return [...current, ...normalizedPendingFamilies.filter((item) => !ids.has(item.id))];
     });
     setPendingFamilies([]);
   }

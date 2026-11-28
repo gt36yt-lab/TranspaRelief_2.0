@@ -48,12 +48,11 @@ export function NeedsInventory() {
               Master Needs Inventory
             </span>
             <h2 className="mt-1 font-display text-2xl font-bold text-ink-950">
-              City-wide supply manifest
+              Nationwide supply manifest
             </h2>
             <p className="mt-1.5 text-sm text-khaki-700">
-              Individual family requests, combined for volume procurement —
-              donate straight into a category, and watch it land in the
-              ledger on the right.
+              Household needs are combined for planning. Contributions are
+              directed only through verified disaster campaigns.
             </p>
           </div>
           <div className="inline-flex rounded-full border border-paper-300 bg-paper-100 p-1">
@@ -85,7 +84,7 @@ export function NeedsInventory() {
                     <th className="px-4 py-3 font-medium">Funded / needed</th>
                     <th className="px-4 py-3 font-medium">Progress</th>
                     <th className="px-4 py-3 text-right font-medium">Remaining cost</th>
-                    <th className="px-4 py-3 text-right font-medium">Donate</th>
+                    <th className="px-4 py-3 text-right font-medium">Campaign</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -143,10 +142,10 @@ export function NeedsInventory() {
                             </span>
                           ) : (
                             <Link
-                              to={`/donate?item=${c.id}`}
+                              to="/donate"
                               className="inline-flex items-center gap-1 rounded-full bg-ink-950 px-3 py-1.5 text-[11px] font-semibold text-paper-50 transition-colors hover:bg-alert-600"
                             >
-                              <Heart className="h-3 w-3" /> Donate
+                              <Heart className="h-3 w-3" /> Browse campaigns
                             </Link>
                           )}
                         </td>

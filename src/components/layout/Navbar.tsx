@@ -33,7 +33,7 @@ export function Navbar() {
               TranspaRelief
             </span>
             <span className="font-mono text-[10px] uppercase tracking-widest text-khaki-500">
-              Kidapawan · Cotabato
+              Philippines · Luzon · Visayas · Mindanao
             </span>
           </span>
         </NavLink>

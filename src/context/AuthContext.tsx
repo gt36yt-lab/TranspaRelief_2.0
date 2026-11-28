@@ -10,8 +10,8 @@ interface AuthContextValue {
   signInDemo: (role: UserRole) => void;
   signInRegistered: (identifier: string) => { ok: true; user: AppUser } | { ok: false; error: string };
   registerDonor: (input: { name: string; email?: string; walletAddress?: string; displayNamePublic: boolean }) => { ok: true } | { ok: false; error: string };
-  registerLgu: (input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage }) => { ok: true } | { ok: false; error: string };
-  registerFamilyAccount: (input: { name: string; email?: string; familyId: string }) => { ok: true } | { ok: false; error: string };
+  registerLgu: (input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
+  registerFamilyAccount: (input: { name: string; email?: string; familyId: string; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; barangay: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string; barangayPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
   setDisplayNamePublic: (displayNamePublic: boolean) => void;
   approveLgu: (userId: string) => { ok: true } | { ok: false; error: string };
   rejectLgu: (userId: string) => void;
@@ -55,6 +55,13 @@ function normalizeUser(value: unknown): AppUser | null {
       ? { employeeIdImage: value.employeeIdImage as unknown as StoredEvidenceImage }
       : {}),
     ...(typeof value.familyId === "string" ? { familyId: value.familyId } : {}),
+    ...(typeof value.islandGroup === "string" && ["Luzon", "Visayas", "Mindanao"].includes(value.islandGroup)
+      ? { islandGroup: value.islandGroup as AppUser["islandGroup"] }
+      : {}),
+    ...(typeof value.region === "string" ? { region: value.region } : {}),
+    ...(typeof value.province === "string" ? { province: value.province } : {}),
+    ...(typeof value.cityMunicipality === "string" ? { cityMunicipality: value.cityMunicipality } : {}),
+    ...(typeof value.barangay === "string" ? { barangay: value.barangay } : {}),
   };
 }
 
@@ -151,10 +158,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: true as const };
   }
 
-  function registerLgu(input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage }) {
+  function registerLgu(input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) {
     const employeeId = input.employeeId.trim();
-    if (!input.name.trim() || !input.position.trim() || !employeeId || !input.employeeIdImage.dataUrl) {
-      return { ok: false as const, error: "Complete all required LGU personnel details and upload an employee ID image." };
+    if (!input.name.trim() || !input.position.trim() || !employeeId || !input.employeeIdImage.dataUrl
+      || !input.islandGroup || !input.region.trim() || !input.province.trim() || !input.cityMunicipality.trim()) {
+      return { ok: false as const, error: "Complete the LGU personnel details, Philippine location, and employee ID image." };
     }
     if (registeredUsers.some((candidate) => candidate.employeeId?.toLowerCase() === employeeId.toLowerCase())) {
       return { ok: false as const, error: "That employee ID already has a local application." };
@@ -165,6 +173,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: input.name.trim(),
       email: input.email?.trim() || undefined,
       position: input.position.trim(),
+      islandGroup: input.islandGroup,
+      region: input.region.trim(),
+      province: input.province.trim(),
+      cityMunicipality: input.cityMunicipality.trim(),
+      regionPsgcCode: input.regionPsgcCode,
+      provincePsgcCode: input.provincePsgcCode,
+      cityPsgcCode: input.cityPsgcCode,
       employeeId,
       employeeIdImage: input.employeeIdImage,
       verificationStatus: "pending_verification",
@@ -172,14 +187,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: true as const };
   }
 
-  function registerFamilyAccount(input: { name: string; email?: string; familyId: string }) {
-    if (!input.name.trim() || !input.familyId.trim()) return { ok: false as const, error: "A household head name and family ID are required." };
+  function registerFamilyAccount(input: { name: string; email?: string; familyId: string; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; barangay: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string; barangayPsgcCode?: string }) {
+    if (!input.name.trim() || !input.familyId.trim() || !input.islandGroup
+      || !input.region.trim() || !input.province.trim() || !input.cityMunicipality.trim() || !input.barangay.trim()) {
+      return { ok: false as const, error: "A household head name, family ID, and complete Philippine location are required." };
+    }
     addRegisteredUser({
       id: makeUserId("family"),
       role: "family",
       name: input.name.trim(),
       email: input.email?.trim() || undefined,
       familyId: input.familyId.trim().toUpperCase(),
+      islandGroup: input.islandGroup,
+      region: input.region.trim(),
+      province: input.province.trim(),
+      cityMunicipality: input.cityMunicipality.trim(),
+      barangay: input.barangay.trim(),
+      regionPsgcCode: input.regionPsgcCode,
+      provincePsgcCode: input.provincePsgcCode,
+      cityPsgcCode: input.cityPsgcCode,
+      barangayPsgcCode: input.barangayPsgcCode,
       verificationStatus: "unverified",
     });
     return { ok: true as const };

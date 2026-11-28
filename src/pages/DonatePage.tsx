@@ -7,7 +7,6 @@ import {
   Droplet,
   ExternalLink,
   Loader2,
-  Package,
   Smartphone,
   CreditCard,
   Banknote,
@@ -18,13 +17,11 @@ import { useWallet } from "../context/useWallet";
 import { useDonations } from "../context/DonationContext";
 import { useAuth } from "../context/AuthContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
+import { useDisasters } from "../context/DisasterContext";
 import { DonorContributionUpdates } from "../components/donations/DonorContributionUpdates";
-import {
-  assetRates,
-  getFamilyTotalCostPhp,
-  supplyCategories,
-} from "../data/mockData";
-import { formatAsset, formatNumber, formatPhp, phpToAsset, truncateAddress } from "../lib/format";
+import { assetRates } from "../data/mockData";
+import { formatAsset, formatPhp, phpToAsset, truncateAddress } from "../lib/format";
+import { formatPhilippineLocation } from "../data/philippineLocations";
 import {
   CONTRACT_ID,
   EXPLORER_BASE,
@@ -51,23 +48,22 @@ const PAYMENT_METHODS: { id: PaymentMethod; label: string; description: string; 
 /** True when a live contract ID has been configured. */
 const CONTRACT_READY = CONTRACT_ID.length > 0;
 
+function isOpenCampaign(status: string): boolean {
+  return status === "Verified" || status === "Active Response" || status === "Recovery";
+}
+
 export default function DonatePage() {
   const [params] = useSearchParams();
-  const familyId = params.get("family");
-  const itemId = params.get("item");
-  const { families, recordFamilyDonationAllocation } = useFamilyRegistry();
+  const disasterId = params.get("disaster");
+  const { families } = useFamilyRegistry();
+  const { disasters } = useDisasters();
 
-  const family = useMemo(
-    () => families.find((f) => f.id === familyId) ?? null,
-    [familyId, families],
+  const disasterCampaign = useMemo(
+    () => disasters.find((report) => report.id === disasterId && isOpenCampaign(report.status)) ?? null,
+    [disasterId, disasters],
   );
-  const item = useMemo(
-    () => (family ? null : (supplyCategories.find((c) => c.id === itemId) ?? null)),
-    [itemId, family],
-  );
-
   const { address, status, balances, network, connect } = useWallet();
-  const { addDonation, recordAllocationUpdate } = useDonations();
+  const { donations, addDonation } = useDonations();
   const { user, setDisplayNamePublic } = useAuth();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stellar");
@@ -76,14 +72,7 @@ export default function DonatePage() {
     user?.role === "donor" ? user.displayNamePublic ?? true : true,
   );
   const [publicDonorName, setPublicDonorName] = useState(user?.role === "donor" ? user.name : "");
-  const [phpAmount, setPhpAmount] = useState(() => {
-    if (family) return Math.max(500, getFamilyTotalCostPhp(family) - family.amountFundedPhp);
-    if (item) {
-      const remainingCost = (item.quantityNeeded - item.quantityFunded) * item.unitCostPhp;
-      return Math.max(item.unitCostPhp, Math.min(remainingCost, 5000));
-    }
-    return 1500;
-  });
+  const [phpAmount, setPhpAmount] = useState(1500);
 
   const [friendbotState, setFriendbotState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [sendState, setSendState] = useState<"idle" | "signing" | "submitting" | "done" | "error">("idle");
@@ -96,11 +85,22 @@ export default function DonatePage() {
   const rate = assetRates.find((r) => r.asset === asset)?.phpRate ?? 1;
   const assetAmount = phpToAsset(phpAmount, rate);
 
-  const memoText = family
-    ? `${family.id} relief`
-    : item
-      ? `${item.id} supply`
-      : "TranspaRelief donation";
+  const memoText = disasterCampaign ? `${disasterCampaign.id} relief` : "TranspaRelief donation";
+
+  const openCampaigns = disasters.filter((report) => isOpenCampaign(report.status));
+  const campaignFamilyFunding = disasterCampaign
+    ? families
+      .filter((record) => record.disasterName.trim().toLowerCase() === disasterCampaign.title.trim().toLowerCase())
+      .reduce((sum, record) => sum + record.amountFundedPhp, 0)
+    : 0;
+  const campaignDonationFunding = disasterCampaign
+    ? donations.filter((donation) => donation.disasterId === disasterCampaign.id)
+      .reduce((sum, donation) => sum + donation.phpEquivalent, 0)
+    : 0;
+  const campaignFunding = campaignFamilyFunding + campaignDonationFunding;
+  const campaignProgress = disasterCampaign && disasterCampaign.estimatedImpactPhp > 0
+    ? Math.min(100, (campaignFunding / disasterCampaign.estimatedImpactPhp) * 100)
+    : 0;
 
   async function handleFriendbot() {
     if (!address) return;
@@ -111,9 +111,9 @@ export default function DonatePage() {
 
   async function handleSend() {
     setAllocationError(null);
-    if (family && family.verificationStatus !== "verified") {
+    if (!disasterCampaign) {
       setSendState("error");
-      setErrorMsg("This household must pass an on-site LGU inspection before receiving relief allocation.");
+      setErrorMsg("Choose an open disaster campaign before donating.");
       return;
     }
     if (paymentMethod !== "stellar") {
@@ -203,6 +203,11 @@ export default function DonatePage() {
 
   function recordDonation(hash: string, donationAsset: Asset = asset) {
     if (!address && paymentMethod === "stellar") return;
+    const campaign = disasterCampaign;
+    if (!campaign) {
+      setAllocationError("The payment completed but no campaign was selected for its local tracking record.");
+      return;
+    }
     const walletAlias = address ? `Freighter Wallet ••••${address.slice(-4)}` : "Community Donor";
     const donation = {
       id: `live-${hash}`,
@@ -212,14 +217,14 @@ export default function DonatePage() {
       asset: donationAsset,
       assetAmount: donationAsset === asset ? assetAmount : phpAmount,
       phpEquivalent: phpAmount,
-      destination: family?.id ?? item?.id ?? "general_fund",
+      destination: campaign.id,
       timestamp: new Date().toISOString(),
       donorPublic: displayNamePublic,
       ...(user?.role === "donor" ? { donorUserId: user.id } : {}),
       ...(user?.email ? { donorEmail: user.email } : {}),
       ...(address ? { donorWalletAddress: address } : {}),
       ...(publicDonorName.trim() ? { donorIdentityName: publicDonorName.trim() } : {}),
-      ...(family ? { familyId: family.id } : {}),
+      disasterId: campaign.id,
     } as const;
     try {
       addDonation(donation);
@@ -231,55 +236,16 @@ export default function DonatePage() {
       );
     }
 
-    if (family) {
-      let allocationId: string | null = null;
-      try {
-        const allocation = recordFamilyDonationAllocation({
-          familyId: family.id,
-          amountPhp: phpAmount,
-          items: family.needs.length > 0
-            ? family.needs.map((need) => `${need.quantity} ${need.label}`)
-            : ["General relief support package"],
-          sourceName: donation.donorAlias,
-          sourceReference: hash,
-          relatedDonationIds: [donation.id],
-        });
-        allocationId = allocation.id;
-      } catch (allocationSaveError) {
-        setAllocationError(
-          allocationSaveError instanceof Error
-            ? `Donation recorded, but the relief allocation could not be saved: ${allocationSaveError.message}`
-            : "Donation recorded, but the relief allocation could not be saved.",
-        );
-      }
-      if (allocationId) {
-        try {
-            recordAllocationUpdate(family.id, allocationId, [donation.id]);
-        } catch (statusUpdateError) {
-            setAllocationError(
-              statusUpdateError instanceof Error
-                ? `Relief allocation saved, but its donor status update could not be saved: ${statusUpdateError.message}`
-                : "Relief allocation saved, but its donor status update could not be saved.",
-            );
-        }
-      }
-    }
   }
 
-  const heading = family
-    ? `Fund ${family.alias}`
-    : item
-      ? `Fund ${item.name}`
-      : "Fund the general calamity wallet";
+  const heading = disasterCampaign ? `Support ${disasterCampaign.title}` : "Choose a disaster campaign";
 
-  const subhead = family
-    ? `Your donation is recorded on-chain via the Soroban contract and tagged for ${family.id}.`
-    : item
-      ? `Your donation is recorded on-chain via the Soroban contract and tagged for ${item.name}.`
-      : "Your donation is recorded on-chain by the CalamityDonation Soroban contract and visible on the public ledger within seconds.";
+  const subhead = disasterCampaign
+    ? `Contributions are tagged to ${disasterCampaign.id} for campaign tracking across ${disasterCampaign.region}, Philippines.`
+    : "Choose a verified disaster campaign before contributing. Donations cannot be directed to an individual household.";
 
   const isBusy = sendState === "signing" || sendState === "submitting";
-  const canSend = status === "connected" && asset === "XLM" && !isBusy && (!family || family.verificationStatus === "verified");
+  const canSend = status === "connected" && asset === "XLM" && !isBusy;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -289,6 +255,38 @@ export default function DonatePage() {
       <h1 className="mt-1 font-display text-3xl font-bold text-ink-950">{heading}</h1>
       <p className="mt-2 max-w-xl text-sm text-khaki-700">{subhead}</p>
 
+      {disasterCampaign ? (
+        <section className="mt-5 rounded-xl border border-alert-500/30 bg-alert-500/5 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-alert-700">{disasterCampaign.id} · {disasterCampaign.status}</span>
+              <p className="mt-1 text-xs text-khaki-700">{formatPhilippineLocation(disasterCampaign)} · {disasterCampaign.barangaysAffected.join(", ")}</p>
+            </div>
+            <Link to="/" className="text-xs font-semibold text-signal-700 underline underline-offset-2">View Disaster Watch</Link>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-200"><div className="h-full rounded-full bg-verified-500" style={{ width: `${campaignProgress}%` }} /></div>
+          <p className="mt-1 flex justify-between text-[10px] text-khaki-600"><span>{formatPhp(campaignFunding)} tracked in this browser</span><span>{campaignProgress.toFixed(1)}% of estimated impact</span></p>
+          <p className="mt-2 text-[10px] leading-relaxed text-khaki-600">Campaign contributions are sent to the configured treasury address and tagged with this disaster ID; local browser campaign totals are tracking data, not a segregated bank account.</p>
+        </section>
+      ) : (
+        <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div><h2 className="font-display text-base font-bold text-ink-950">Open Disaster Campaigns</h2><p className="mt-1 text-[11px] text-khaki-600">Browse verified response and recovery campaigns in all island groups.</p></div>
+            <Link to="/" className="text-[11px] font-semibold text-signal-700 underline underline-offset-2">Explore Disaster Watch</Link>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {openCampaigns.map((report) => <Link key={report.id} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 transition-colors hover:border-signal-500">
+              <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
+              <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
+              <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.status}</span>
+              <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-verified-700">Support this campaign <ArrowRight className="h-3 w-3" /></span>
+            </Link>)}
+            {openCampaigns.length === 0 && <p className="text-xs text-khaki-600">No open disaster campaigns are available.</p>}
+          </div>
+        </section>
+      )}
+
+      {disasterCampaign && <>
       {/* Contract status pill */}
       <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-paper-300 bg-paper-50 px-3 py-1 text-[11px] font-mono text-khaki-600">
         <Zap className={`h-3 w-3 ${CONTRACT_READY ? "text-verified-500" : "text-khaki-400"}`} />
@@ -309,42 +307,6 @@ export default function DonatePage() {
           "Contract not deployed — set VITE_CONTRACT_ID in .env"
         )}
       </div>
-
-      {family && (
-        <div className="mt-4 rounded-xl border border-paper-300 bg-paper-50 p-4 text-sm">
-          <div className="flex justify-between text-xs text-khaki-600">
-            <span>{family.barangay}</span>
-            <span>
-              {formatPhp(family.amountFundedPhp, { compact: true })} of{" "}
-              {formatPhp(getFamilyTotalCostPhp(family), { compact: true })} funded
-            </span>
-          </div>
-          {family.verificationStatus !== "verified" && <p className="mt-3 text-xs font-semibold text-alert-700">This family is pending on-site inspection and is not yet eligible for relief allocation.</p>}
-          <Link to="/families" className="mt-1 inline-block text-xs text-signal-600 hover:underline">
-            Choose a different family
-          </Link>
-        </div>
-      )}
-
-      {item && (
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-paper-300 bg-paper-50 p-4 text-sm">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-950/5 text-ink-800">
-            <Package className="h-4.5 w-4.5" />
-          </span>
-          <div className="flex-1">
-            <div className="flex justify-between text-xs text-khaki-600">
-              <span>
-                {formatNumber(item.quantityNeeded - item.quantityFunded)} {item.unit}
-                {item.quantityNeeded - item.quantityFunded !== 1 ? "s" : ""} still needed
-              </span>
-              <span>{formatPhp(item.unitCostPhp)} / {item.unit}</span>
-            </div>
-            <Link to="/" className="mt-1 inline-block text-xs text-signal-600 hover:underline">
-              Choose a different category
-            </Link>
-          </div>
-        </div>
-      )}
 
       {/* ── Step 1: Connect ── */}
       <section className="mt-8 rounded-xl border border-paper-300 bg-paper-50 p-6">
@@ -482,14 +444,6 @@ export default function DonatePage() {
           </label>
         </div>
 
-        {item && (
-          <p className="mt-3 text-xs text-khaki-600">
-            ≈ {formatNumber(Math.max(1, Math.round(phpAmount / item.unitCostPhp)))} {item.unit}
-            {Math.round(phpAmount / item.unitCostPhp) !== 1 ? "s" : ""} of{" "}
-            {item.name.toLowerCase()}
-          </p>
-        )}
-
         <div className="mt-4 rounded-lg border border-verified-500/30 bg-verified-500/5 p-3 text-sm">
           You're sending{" "}
           <span className="font-mono-num font-semibold text-ink-950">
@@ -554,8 +508,8 @@ export default function DonatePage() {
               {paymentMethod !== "stellar"
                 ? `${PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.label} demo checkout → local ledger`
                 : asset === "XLM" && CONTRACT_READY
-                ? "Soroban contract → LGU wallet"
-                : "Classic Horizon payment → LGU wallet"}
+                ? "Soroban contract → configured relief treasury"
+                : "Classic Horizon payment → configured relief treasury"}
             </span>
           </div>
           {asset === "XLM" && CONTRACT_READY && (
@@ -623,7 +577,7 @@ export default function DonatePage() {
             {paymentMethod !== "stellar" && <p className="mt-1 text-xs text-verified-600/80">Reference <span className="font-mono font-semibold">{txHash}</span>. This is a local demo record, not a real provider charge.</p>}
             {usedContract && paymentMethod === "stellar" && (
               <p className="mt-1 text-xs text-verified-600/80">
-                Your XLM was sent to the LGU wallet and your donation
+                Your XLM was sent to the configured relief treasury and your donation
                 recorded on-chain by the CalamityDonation contract.
               </p>
             )}
@@ -646,6 +600,7 @@ export default function DonatePage() {
           </div>
         )}
       </section>
+      </>}
       <DonorContributionUpdates
         connectedAddress={address ?? null}
         enteredDonorName={publicDonorName}

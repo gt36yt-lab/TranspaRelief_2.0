@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, CircleDollarSign, PackageCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useDonations } from "../../context/DonationContext";
+import { useDisasters } from "../../context/DisasterContext";
 import { formatDate, formatPhp } from "../../lib/format";
+import { formatPhilippineLocation } from "../../data/philippineLocations";
 import type { DonorContributionStatus, DonorContributionUpdate } from "../../types";
 
 const STATUS_COPY: Record<DonorContributionStatus, { label: string; description: string; icon: typeof CircleDollarSign }> = {
@@ -50,6 +52,7 @@ export function DonorContributionUpdates({
 }) {
   const { user } = useAuth();
   const { donorUpdates } = useDonations();
+  const { disasters } = useDisasters();
   const myUpdates = useMemo(
     () => donorUpdates
       .filter((update) => matchesCurrentDonor(update, user, connectedAddress, enteredDonorName))
@@ -94,12 +97,16 @@ export function DonorContributionUpdates({
                 {updates.map((update) => {
                   const step = STATUS_COPY[update.status];
                   const Icon = step.icon;
+                  const campaign = update.disasterId
+                    ? disasters.find((disaster) => disaster.id === update.disasterId)
+                    : undefined;
                   return (
                     <li key={update.id} className="relative">
                       <Icon className="absolute -left-[23px] top-0.5 h-3.5 w-3.5 rounded-full bg-paper-50 text-verified-600" />
                       <p className="text-xs font-semibold text-ink-950">{step.label}</p>
                       <p className="mt-0.5 text-[11px] leading-relaxed text-khaki-700">
                         {update.familyId ? `Target household ${update.familyId}. ` : ""}
+                        {campaign ? `Campaign: ${campaign.title} · ${formatPhilippineLocation(campaign)}. ` : update.disasterId ? `Campaign ${update.disasterId}. ` : ""}
                         {step.description}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -107,6 +114,11 @@ export function DonorContributionUpdates({
                         {update.status === "claimed_verified" && update.allocationId && (
                           <Link to={`/ledger#claim-${update.allocationId}`} className="text-[10px] font-semibold text-signal-700 underline underline-offset-2">
                             Inspect proof on public ledger
+                          </Link>
+                        )}
+                        {update.disasterId && (
+                          <Link to="/ledger" className="text-[10px] font-semibold text-signal-700 underline underline-offset-2">
+                            View campaign entry on ledger
                           </Link>
                         )}
                       </div>

@@ -158,7 +158,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Amas",
     householdSize: 5,
-    urgency: "critical",
+    urgency: "Very High Priority",
     needs: [
       { id: "n1", label: "Emergency Food Packs", quantity: 2, unitCostPhp: 750 },
       { id: "n2", label: "CGI Roofing Sheets", quantity: 10, unitCostPhp: 480 },
@@ -174,7 +174,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Poblacion",
     householdSize: 3,
-    urgency: "high",
+    urgency: "High Priority",
     needs: [
       { id: "n1", label: "Rice (50kg sack)", quantity: 1, unitCostPhp: 2650 },
       { id: "n2", label: "Hygiene Kits", quantity: 3, unitCostPhp: 350 },
@@ -190,7 +190,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Ginatilan",
     householdSize: 7,
-    urgency: "critical",
+    urgency: "Very High Priority",
     needs: [
       { id: "n1", label: "Tarpaulin Shelter Kit", quantity: 2, unitCostPhp: 890 },
       { id: "n2", label: "Emergency Food Packs", quantity: 4, unitCostPhp: 750 },
@@ -206,7 +206,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Santo Niño",
     householdSize: 4,
-    urgency: "moderate",
+    urgency: "Moderate Priority",
     needs: [
       { id: "n1", label: "Rice (50kg sack)", quantity: 1, unitCostPhp: 2650 },
       { id: "n2", label: "Potable Water (5-gal)", quantity: 3, unitCostPhp: 120 },
@@ -221,7 +221,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Balabag",
     householdSize: 6,
-    urgency: "high",
+    urgency: "High Priority",
     needs: [
       { id: "n1", label: "CGI Roofing Sheets", quantity: 14, unitCostPhp: 480 },
       { id: "n2", label: "Hygiene Kits", quantity: 2, unitCostPhp: 350 },
@@ -236,7 +236,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Amas",
     householdSize: 2,
-    urgency: "moderate",
+    urgency: "Moderate Priority",
     needs: [
       { id: "n1", label: "Emergency Food Packs", quantity: 1, unitCostPhp: 750 },
       { id: "n2", label: "Solar Lanterns", quantity: 1, unitCostPhp: 640 },
@@ -251,7 +251,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Poblacion",
     householdSize: 8,
-    urgency: "critical",
+    urgency: "Very High Priority",
     needs: [
       { id: "n1", label: "Rice (50kg sack)", quantity: 2, unitCostPhp: 2650 },
       { id: "n2", label: "Tarpaulin Shelter Kit", quantity: 1, unitCostPhp: 890 },
@@ -267,7 +267,7 @@ export const families: Family[] = [
     disasterName: "Typhoon Salakot",
     barangay: "Ginatilan",
     householdSize: 5,
-    urgency: "high",
+    urgency: "High Priority",
     needs: [
       { id: "n1", label: "CGI Roofing Sheets", quantity: 8, unitCostPhp: 480 },
       { id: "n2", label: "Emergency Food Packs", quantity: 2, unitCostPhp: 750 },

@@ -1,51 +1,336 @@
-import { ArrowRight, LifeBuoy, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, CalendarClock, Map, Search, Users } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PhilippinesDisasterMap } from "../components/PhilippinesDisasterMap";
+import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 import { HeroStats } from "../components/dashboard/HeroStats";
 import { SummaryColumns } from "../components/dashboard/SummaryColumns";
 import { NeedsInventory } from "../components/dashboard/NeedsInventory";
 import { ResponsePulse } from "../components/dashboard/ResponsePulse";
+import { useDisasters } from "../context/DisasterContext";
+import { formatNumber } from "../lib/format";
+import { URGENCY_LEVELS } from "../lib/urgency";
+import { normalizeRegionLabel } from "../data/philippineLocations";
+import type { DisasterReport, DisasterStatus, DisasterType, IslandGroup, UrgencyLevel } from "../types";
+
+type StatusFilter = "all" | DisasterStatus | "State of Calamity";
+type DateFilter = "all" | "24h" | "7d" | "30d";
+
+const DISASTER_TYPES: DisasterType[] = [
+  "Typhoon",
+  "Flood",
+  "Earthquake",
+  "Volcanic Activity",
+  "Landslide",
+  "Fire",
+  "Drought",
+];
+const STATUS_FILTERS: StatusFilter[] = [
+  "Verified",
+  "Active Response",
+  "State of Calamity",
+  "Pending",
+  "Recovery",
+  "Closed",
+];
+const STATUS_TONE: Record<DisasterStatus, string> = {
+  Pending: "border-sky-300/30 bg-sky-300/10 text-sky-200",
+  Verified: "border-emerald-300/30 bg-emerald-300/10 text-emerald-200",
+  Rejected: "border-red-300/30 bg-red-300/10 text-red-200",
+  "Active Response": "border-red-300/30 bg-red-300/10 text-red-200",
+  Recovery: "border-slate-300/30 bg-slate-300/10 text-slate-200",
+  Closed: "border-white/10 bg-white/5 text-slate-400",
+};
+const SEVERITY_TONE: Record<UrgencyLevel, string> = {
+  "Very High Priority": "border-red-300/30 bg-red-300/10 text-red-200",
+  "High Priority": "border-orange-300/30 bg-orange-300/10 text-orange-200",
+  "Moderate Priority": "border-yellow-300/30 bg-yellow-300/10 text-yellow-100",
+  "Low Priority": "border-emerald-300/30 bg-emerald-300/10 text-emerald-200",
+};
+
+function formatTimestamp(value: string): string {
+  return new Date(value).toLocaleString("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function matchesRecency(report: DisasterReport, dateFilter: DateFilter): boolean {
+  if (dateFilter === "all") return true;
+  const updatedAt = new Date(report.lastUpdatedAt).getTime();
+  if (!Number.isFinite(updatedAt)) return false;
+  const age = Date.now() - updatedAt;
+  const maxAge = dateFilter === "24h" ? 24 * 60 * 60 * 1000
+    : dateFilter === "7d" ? 7 * 24 * 60 * 60 * 1000
+      : 30 * 24 * 60 * 60 * 1000;
+  return age >= 0 && age <= maxAge;
+}
+
+function includesSearch(report: DisasterReport, query: string): boolean {
+  if (!query) return true;
+  const searchable = [
+    report.title,
+    report.region,
+    report.province,
+    report.cityMunicipality,
+    ...report.barangaysAffected,
+  ].join(" ").toLowerCase();
+  return searchable.includes(query);
+}
+
+function isOpenCampaign(report: DisasterReport): boolean {
+  return report.status === "Verified"
+    || report.status === "Active Response"
+    || report.status === "Recovery";
+}
 
 export default function DashboardPage() {
-  return (
-    <div>
-      <HeroStats />
-      <ResponsePulse />
-      <NeedsInventory />
-      <SummaryColumns />
+  const { disasters } = useDisasters();
+  const [query, setQuery] = useState("");
+  const [location, setLocation] = useState<PsgcLocationSelection>({
+    islandGroup: "all",
+    region: "",
+    province: "",
+    cityMunicipality: "",
+    barangay: "",
+  });
+  const [disasterType, setDisasterType] = useState<"all" | DisasterType>("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-      <section className="border-t border-paper-300 bg-ink-950 contour-rings">
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-5 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-paper-50 sm:text-3xl">
-              Fund the shortfall directly.
-            </h2>
-            <p className="mt-2 max-w-md text-sm text-paper-300">
-              Every donation is a Stellar transaction — traceable from your
-              wallet to a receipt at a local supplier.
-            </p>
+  const filteredDisasters = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return disasters
+      .filter((report) => {
+        if (!includesSearch(report, normalizedQuery)) return false;
+        if (location.islandGroup !== "all" && report.islandGroup !== location.islandGroup) return false;
+        if (location.regionPsgcCode && report.regionPsgcCode
+          ? report.regionPsgcCode !== location.regionPsgcCode
+          : location.region && normalizeRegionLabel(report.region) !== normalizeRegionLabel(location.region)) return false;
+        if (location.provincePsgcCode && report.provincePsgcCode
+          ? report.provincePsgcCode !== location.provincePsgcCode
+          : location.province && report.province.toLocaleLowerCase("en") !== location.province.toLocaleLowerCase("en")) return false;
+        if (location.cityPsgcCode && report.cityPsgcCode
+          ? report.cityPsgcCode !== location.cityPsgcCode
+          : location.cityMunicipality && report.cityMunicipality.toLocaleLowerCase("en") !== location.cityMunicipality.toLocaleLowerCase("en")) return false;
+        if (location.barangay && !report.barangaysAffected.some((barangay) =>
+          barangay.toLocaleLowerCase("en") === location.barangay.toLocaleLowerCase("en"),
+        )) return false;
+        if (disasterType !== "all" && report.disasterType !== disasterType) return false;
+        if (status === "State of Calamity" && !report.stateOfCalamity) return false;
+        if (status !== "all" && status !== "State of Calamity" && report.status !== status) return false;
+        return matchesRecency(report, dateFilter);
+      })
+      .sort((first, second) =>
+        new Date(second.lastUpdatedAt).getTime() - new Date(first.lastUpdatedAt).getTime(),
+      );
+  }, [dateFilter, disasterType, disasters, location, query, status]);
+
+  const selectedDisaster = filteredDisasters.find((report) => report.id === selectedId)
+    ?? filteredDisasters.find((report) =>
+      report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery",
+    )
+    ?? filteredDisasters[0]
+    ?? null;
+
+  const activeDisasters = disasters.filter((report) => report.status === "Active Response").length;
+  const calamityAreas = new Set(
+    disasters
+      .filter((report) => report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && report.status !== "Closed")
+      .map((report) => `${report.cityMunicipality}|${report.province}`),
+  ).size;
+  const affectedFamilies = disasters
+    .filter((report) => report.status !== "Rejected")
+    .reduce((total, report) => total + report.affectedFamiliesCount, 0);
+  const openCampaigns = disasters.filter(isOpenCampaign).length;
+
+  function selectDisaster(report: DisasterReport) {
+    setLocation({
+      islandGroup: report.islandGroup,
+      region: report.region,
+      province: report.province,
+      cityMunicipality: report.cityMunicipality,
+      barangay: "",
+      regionPsgcCode: report.regionPsgcCode,
+      provincePsgcCode: report.provincePsgcCode,
+      cityPsgcCode: report.cityPsgcCode,
+    });
+    setSelectedId(report.id);
+  }
+
+  function selectIslandGroup(group: "all" | IslandGroup) {
+    setLocation({ islandGroup: group, region: "", province: "", cityMunicipality: "", barangay: "" });
+    const firstReport = disasters.find((report) => (group === "all" || report.islandGroup === group)
+      && (report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery"));
+    setSelectedId(firstReport?.id ?? null);
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0B121E] text-white">
+      <header className="relative overflow-hidden border-b border-white/10 bg-[#0B121E]">
+        <div className="contour-rings absolute inset-0 opacity-30" />
+        <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#0B121E]">Luzon · Visayas · Mindanao</span>
+            <span className="rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-orange-200">Philippine Disaster Watch</span>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/donate"
-              className="inline-flex items-center gap-2 rounded-full bg-alert-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-alert-400"
-            >
-              Donate via Stellar <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/families"
-              className="inline-flex items-center gap-2 rounded-full border border-paper-300/30 px-5 py-3 text-sm font-semibold text-paper-100 transition-colors hover:border-paper-100"
-            >
-              <Users className="h-4 w-4" /> Browse the Family Registry
-            </Link>
-            <Link
-              to="/help"
-              className="inline-flex items-center gap-2 rounded-full border border-verified-400/50 px-5 py-3 text-sm font-semibold text-verified-300 transition-colors hover:border-verified-300 hover:bg-verified-500/10"
-            >
-              <LifeBuoy className="h-4 w-4" /> Family support
-            </Link>
+          <h1 className="mt-4 max-w-4xl font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
+            A clearer view of emergencies across the archipelago.
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            Browse local reports, verification status, areas under calamity declaration, and response updates from participating LGUs.
+          </p>
+          <div className="mt-4 inline-flex max-w-3xl items-start gap-2 rounded-lg border border-amber-200/20 bg-amber-200/5 px-3 py-2 text-[10px] leading-relaxed text-amber-100">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" />
+            Seeded events are illustrative demo scenarios, not official live alerts. Check local government and national agency channels for emergency instructions.
+          </div>
+
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {[
+              { label: "Active Disasters", value: activeDisasters, note: "Active response status", icon: AlertTriangle, tone: "text-alert-700 bg-alert-500/10" },
+              { label: "Areas Under State of Calamity", value: calamityAreas, note: "Verified declared areas", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
+              { label: "Total Affected Families", value: affectedFamilies, note: "Reported across listed events", icon: Users, tone: "text-ink-800 bg-paper-200" },
+              { label: "Open Relief Campaigns", value: openCampaigns, note: "Verified, response, or recovery", icon: CalendarClock, tone: "text-verified-700 bg-verified-500/10" },
+              { label: "Verified Updates", value: disasters.filter((report) => report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery").length, note: "Verified reports and response entries", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
+            ].map((item) => (
+              <article key={item.label} className="rounded-xl border border-white/10 bg-[#111B2B] p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.label}</p>
+                    <p className="mt-1 font-mono text-3xl font-bold text-white">{formatNumber(item.value)}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{item.note}</p>
+                  </div>
+                  <span className={`rounded-lg p-2 ${item.tone}`}><item.icon className="h-4 w-4" /></span>
+                </div>
+              </article>
+            ))}
           </div>
         </div>
-      </section>
+      </header>
+
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+        <section aria-label="Disaster search and filters" className="rounded-2xl border border-white/10 bg-[#111B2B] p-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <label className="relative block sm:col-span-2 xl:col-span-1">
+              <span className="sr-only">Search disasters and locations</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, province, barangay…" className="w-full rounded-lg border border-white/15 bg-[#0B121E] py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-orange-300" />
+            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+              Disaster type
+              <select value={disasterType} onChange={(event) => setDisasterType(event.target.value as "all" | DisasterType)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
+                <option value="all">All types</option>
+                {DISASTER_TYPES.map((type) => <option key={type}>{type}</option>)}
+              </select>
+            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+              Status
+              <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
+                <option value="all">All</option>
+                {STATUS_FILTERS.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+              Date / recency
+              <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value as DateFilter)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
+                <option value="all">All Dates</option>
+                <option value="24h">Last 24 Hours</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-3 rounded-xl bg-paper-50 p-3">
+            <PsgcLocationPicker value={location} onChange={setLocation} allowAll />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] text-slate-400">{filteredDisasters.length} of {disasters.length} disaster reports</p>
+            <label className="flex items-center gap-2 text-[10px] font-medium text-slate-300">
+              Severity legend
+              <span className="flex flex-wrap gap-1">
+                {URGENCY_LEVELS.map((level) => <span key={level} className={`rounded-full border px-2 py-0.5 ${SEVERITY_TONE[level]}`}>{level}</span>)}
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <PhilippinesDisasterMap
+          disasters={filteredDisasters}
+          selectedDisaster={selectedDisaster}
+          selectedIslandGroup={location.islandGroup}
+          onSelectDisaster={selectDisaster}
+          onSelectIslandGroup={selectIslandGroup}
+        />
+
+        <section>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-orange-200">Participating LGU reports</span>
+              <h2 className="mt-1 font-display text-2xl font-bold text-white">Verified Updates Feed</h2>
+              <p className="mt-1 text-xs text-slate-400">Reports remain visible through verification, active response, and recovery. Seed records are labelled demo scenarios.</p>
+            </div>
+            <Link to="/admin" className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#0B121E]">LGU report access</Link>
+          </div>
+
+          {filteredDisasters.length === 0 ? (
+            <div className="mt-5 rounded-xl border border-dashed border-white/20 bg-[#111B2B] px-5 py-10 text-center text-sm text-slate-400">No reports match the current search and filters.</div>
+          ) : (
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              {filteredDisasters.map((report) => {
+                const latestSituationUpdate = [...report.updatesLog]
+                  .reverse()
+                  .find((entry) => entry.changedFields.includes("situation update"));
+                return (
+                  <Link
+                    key={report.id}
+                    to={`/disaster/${encodeURIComponent(report.id)}`}
+                    onClick={() => selectDisaster(report)}
+                    className={`block rounded-xl border bg-[#111B2B] p-4 text-left transition-shadow hover:shadow-md ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-white/10"}`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[9px] uppercase tracking-widest text-slate-400">{report.id} · {report.islandGroup} · {report.disasterType}</p>
+                        <h3 className="mt-1 font-display text-lg font-bold text-white">{report.title}</h3>
+                        <p className="mt-1 text-xs text-slate-300">{report.cityMunicipality}, {report.province} · {report.region}</p>
+                      </div>
+                      <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[9px] font-semibold text-slate-200">
+                        {report.status === "Pending" ? "Pending verification" : report.status === "Rejected" ? "Rejected" : "LGU verified"}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold ${SEVERITY_TONE[report.severity]}`}>{report.severity}</span>
+                      <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold ${STATUS_TONE[report.status]}`}>{report.status}</span>
+                      {report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && <span className="rounded-full border border-alert-500/30 bg-alert-500/10 px-2.5 py-1 text-[9px] font-semibold text-alert-700">State of Calamity</span>}
+                      {report.stateOfCalamity && report.status === "Pending" && <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-1 text-[9px] font-semibold text-signal-700">Declaration pending verification</span>}
+                      {report.isSeedData && <span className="rounded-full bg-paper-200 px-2.5 py-1 text-[9px] font-semibold text-khaki-600">Demo scenario</span>}
+                    </div>
+                    <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-300">{latestSituationUpdate?.summary ?? report.impactSummary}</p>
+                    <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-white/10 pt-3 text-[10px] text-slate-400">
+                      <span><strong className="text-white">{report.barangaysAffected.length}</strong> barangays · {report.affectedFamiliesCount.toLocaleString("en-PH")} affected families</span>
+                      <span>Last updated: {formatTimestamp(report.lastUpdatedAt)}</span>
+                    </div>
+                    <p className="mt-1 truncate text-[9px] text-slate-500">{report.barangaysAffected.join(" · ")}</p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <details className="group rounded-xl border border-white/10 bg-[#111B2B]">
+          <summary className="cursor-pointer list-none p-4 font-display text-base font-bold text-white marker:hidden">
+            <span className="inline-flex items-center gap-2"><span className="rounded-full bg-white px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-[#0B121E]">Local demo</span> Open the local relief operations dashboard</span>
+            <span className="mt-1 block text-[10px] font-normal text-slate-400">Preserves the sample fund, needs inventory, response pulse, and Stellar wallet summaries.</span>
+          </summary>
+          <div className="border-t border-paper-200">
+            <HeroStats />
+            <ResponsePulse />
+            <NeedsInventory />
+            <SummaryColumns />
+          </div>
+        </details>
+      </div>
     </div>
   );
 }

@@ -3,9 +3,39 @@ import type { LedgerEntry } from "../../types";
 import { formatAsset, formatDate, formatPhp, truncateTxHash } from "../../lib/format";
 import { EXPLORER_BASE } from "../../lib/stellar";
 import { StampBadge } from "../ui/StampBadge";
+import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
+import { useDisasters } from "../../context/DisasterContext";
+import { formatPhilippineLocation, LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
 
 export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
   const isInflow = entry.type === "inflow";
+  const { families } = useFamilyRegistry();
+  const { disasters } = useDisasters();
+  const linkedFamilyId = isInflow
+    ? entry.familyId ?? (entry.destination !== "general_fund" && !entry.disasterId ? entry.destination : undefined)
+    : undefined;
+  const linkedFamily = linkedFamilyId
+    ? families.find((family) => family.id.toUpperCase() === linkedFamilyId.toUpperCase())
+    : undefined;
+  const linkedDisaster = isInflow && entry.disasterId
+    ? disasters.find((disaster) => disaster.id === entry.disasterId)
+    : undefined;
+  const destinationLabel = linkedFamily
+    ? `for ${linkedFamily.alias} · ${formatPhilippineLocation({ ...linkedFamily, barangay: linkedFamily.barangay })}`
+    : linkedDisaster
+      ? `${linkedDisaster.title} · ${formatPhilippineLocation(linkedDisaster)}`
+      : isInflow && entry.destination === "general_fund"
+        ? "to the nationwide disaster response fund"
+        : isInflow
+          ? `earmarked for ${entry.destination}`
+          : "";
+  const outflowLocation = !isInflow ? formatPhilippineLocation({
+    islandGroup: entry.islandGroup ?? LEGACY_FAMILY_LOCATION.islandGroup,
+    region: entry.region ?? LEGACY_FAMILY_LOCATION.region,
+    province: entry.province ?? LEGACY_FAMILY_LOCATION.province,
+    cityMunicipality: entry.cityMunicipality ?? LEGACY_FAMILY_LOCATION.cityMunicipality,
+    barangay: entry.barangaysServed.join(", "),
+  }) : "";
 
   return (
     <div className="rounded-lg border border-paper-300 bg-paper-50 p-4 sm:p-5">
@@ -31,9 +61,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
                   {entry.donorAlias}
                 </div>
                 <div className="mt-0.5 text-xs text-khaki-600">
-                  {entry.destination === "general_fund"
-                    ? "to the general calamity fund"
-                    : `earmarked for ${entry.destination}`}
+                  {destinationLabel}
                 </div>
               </>
             ) : (
@@ -44,6 +72,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
                 <div className="mt-0.5 max-w-md text-xs text-khaki-600">
                   {entry.purpose}
                 </div>
+                <div className="mt-1 max-w-md text-[10px] text-khaki-500">{outflowLocation}</div>
               </>
             )}
           </div>

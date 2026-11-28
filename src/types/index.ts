@@ -20,7 +20,70 @@ export interface SupplyCategory {
   quantityFunded: number;
 }
 
-export type UrgencyLevel = "critical" | "high" | "moderate" | "low";
+export type UrgencyLevel =
+  | "Very High Priority"
+  | "High Priority"
+  | "Moderate Priority"
+  | "Low Priority";
+export type DisasterType =
+  | "Typhoon"
+  | "Flood"
+  | "Earthquake"
+  | "Volcanic Activity"
+  | "Landslide"
+  | "Fire"
+  | "Drought";
+export type IslandGroup = "Luzon" | "Visayas" | "Mindanao";
+export type DisasterStatus =
+  | "Pending"
+  | "Verified"
+  | "Rejected"
+  | "Active Response"
+  | "Recovery"
+  | "Closed";
+
+export interface DisasterUpdateLogEntry {
+  id: string;
+  timestamp: string;
+  updatedBy: string;
+  summary: string;
+  changedFields: string[];
+}
+
+export interface DisasterReport {
+  id: string;
+  title: string;
+  disasterType: DisasterType;
+  islandGroup: IslandGroup;
+  region: string;
+  province: string;
+  cityMunicipality: string;
+  barangaysAffected: string[];
+  regionPsgcCode?: string;
+  provincePsgcCode?: string;
+  cityPsgcCode?: string;
+  latitude?: number;
+  longitude?: number;
+  severity: UrgencyLevel;
+  alertLevel?: string;
+  status: DisasterStatus;
+  stateOfCalamity: boolean;
+  calamityDeclarationRef?: string;
+  calamityDeclaredDate?: string;
+  estimatedImpactPhp: number;
+  lguCalamityFundPhp?: number;
+  totalVerifiedNeedPhp?: number;
+  impactSummary: string;
+  affectedFamiliesCount: number;
+  supportingDocuments: StoredEvidenceImage[];
+  submittedByLgu: string;
+  verifiedBy?: string;
+  createdAt: string;
+  lastUpdatedAt: string;
+  updatesLog: DisasterUpdateLogEntry[];
+  isSeedData?: boolean;
+}
+
 export type NeedsPriorityLevel = "very_high" | "high" | "moderate" | "low";
 
 export interface NeedsAssessmentRatings {
@@ -54,7 +117,15 @@ export interface Family {
   id: string; // e.g. FAM-0422
   alias: string; // privacy-friendly display alias
   disasterName: string;
+  islandGroup?: IslandGroup;
+  region?: string;
+  province?: string;
+  cityMunicipality?: string;
   barangay: string;
+  regionPsgcCode?: string;
+  provincePsgcCode?: string;
+  cityPsgcCode?: string;
+  barangayPsgcCode?: string;
   householdSize: number;
   urgency: UrgencyLevel;
   needs: FamilyNeedItem[];
@@ -122,6 +193,15 @@ export interface AppUser {
   employeeId?: string;
   employeeIdImage?: StoredEvidenceImage;
   familyId?: string;
+  islandGroup?: IslandGroup;
+  region?: string;
+  province?: string;
+  cityMunicipality?: string;
+  barangay?: string;
+  regionPsgcCode?: string;
+  provincePsgcCode?: string;
+  cityPsgcCode?: string;
+  barangayPsgcCode?: string;
 }
 
 export interface LedgerInflow {
@@ -139,6 +219,7 @@ export interface LedgerInflow {
   donorEmail?: string;
   donorWalletAddress?: string;
   donorIdentityName?: string;
+  disasterId?: string;
   familyId?: string;
 }
 
@@ -167,6 +248,7 @@ export interface DonorContributionUpdate {
   donorEmail?: string;
   donorWalletAddress?: string;
   donorIdentityName?: string;
+  disasterId?: string;
   donorName: string;
   donorPublic: boolean;
   familyId?: string;
@@ -186,6 +268,10 @@ export interface LedgerOutflow {
   receiptImageNote: string;
   deliveryPhotoNote: string;
   barangaysServed: string[];
+  islandGroup?: IslandGroup;
+  region?: string;
+  province?: string;
+  cityMunicipality?: string;
   timestamp: string; // ISO
 }
 

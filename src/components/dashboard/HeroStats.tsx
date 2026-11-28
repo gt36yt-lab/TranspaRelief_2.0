@@ -86,7 +86,7 @@ export function HeroStats() {
             Signal No. {calamitySummary.signalLevel} · Active Response
           </span>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-signal-400">
-            Official public relief record
+            Illustrative local sample record
           </span>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-paper-100">
             <MapPin className="h-3.5 w-3.5 text-signal-400" />

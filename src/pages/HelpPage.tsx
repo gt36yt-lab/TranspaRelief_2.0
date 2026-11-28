@@ -4,13 +4,15 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useHelpRequests } from "../context/HelpRequestContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
-import { calamitySummary, getFamilyTotalCostPhp } from "../data/mockData";
+import { getFamilyTotalCostPhp } from "../data/mockData";
+import { formatPhilippineLocation } from "../data/philippineLocations";
 import { formatPhp } from "../lib/format";
 import { getHelpRequestReasonLabel, HELP_REQUEST_REASONS, type HelpRequestReason } from "../types";
 import { Badge } from "../components/ui/Badge";
 import { StampBadge } from "../components/ui/StampBadge";
 import { BeneficiaryClaimPanel } from "../components/relief/BeneficiaryClaimPanel";
 import { FamilyMessageThread } from "../components/messages/FamilyMessageThread";
+import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 
 const REQUEST_REASONS = Object.keys(HELP_REQUEST_REASONS) as HelpRequestReason[];
 
@@ -22,6 +24,18 @@ export default function HelpPage() {
   const [requestType, setRequestType] = useState<HelpRequestReason>(REQUEST_REASONS[0]);
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
+  const [location, setLocation] = useState<PsgcLocationSelection>({
+    islandGroup: user?.islandGroup ?? "all",
+    region: user?.region ?? "",
+    province: user?.province ?? "",
+    cityMunicipality: user?.cityMunicipality ?? "",
+    barangay: user?.barangay ?? "",
+    regionPsgcCode: user?.regionPsgcCode,
+    provincePsgcCode: user?.provincePsgcCode,
+    cityPsgcCode: user?.cityPsgcCode,
+    barangayPsgcCode: user?.barangayPsgcCode,
+  });
+  const [locationError, setLocationError] = useState<string | null>(null);
   const signedInAsFamily = user?.role === "family";
   const familyRecord = families.find((family) => family.id === familyId.trim().toUpperCase());
   const messageFamilyId = signedInAsFamily
@@ -36,11 +50,31 @@ export default function HelpPage() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!message.trim()) return;
+    const requestLocation = familyRecord
+      ? {
+        islandGroup: familyRecord.islandGroup,
+        region: familyRecord.region,
+        province: familyRecord.province,
+        cityMunicipality: familyRecord.cityMunicipality,
+        barangay: familyRecord.barangay,
+        regionPsgcCode: familyRecord.regionPsgcCode,
+        provincePsgcCode: familyRecord.provincePsgcCode,
+        cityPsgcCode: familyRecord.cityPsgcCode,
+        barangayPsgcCode: familyRecord.barangayPsgcCode,
+      }
+      : location;
+    if (!requestLocation.region || !requestLocation.province || !requestLocation.cityMunicipality || !requestLocation.barangay) {
+      setLocationError("Select your island group, region, province, city/municipality, and barangay so the request can be routed.");
+      return;
+    }
+    setLocationError(null);
     const request = addRequest({
       familyId: familyId.trim().toUpperCase() || "Unassigned",
       requesterName: user?.name || "Unidentified household",
       requestType,
       message: message.trim(),
+      ...requestLocation,
+      islandGroup: requestLocation.islandGroup === "all" ? undefined : requestLocation.islandGroup,
     });
     setSubmitted(request.id);
     setMessage("");
@@ -53,7 +87,7 @@ export default function HelpPage() {
           <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">Family support desk</span>
           <h1 className="mt-2 max-w-2xl font-display text-4xl font-bold text-ink-950">Help should be easy to ask for.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-khaki-700">
-            Families affected by {calamitySummary.calamityName} can check their assistance record or send a request directly to the {calamitySummary.cityName} response team in {calamitySummary.provinceName}, {calamitySummary.countryName}. You do not need a wallet to ask for help.
+            Families anywhere in the Philippines can check their assistance record or contact their respective local LGU / DRRMO. Include your region, city or municipality, and barangay so your request can be routed. You do not need a wallet to ask for help.
           </p>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -91,7 +125,7 @@ export default function HelpPage() {
               {familyId && !familyRecord && <p className="mt-2 text-xs text-alert-700">We could not find that demo record. Check the ID on your registration slip or send a request below.</p>}
               {familyRecord && <div className="mt-4 border-t border-verified-500/20 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><span className="font-mono text-sm font-semibold text-ink-950">{familyRecord.alias}</span><span className="ml-2 text-xs text-khaki-600"><MapPin className="mr-1 inline h-3 w-3" />{familyRecord.barangay}</span></div>
+                  <div><span className="font-mono text-sm font-semibold text-ink-950">{familyRecord.alias}</span><span className="ml-2 inline-flex items-start gap-1 text-xs text-khaki-600"><MapPin className="mt-0.5 h-3 w-3 shrink-0" />{formatPhilippineLocation({ ...familyRecord, barangay: familyRecord.barangay })}</span></div>
                   <StampBadge label={familyRecord.deliveryStatus === "claimed_verified" ? "Claimed & Verified" : familyRecord.deliveryStatus === "in_transit" ? "In transit" : familyRecord.deliveryStatus === "delivered" ? "Delivered" : "Pending"} tone={familyRecord.deliveryStatus === "delivered" || familyRecord.deliveryStatus === "claimed_verified" ? "verified" : familyRecord.deliveryStatus === "in_transit" ? "transit" : "pending"} />
                 </div>
                 <p className={`mt-2 text-xs font-semibold ${familyRecord.verificationStatus === "verified" ? "text-verified-700" : "text-alert-700"}`}>
@@ -118,7 +152,7 @@ export default function HelpPage() {
                 <input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-3 py-2 font-mono text-sm uppercase sm:max-w-xs" />
               </label>
               {familyId && !familyRecord && <p className="mt-2 text-xs text-alert-700">No registered household matches that Family ID.</p>}
-              {familyRecord && <p className="mt-2 text-xs font-semibold text-verified-700">{familyRecord.id} · {familyRecord.barangay} thread available.</p>}
+              {familyRecord && <p className="mt-2 text-xs font-semibold text-verified-700">{familyRecord.id} · {formatPhilippineLocation({ ...familyRecord, barangay: familyRecord.barangay })} thread available.</p>}
             </section>
           )}
           {signedInAsFamily && <BeneficiaryClaimPanel />}
@@ -127,12 +161,12 @@ export default function HelpPage() {
 
         <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><MessageCircle className="h-4 w-4 text-alert-500" /> Send a help request</div>
-          <p className="mt-2 text-xs leading-relaxed text-khaki-700">Your request receives a tracking ID and is saved in this browser for the City response desk demo.</p>
+          <p className="mt-2 text-xs leading-relaxed text-khaki-700">Your request receives a tracking ID and is saved in this browser demo for the relevant local LGU / DRRMO response team.</p>
           {submitted ? (
             <div className="mt-6 rounded-lg border border-verified-500/40 bg-verified-500/8 p-4">
               <CheckCircle2 className="h-5 w-5 text-verified-600" />
               <h2 className="mt-2 text-sm font-semibold text-ink-950">Request submitted</h2>
-              <p className="mt-1 text-xs leading-relaxed text-khaki-700">Tracking ID: <span className="font-mono font-semibold text-ink-950">{submitted}</span>. Keep this ID for follow-up with your barangay desk.</p>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">Tracking ID: <span className="font-mono font-semibold text-ink-950">{submitted}</span>. Keep this ID for follow-up with your local barangay or LGU desk.</p>
               <p className="mt-2 text-xs text-khaki-700">Reason: <span className="font-semibold text-ink-950">{getHelpRequestReasonLabel(requestType)}</span></p>
               <p className="mt-3 text-xs font-semibold text-verified-700">{requests.filter((request) => request.status !== "resolved").length} open request(s) in this browser</p>
               <button type="button" onClick={() => setSubmitted(null)} className="mt-4 text-xs font-semibold text-verified-700 underline underline-offset-2">Send another request</button>
@@ -140,6 +174,17 @@ export default function HelpPage() {
           ) : (
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               {!signedInAsFamily && <label className="block text-xs font-medium text-ink-950">Family ID or name used at registration<span className="relative mt-1.5 block"><ClipboardList className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span></label>}
+              {familyRecord ? (
+                <p className="rounded-lg border border-paper-300 bg-white px-3 py-2 text-xs text-khaki-700">
+                  Request location: <strong className="text-ink-950">{formatPhilippineLocation({ ...familyRecord, barangay: familyRecord.barangay })}</strong>
+                </p>
+              ) : (
+                <div>
+                  <p className="mb-2 text-xs font-medium text-ink-950">Your location for local LGU / DRRMO routing</p>
+                  <PsgcLocationPicker value={location} onChange={setLocation} allowAll />
+                </div>
+              )}
+              {locationError && <p role="alert" className="text-xs text-alert-700">{locationError}</p>}
               <label className="block text-xs font-medium text-ink-950">What is the reason for your request?
                 <select value={requestType} onChange={(event) => setRequestType(event.target.value as HelpRequestReason)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">
                   {REQUEST_REASONS.map((reason) => (
