@@ -85,6 +85,7 @@ export interface ReliefAllocation {
   sourceType: ReliefAllocationSourceType;
   sourceName: string;
   sourceReference?: string;
+  relatedDonationIds?: string[];
   allocatedAt: string;
   status: ReliefAllocationStatus;
   acknowledgementReceipt?: StoredEvidenceImage;
@@ -134,6 +135,45 @@ export interface LedgerInflow {
   destination: "general_fund" | string; // 'general_fund' or a Family id
   timestamp: string; // ISO
   donorPublic?: boolean;
+  donorUserId?: string;
+  donorEmail?: string;
+  donorWalletAddress?: string;
+  donorIdentityName?: string;
+  familyId?: string;
+}
+
+export type FamilyMessageRole = "family" | "lgu" | "super_admin";
+
+export interface FamilyMessage {
+  id: string;
+  familyId: string;
+  senderRole: FamilyMessageRole;
+  senderLabel: string;
+  text: string;
+  sentAt: string;
+  unreadFor: FamilyMessageRole[];
+}
+
+export type DonorContributionStatus =
+  | "donation_received"
+  | "allocated_to_verified_household"
+  | "claimed_verified";
+
+export interface DonorContributionUpdate {
+  id: string;
+  donationId: string;
+  txHash: string;
+  donorUserId?: string;
+  donorEmail?: string;
+  donorWalletAddress?: string;
+  donorIdentityName?: string;
+  donorName: string;
+  donorPublic: boolean;
+  familyId?: string;
+  amountPhp: number;
+  status: DonorContributionStatus;
+  statusAt: string;
+  allocationId?: string;
 }
 
 export interface LedgerOutflow {

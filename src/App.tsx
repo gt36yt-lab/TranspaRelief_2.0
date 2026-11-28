@@ -15,12 +15,14 @@ import LoginPage from "./pages/LoginPage";
 import HelpPage from "./pages/HelpPage";
 import { HelpRequestProvider } from "./context/HelpRequestContext";
 import { PayoutApprovalProvider } from "./context/PayoutApprovalContext";
+import { MessageProvider } from "./context/MessageContext";
 
 export default function App() {
   return (
     <WalletProvider>
       <AuthProvider>
         <FamilyRegistryProvider>
+          <MessageProvider>
           <DonationProvider>
           <HelpRequestProvider>
           <PayoutApprovalProvider>
@@ -43,6 +45,7 @@ export default function App() {
           </PayoutApprovalProvider>
           </HelpRequestProvider>
           </DonationProvider>
+          </MessageProvider>
         </FamilyRegistryProvider>
       </AuthProvider>
     </WalletProvider>

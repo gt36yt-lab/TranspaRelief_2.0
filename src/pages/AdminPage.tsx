@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, ClipboardCheck, Inbox, Landmark, LogOut, PackageCheck, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, Inbox, Landmark, LogOut, MessageCircle, PackageCheck, Send, ShieldCheck, UserPlus } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { FamilyForm } from "../components/admin/FamilyForm";
@@ -10,8 +10,9 @@ import { HelpRequestsPanel } from "../components/admin/HelpRequestsPanel";
 import { VerificationApprovalsPanel } from "../components/admin/VerificationApprovalsPanel";
 import { NeedsAssessmentPanel } from "../components/admin/NeedsAssessmentPanel";
 import { ReliefAllocationPanel } from "../components/admin/ReliefAllocationPanel";
+import { FamilyMessagesPanel } from "../components/admin/FamilyMessagesPanel";
 
-type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment" | "allocations";
+type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment" | "allocations" | "messages";
 
 const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "approvals", label: "User & Verification Approvals", icon: BadgeCheck },
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "requests", label: "Help Requests", icon: Inbox },
   { id: "assessment", label: "Needs Assessment", icon: ClipboardCheck },
   { id: "allocations", label: "Relief Allocations", icon: PackageCheck },
+  { id: "messages", label: "Family Inquiries / Messages", icon: MessageCircle },
 ];
 
 export default function AdminPage() {
@@ -98,6 +100,7 @@ export default function AdminPage() {
           {tab === "requests" && <HelpRequestsPanel />}
           {tab === "assessment" && <NeedsAssessmentPanel />}
           {tab === "allocations" && <ReliefAllocationPanel />}
+          {tab === "messages" && <FamilyMessagesPanel />}
         </div>
       </div>
     </div>

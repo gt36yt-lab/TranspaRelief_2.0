@@ -49,8 +49,9 @@ reads will gracefully fall back to the cached sample figures.
 | `/`         | Hero calamity summary, LGU fund vs. shortfall (hover for detail), master needs inventory table with PHP/XLM/USDC/PHPC toggle |
 | `/families` | Family Registry — searchable, filterable cards with itemized needs and a "Fund this family" deep link into Donate |
 | `/ledger`   | Public Stellar ledger feed — donor inflows and vendor outflows, each with a Stellar Expert link |
-| `/admin`    | LGU Management Portal — family registry, weighted needs assessments, budget, payouts, help requests, and user verification approvals |
-| `/donate`   | Connect Freighter or test the GCash, Maya, and PayPal demo checkout paths |
+| `/admin`    | LGU Management Portal — family registry, weighted needs assessments, budget, payouts, help requests, verification approvals, and family message threads |
+| `/donate`   | Connect Freighter or test the GCash, Maya, and PayPal demo checkout paths; donors can follow contribution milestones |
+| `/help`     | Submit and track help requests, or message the LGU response team for a registered family |
 
 ## Accounts and verification (local demo)
 
@@ -76,6 +77,10 @@ reads will gracefully fall back to the cached sample figures.
   signed receipt (scan or e-signature) and a handover photo to mark the
   package “Claimed & Verified”; the public family card and ledger link to the
   stored proof.
+- Families can exchange local in-app messages with verified LGU Personnel or
+  the Super Admin. Donor contribution feeds record received, allocated, and
+  claimed milestones, with claimed-proof links on the ledger. These message
+  threads and donor updates are browser-local demo data.
 - These are client-side demo workflows, not secure identity or authorization
   controls. Accounts, evidence, and approvals are local to the browser; a
   production service needs server-side identity checks, access control,

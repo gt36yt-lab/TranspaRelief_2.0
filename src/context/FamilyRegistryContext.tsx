@@ -36,19 +36,21 @@ interface FamilyRegistryValue {
     items: string[];
     sourceName: string;
     sourceReference: string;
+    relatedDonationIds?: string[];
   }) => ReliefAllocation;
   allocateRelief: (input: {
     familyId: string;
     amountPhp: number;
     items: string[];
     sourceReference?: string;
+    relatedDonationIds?: string[];
   }) => ReliefAllocation;
   confirmReliefReceived: (
     allocationId: string,
     acknowledgementReceipt: StoredEvidenceImage,
     acknowledgementType: AcknowledgementType,
     photoProof: StoredEvidenceImage,
-  ) => void;
+  ) => ReliefAllocation;
   pendingFamilies: Family[];
   queueFamily: (family: Family) => void;
   registerBeneficiary: (family: Family) => void;
@@ -142,6 +144,8 @@ function isReliefAllocation(value: unknown): value is ReliefAllocation {
     || (allocation.sourceType !== "family_donation" && allocation.sourceType !== "lgu_allocation")
     || typeof allocation.sourceName !== "string"
     || (allocation.sourceReference !== undefined && typeof allocation.sourceReference !== "string")
+    || (allocation.relatedDonationIds !== undefined
+      && (!Array.isArray(allocation.relatedDonationIds) || !allocation.relatedDonationIds.every((id) => typeof id === "string")))
     || typeof allocation.allocatedAt !== "string"
     || (allocation.status !== "ready_for_claiming" && allocation.status !== "claimed_verified")
   ) return false;
@@ -257,6 +261,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     items: string[];
     sourceName: string;
     sourceReference: string;
+    relatedDonationIds?: string[];
   }): ReliefAllocation {
     const family = families.find((item) => item.id.toUpperCase() === input.familyId.trim().toUpperCase());
     if (!family || family.verificationStatus !== "verified") {
@@ -280,6 +285,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       sourceType: "family_donation",
       sourceName: input.sourceName.trim() || "Community Donor",
       sourceReference: input.sourceReference,
+      ...(input.relatedDonationIds?.length ? { relatedDonationIds: input.relatedDonationIds } : {}),
       allocatedAt: new Date().toISOString(),
       status: "ready_for_claiming",
     };
@@ -298,6 +304,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     amountPhp: number;
     items: string[];
     sourceReference?: string;
+    relatedDonationIds?: string[];
   }): ReliefAllocation {
     if (
       user?.role !== "super_admin"
@@ -321,6 +328,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       sourceType: "lgu_allocation",
       sourceName: user.name,
       ...(input.sourceReference?.trim() ? { sourceReference: input.sourceReference.trim() } : {}),
+      ...(input.relatedDonationIds?.length ? { relatedDonationIds: input.relatedDonationIds } : {}),
       allocatedAt: new Date().toISOString(),
       status: "ready_for_claiming",
     };
@@ -334,7 +342,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     acknowledgementReceipt: StoredEvidenceImage,
     acknowledgementType: AcknowledgementType,
     photoProof: StoredEvidenceImage,
-  ) {
+  ): ReliefAllocation {
     const allocation = reliefAllocations.find((item) => item.id === allocationId);
     if (!allocation) throw new Error("This relief allocation could not be found.");
     if (
@@ -358,15 +366,16 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     }
 
     const claimedAt = new Date().toISOString();
+    const claimedAllocation: ReliefAllocation = {
+      ...allocation,
+      status: "claimed_verified",
+      acknowledgementReceipt,
+      acknowledgementType,
+      photoProof,
+      claimedAt,
+    };
     const nextAllocations = reliefAllocations.map((item) => item.id === allocationId
-      ? {
-          ...item,
-          status: "claimed_verified" as const,
-          acknowledgementReceipt,
-          acknowledgementType,
-          photoProof,
-          claimedAt,
-        }
+      ? claimedAllocation
       : item);
     const nextFamilies = families.map((item) => item.id === family.id
       ? { ...item, deliveryStatus: "claimed_verified" as const }
@@ -375,6 +384,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     writeLocalStorageJson(STORAGE_KEY, nextFamilies);
     setReliefAllocations(nextAllocations);
     setFamilies(nextFamilies);
+    return claimedAllocation;
   }
   function queueFamily(family: Family) {
     const pendingFamily = withLegacyDefaults(family, "unverified");

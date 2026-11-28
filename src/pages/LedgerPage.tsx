@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { Radio } from "lucide-react";
 import { ledgerEntries } from "../data/mockData";
-import { formatPhp } from "../lib/format";
+import { formatDate, formatPhp } from "../lib/format";
 import { LedgerEntryRow } from "../components/ledger/LedgerFeed";
 import { useDonations } from "../context/DonationContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../components/relief/ReceiptProofViewer";
-import { formatDate } from "../lib/format";
 
 type Filter = "all" | "inflow" | "outflow";
 
@@ -99,7 +98,7 @@ export default function LedgerPage() {
 
       <div className="mt-5 space-y-3">
         {visibleClaims.map((allocation) => (
-          <article key={allocation.id} className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-4 sm:p-5">
+          <article id={`claim-${allocation.id}`} key={allocation.id} className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <span className="inline-flex rounded-full border border-verified-500/30 bg-verified-500/10 px-2.5 py-1 text-[10px] font-semibold text-verified-700">Claimed &amp; Verified</span>

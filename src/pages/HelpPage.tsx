@@ -10,6 +10,7 @@ import { getHelpRequestReasonLabel, HELP_REQUEST_REASONS, type HelpRequestReason
 import { Badge } from "../components/ui/Badge";
 import { StampBadge } from "../components/ui/StampBadge";
 import { BeneficiaryClaimPanel } from "../components/relief/BeneficiaryClaimPanel";
+import { FamilyMessageThread } from "../components/messages/FamilyMessageThread";
 
 const REQUEST_REASONS = Object.keys(HELP_REQUEST_REASONS) as HelpRequestReason[];
 
@@ -22,7 +23,15 @@ export default function HelpPage() {
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const signedInAsFamily = user?.role === "family";
-  const familyRecord = signedInAsFamily ? families.find((family) => family.id === familyId.trim().toUpperCase()) : undefined;
+  const familyRecord = families.find((family) => family.id === familyId.trim().toUpperCase());
+  const messageFamilyId = signedInAsFamily
+    ? user.familyId
+    : !user
+      ? familyRecord?.id
+      : undefined;
+  const messageFamilyRecord = messageFamilyId
+    ? families.find((family) => family.id.toUpperCase() === messageFamilyId.toUpperCase())
+    : undefined;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -99,7 +108,21 @@ export default function HelpPage() {
               </div>}
             </section>
           )}
+          {!user && (
+            <section className="mt-8 rounded-xl border border-paper-300 bg-paper-50 p-5">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-khaki-600">Family access</span>
+              <h2 className="mt-1 font-display text-lg font-bold text-ink-950">Open a family support thread</h2>
+              <p className="mt-1 text-xs text-khaki-700">Enter your registered Family ID to message the response team. Sign in as that family for private account access.</p>
+              <label className="mt-3 block text-xs font-medium text-ink-950">
+                Family ID
+                <input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-3 py-2 font-mono text-sm uppercase sm:max-w-xs" />
+              </label>
+              {familyId && !familyRecord && <p className="mt-2 text-xs text-alert-700">No registered household matches that Family ID.</p>}
+              {familyRecord && <p className="mt-2 text-xs font-semibold text-verified-700">{familyRecord.id} · {familyRecord.barangay} thread available.</p>}
+            </section>
+          )}
           {signedInAsFamily && <BeneficiaryClaimPanel />}
+          {messageFamilyRecord && <FamilyMessageThread familyId={messageFamilyRecord.id} />}
         </section>
 
         <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm">

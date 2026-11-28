@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { PackagePlus, Send } from "lucide-react";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
+import { useDonations } from "../../context/DonationContext";
 import { formatDate, formatPhp } from "../../lib/format";
 import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
 
 export function ReliefAllocationPanel() {
   const { families, reliefAllocations, allocateRelief } = useFamilyRegistry();
+  const { donations, recordAllocationUpdate } = useDonations();
   const verifiedFamilies = families.filter((family) => family.verificationStatus === "verified");
   const [familyId, setFamilyId] = useState(verifiedFamilies[0]?.id ?? "");
   const [itemsText, setItemsText] = useState("");
   const [amount, setAmount] = useState("");
   const [sourceReference, setSourceReference] = useState("");
+  const [relatedDonationReference, setRelatedDonationReference] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -19,16 +22,41 @@ export function ReliefAllocationPanel() {
     setError(null);
     setNotice(null);
     try {
+      const relatedDonation = relatedDonationReference.trim()
+        ? donations.find((donation) =>
+            donation.txHash.toLowerCase() === relatedDonationReference.trim().toLowerCase()
+            || donation.id.toLowerCase() === relatedDonationReference.trim().toLowerCase(),
+          )
+        : undefined;
+      if (relatedDonationReference.trim() && !relatedDonation) {
+        throw new Error("No saved donor contribution matches that reference.");
+      }
+      const directFamilyDonationIds = donations
+        .filter((donation) => donation.familyId?.toUpperCase() === familyId.toUpperCase() || donation.destination.toUpperCase() === familyId.toUpperCase())
+        .map((donation) => donation.id);
+      const relatedDonationIds = Array.from(new Set([
+        ...directFamilyDonationIds,
+        ...(relatedDonation ? [relatedDonation.id] : []),
+      ]));
       const allocation = allocateRelief({
         familyId,
         amountPhp: Number(amount),
         items: itemsText.split(/\r?\n/),
         sourceReference,
+        relatedDonationIds,
       });
       setNotice(`${allocation.id} is ready for claiming by ${allocation.familyId}.`);
+      try {
+        recordAllocationUpdate(familyId, allocation.id, relatedDonationIds, allocation.allocatedAt);
+      } catch (statusError) {
+        setError(statusError instanceof Error
+          ? `Allocation saved, but donor status updates could not be saved: ${statusError.message}`
+          : "Allocation saved, but donor status updates could not be saved.");
+      }
       setItemsText("");
       setAmount("");
       setSourceReference("");
+      setRelatedDonationReference("");
     } catch (allocationError) {
       setError(allocationError instanceof Error ? allocationError.message : "The relief allocation could not be saved.");
     }
@@ -89,6 +117,15 @@ export function ReliefAllocationPanel() {
             />
           </label>
         </div>
+        <label className="block text-xs font-medium text-ink-950">
+          Related donor contribution reference <span className="font-normal text-khaki-600">(optional; transaction hash or local donation ID)</span>
+          <input
+            value={relatedDonationReference}
+            onChange={(event) => setRelatedDonationReference(event.target.value)}
+            placeholder="Link a general-fund contribution to this allocation"
+            className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm"
+          />
+        </label>
         <button type="submit" disabled={!verifiedFamilies.length} className="inline-flex items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-50">
           <Send className="h-4 w-4" /> Allocate &amp; notify family
         </button>

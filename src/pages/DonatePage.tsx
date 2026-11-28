@@ -18,6 +18,7 @@ import { useWallet } from "../context/useWallet";
 import { useDonations } from "../context/DonationContext";
 import { useAuth } from "../context/AuthContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
+import { DonorContributionUpdates } from "../components/donations/DonorContributionUpdates";
 import {
   assetRates,
   getFamilyTotalCostPhp,
@@ -66,7 +67,7 @@ export default function DonatePage() {
   );
 
   const { address, status, balances, network, connect } = useWallet();
-  const { addDonation } = useDonations();
+  const { addDonation, recordAllocationUpdate } = useDonations();
   const { user, setDisplayNamePublic } = useAuth();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stellar");
@@ -109,6 +110,7 @@ export default function DonatePage() {
   }
 
   async function handleSend() {
+    setAllocationError(null);
     if (family && family.verificationStatus !== "verified") {
       setSendState("error");
       setErrorMsg("This household must pass an on-site LGU inspection before receiving relief allocation.");
@@ -213,12 +215,26 @@ export default function DonatePage() {
       destination: family?.id ?? item?.id ?? "general_fund",
       timestamp: new Date().toISOString(),
       donorPublic: displayNamePublic,
+      ...(user?.role === "donor" ? { donorUserId: user.id } : {}),
+      ...(user?.email ? { donorEmail: user.email } : {}),
+      ...(address ? { donorWalletAddress: address } : {}),
+      ...(publicDonorName.trim() ? { donorIdentityName: publicDonorName.trim() } : {}),
+      ...(family ? { familyId: family.id } : {}),
     } as const;
-    addDonation(donation);
+    try {
+      addDonation(donation);
+    } catch (donationSaveError) {
+      setAllocationError(
+        donationSaveError instanceof Error
+          ? `Donation completed, but its local status update could not be saved: ${donationSaveError.message}`
+          : "Donation completed, but its local status update could not be saved.",
+      );
+    }
 
     if (family) {
+      let allocationId: string | null = null;
       try {
-        recordFamilyDonationAllocation({
+        const allocation = recordFamilyDonationAllocation({
           familyId: family.id,
           amountPhp: phpAmount,
           items: family.needs.length > 0
@@ -226,14 +242,26 @@ export default function DonatePage() {
             : ["General relief support package"],
           sourceName: donation.donorAlias,
           sourceReference: hash,
+          relatedDonationIds: [donation.id],
         });
-        setAllocationError(null);
+        allocationId = allocation.id;
       } catch (allocationSaveError) {
         setAllocationError(
           allocationSaveError instanceof Error
             ? `Donation recorded, but the relief allocation could not be saved: ${allocationSaveError.message}`
             : "Donation recorded, but the relief allocation could not be saved.",
         );
+      }
+      if (allocationId) {
+        try {
+            recordAllocationUpdate(family.id, allocationId, [donation.id]);
+        } catch (statusUpdateError) {
+            setAllocationError(
+              statusUpdateError instanceof Error
+                ? `Relief allocation saved, but its donor status update could not be saved: ${statusUpdateError.message}`
+                : "Relief allocation saved, but its donor status update could not be saved.",
+            );
+        }
       }
     }
   }
@@ -618,6 +646,10 @@ export default function DonatePage() {
           </div>
         )}
       </section>
+      <DonorContributionUpdates
+        connectedAddress={address ?? null}
+        enteredDonorName={publicDonorName}
+      />
     </div>
   );
 }

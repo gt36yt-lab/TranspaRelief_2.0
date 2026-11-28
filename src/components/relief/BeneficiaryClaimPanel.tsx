@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { CheckCircle2, Eraser, PackageCheck, Upload } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
+import { useDonations } from "../../context/DonationContext";
 import { compressEvidenceImage } from "../../lib/imageStorage";
 import { formatDate, formatPhp } from "../../lib/format";
 import type { AcknowledgementType, ReliefAllocation, StoredEvidenceImage } from "../../types";
@@ -12,6 +13,7 @@ type AcknowledgementMode = "uploaded_scan" | "electronic_signature";
 function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
   const { user } = useAuth();
   const { confirmReliefReceived } = useFamilyRegistry();
+  const { recordClaimUpdate } = useDonations();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const [mode, setMode] = useState<AcknowledgementMode>("uploaded_scan");
@@ -131,9 +133,16 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
     }
     try {
       const acknowledgementType: AcknowledgementType = mode;
-      confirmReliefReceived(allocation.id, acknowledgement, acknowledgementType, photoProof);
+      const claimed = confirmReliefReceived(allocation.id, acknowledgement, acknowledgementType, photoProof);
       setError(null);
       setConfirmation("Receipt confirmed. This allocation is now marked Claimed & Verified.");
+      try {
+        recordClaimUpdate(claimed.familyId, claimed.id, claimed.relatedDonationIds, claimed.claimedAt);
+      } catch (statusError) {
+        setError(statusError instanceof Error
+          ? `Claim confirmed, but donor status updates could not be saved: ${statusError.message}`
+          : "Claim confirmed, but donor status updates could not be saved.");
+      }
     } catch (confirmError) {
       setError(confirmError instanceof Error ? confirmError.message : "The relief claim could not be confirmed.");
     }
