@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { calamitySummary, families as initialFamilies } from "../data/mockData";
-import type { Family, FamilyVerificationStatus } from "../types";
+import type { Family, FamilyVerificationStatus, NeedsAssessment, NeedsAssessmentRatings } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
+import { calculateWeightedNeedsScore, getNeedsPriorityLevel } from "../lib/needsAssessment";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const QUEUE_KEY = "transparelief.offline-family-queue";
+const ASSESSMENTS_KEY = "transparelief.needs-assessments";
 const LEGACY_BARANGAY_NAMES: Record<string, string> = {
   "Barangay Look": "Amas",
   "Barangay Tubod": "Poblacion",
@@ -14,7 +16,9 @@ const LEGACY_BARANGAY_NAMES: Record<string, string> = {
 };
 interface FamilyRegistryValue {
   families: Family[];
+  assessments: NeedsAssessment[];
   updateFamily: (family: Family) => void;
+  recordNeedsAssessment: (assessment: NeedsAssessment) => void;
   pendingFamilies: Family[];
   queueFamily: (family: Family) => void;
   registerBeneficiary: (family: Family) => void;
@@ -54,15 +58,50 @@ function readPendingFamilies(): Family[] {
   }
 }
 
+function isNeedsAssessment(value: unknown): value is NeedsAssessment {
+  if (typeof value !== "object" || value === null) return false;
+  const assessment = value as Record<string, unknown>;
+  if (
+    typeof assessment.id !== "string"
+    || typeof assessment.familyId !== "string"
+    || typeof assessment.barangay !== "string"
+    || typeof assessment.assessorName !== "string"
+    || (assessment.assessorRole !== "lgu" && assessment.assessorRole !== "super_admin")
+    || typeof assessment.assessedAt !== "string"
+    || typeof assessment.weightedScore !== "number"
+    || typeof assessment.observations !== "string"
+    || !["very_high", "high", "moderate", "low"].includes(String(assessment.priorityLevel))
+    || typeof assessment.ratings !== "object"
+    || assessment.ratings === null
+  ) return false;
+  const ratings = assessment.ratings as Record<string, unknown>;
+  return ["propertyDamage", "basicNeedsUrgency", "householdVulnerability", "livelihoodLoss"]
+    .every((key) => typeof ratings[key] === "number" && ratings[key] >= 1 && ratings[key] <= 5);
+}
+
+function readAssessments(): NeedsAssessment[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(ASSESSMENTS_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter(isNeedsAssessment) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   const [families, setFamilies] = useState<Family[]>(readFamilies);
   const [pendingFamilies, setPendingFamilies] = useState<Family[]>(readPendingFamilies);
+  const [assessments, setAssessments] = useState<NeedsAssessment[]>(readAssessments);
   useEffect(() => {
     writeLocalStorageJson(STORAGE_KEY, families);
   }, [families]);
   useEffect(() => {
     writeLocalStorageJson(QUEUE_KEY, pendingFamilies);
   }, [pendingFamilies]);
+  useEffect(() => {
+    writeLocalStorageJson(ASSESSMENTS_KEY, assessments);
+  }, [assessments]);
   useEffect(() => {
     const sync = () => {
       if (navigator.onLine) syncPendingFamilies();
@@ -72,7 +111,57 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", sync);
   }, [pendingFamilies]);
   function updateFamily(family: Family) {
-    setFamilies((current) => current.map((item) => item.id === family.id ? family : item));
+    setFamilies((current) => current.map((item) => {
+      if (item.id !== family.id) return item;
+      const currentAssessment = item.latestNeedsAssessment;
+      const incomingAssessment = family.latestNeedsAssessment;
+      const latestNeedsAssessment = currentAssessment && incomingAssessment
+        ? new Date(currentAssessment.assessedAt).getTime() > new Date(incomingAssessment.assessedAt).getTime()
+          ? currentAssessment
+          : incomingAssessment
+        : currentAssessment ?? incomingAssessment;
+      return { ...family, ...(latestNeedsAssessment ? { latestNeedsAssessment } : {}) };
+    }));
+  }
+  function recordNeedsAssessment(assessment: NeedsAssessment) {
+    const ratings: NeedsAssessmentRatings = assessment.ratings;
+    if (
+      !assessment.familyId.trim()
+      || !assessment.assessorName.trim()
+      || !["lgu", "super_admin"].includes(assessment.assessorRole)
+      || !Object.values(ratings).every((rating) => Number.isInteger(rating) && rating >= 1 && rating <= 5)
+    ) {
+      throw new Error("Complete the family, assessor, and all four 1–5 ratings before saving.");
+    }
+
+    const weightedScore = calculateWeightedNeedsScore(ratings);
+    const savedAssessment: NeedsAssessment = {
+      ...assessment,
+      familyId: assessment.familyId.trim().toUpperCase(),
+      barangay: assessment.barangay.trim(),
+      assessorName: assessment.assessorName.trim(),
+      assessedAt: assessment.assessedAt || new Date().toISOString(),
+      weightedScore,
+      priorityLevel: getNeedsPriorityLevel(weightedScore),
+      observations: assessment.observations.trim() || "N/A",
+    };
+    const nextAssessments = [savedAssessment, ...assessments];
+    const matchingFamily = families.find((family) => family.id.toUpperCase() === savedAssessment.familyId);
+    let nextFamilies: Family[] | undefined;
+
+    if (matchingFamily) {
+      const urgency = savedAssessment.priorityLevel === "very_high"
+        ? "critical"
+        : savedAssessment.priorityLevel;
+      nextFamilies = families.map((family) => family.id === matchingFamily.id
+        ? { ...family, urgency, latestNeedsAssessment: savedAssessment }
+        : family);
+      writeLocalStorageJson(STORAGE_KEY, nextFamilies);
+    }
+
+    writeLocalStorageJson(ASSESSMENTS_KEY, nextAssessments);
+    if (nextFamilies) setFamilies(nextFamilies);
+    setAssessments(nextAssessments);
   }
   function queueFamily(family: Family) {
     const pendingFamily = withLegacyDefaults(family, "unverified");
@@ -106,7 +195,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     });
     setPendingFamilies([]);
   }
-  return <FamilyRegistryContext.Provider value={{ families, updateFamily, pendingFamilies, queueFamily, registerBeneficiary, setVerificationStatus, syncPendingFamilies }}>{children}</FamilyRegistryContext.Provider>;
+  return <FamilyRegistryContext.Provider value={{ families, assessments, updateFamily, recordNeedsAssessment, pendingFamilies, queueFamily, registerBeneficiary, setVerificationStatus, syncPendingFamilies }}>{children}</FamilyRegistryContext.Provider>;
 }
 
 export function useFamilyRegistry(): FamilyRegistryValue {

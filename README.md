@@ -49,7 +49,7 @@ reads will gracefully fall back to the cached sample figures.
 | `/`         | Hero calamity summary, LGU fund vs. shortfall (hover for detail), master needs inventory table with PHP/XLM/USDC/PHPC toggle |
 | `/families` | Family Registry — searchable, filterable cards with itemized needs and a "Fund this family" deep link into Donate |
 | `/ledger`   | Public Stellar ledger feed — donor inflows and vendor outflows, each with a Stellar Expert link |
-| `/admin`    | LGU Management Portal — family registry, budget, payouts, help requests, and user verification approvals |
+| `/admin`    | LGU Management Portal — family registry, weighted needs assessments, budget, payouts, help requests, and user verification approvals |
 | `/donate`   | Connect Freighter or test the GCash, Maya, and PayPal demo checkout paths |
 
 ## Accounts and verification (local demo)
@@ -67,6 +67,10 @@ reads will gracefully fall back to the cached sample figures.
   data URLs in browser local storage, with a storage budget guard.
 - Donors can choose whether their name appears publicly. Anonymous donations
   display as “Anonymous Donor” while keeping the amount and transaction hash.
+- Verified LGU Personnel and the Super Admin can record household needs
+  assessments using the 40/30/20/10 weighted factors. Scores and assessment
+  history persist in browser local storage, update the family priority, and
+  appear on the family card.
 - These are client-side demo workflows, not secure identity or authorization
   controls. Accounts, evidence, and approvals are local to the browser; a
   production service needs server-side identity checks, access control,

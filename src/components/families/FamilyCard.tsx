@@ -6,11 +6,13 @@ import { formatPhp } from "../../lib/format";
 import { Badge } from "../ui/Badge";
 import { StampBadge } from "../ui/StampBadge";
 import { ProgressBar } from "../ui/ProgressBar";
+import { NeedsPriorityBadge } from "../NeedsPriorityBadge";
 
 const URGENCY_TONE = {
   critical: "alert",
   high: "signal",
   moderate: "khaki",
+  low: "verified",
 } as const;
 
 const DELIVERY_STAMP = {
@@ -48,7 +50,15 @@ export function FamilyCard({ family }: { family: Family }) {
             {family.householdSize} members
           </div>
         </div>
-        <Badge tone={URGENCY_TONE[family.urgency]}>{family.urgency}</Badge>
+        <div className="flex flex-col items-end gap-1">
+          <Badge tone={URGENCY_TONE[family.urgency]}>{family.urgency}</Badge>
+          {family.latestNeedsAssessment && (
+            <NeedsPriorityBadge
+              score={family.latestNeedsAssessment.weightedScore}
+              level={family.latestNeedsAssessment.priorityLevel}
+            />
+          )}
+        </div>
       </div>
 
       <div className="mt-3 rounded-lg bg-alert-500/8 px-3 py-2 text-xs text-alert-700">

@@ -20,7 +20,28 @@ export interface SupplyCategory {
   quantityFunded: number;
 }
 
-export type UrgencyLevel = "critical" | "high" | "moderate";
+export type UrgencyLevel = "critical" | "high" | "moderate" | "low";
+export type NeedsPriorityLevel = "very_high" | "high" | "moderate" | "low";
+
+export interface NeedsAssessmentRatings {
+  propertyDamage: number;
+  basicNeedsUrgency: number;
+  householdVulnerability: number;
+  livelihoodLoss: number;
+}
+
+export interface NeedsAssessment {
+  id: string;
+  familyId: string;
+  barangay: string;
+  assessorName: string;
+  assessorRole: "lgu" | "super_admin";
+  assessedAt: string;
+  ratings: NeedsAssessmentRatings;
+  weightedScore: number;
+  priorityLevel: NeedsPriorityLevel;
+  observations: string;
+}
 
 export interface FamilyNeedItem {
   id: string;
@@ -47,6 +68,7 @@ export interface Family {
   verificationStatus?: FamilyVerificationStatus;
   impactProofImage?: StoredEvidenceImage;
   impactLocation?: ImpactLocation;
+  latestNeedsAssessment?: NeedsAssessment;
 }
 
 export type UserRole = "super_admin" | "lgu" | "family" | "donor";

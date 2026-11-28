@@ -5,7 +5,7 @@ import { FamilyCard } from "../components/families/FamilyCard";
 import type { UrgencyLevel } from "../types";
 import { KIDAPAWAN_BARANGAYS } from "../data/mockData";
 
-const URGENCIES: UrgencyLevel[] = ["critical", "high", "moderate"];
+const URGENCIES: UrgencyLevel[] = ["critical", "high", "moderate", "low"];
 
 export default function FamiliesPage() {
   const { families } = useFamilyRegistry();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, Inbox, Landmark, LogOut, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, Inbox, Landmark, LogOut, Send, ShieldCheck, UserPlus } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { FamilyForm } from "../components/admin/FamilyForm";
@@ -8,8 +8,9 @@ import { BudgetForm } from "../components/admin/BudgetForm";
 import { PayoutForm } from "../components/admin/PayoutForm";
 import { HelpRequestsPanel } from "../components/admin/HelpRequestsPanel";
 import { VerificationApprovalsPanel } from "../components/admin/VerificationApprovalsPanel";
+import { NeedsAssessmentPanel } from "../components/admin/NeedsAssessmentPanel";
 
-type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests";
+type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment";
 
 const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "approvals", label: "User & Verification Approvals", icon: BadgeCheck },
@@ -18,6 +19,7 @@ const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "budget", label: "Calamity Budget", icon: Landmark },
   { id: "payout", label: "Vendor Payout", icon: Send },
   { id: "requests", label: "Help Requests", icon: Inbox },
+  { id: "assessment", label: "Needs Assessment", icon: ClipboardCheck },
 ];
 
 export default function AdminPage() {
@@ -92,6 +94,7 @@ export default function AdminPage() {
           {tab === "budget" && <BudgetForm />}
           {tab === "payout" && <PayoutForm />}
           {tab === "requests" && <HelpRequestsPanel />}
+          {tab === "assessment" && <NeedsAssessmentPanel />}
         </div>
       </div>
     </div>
