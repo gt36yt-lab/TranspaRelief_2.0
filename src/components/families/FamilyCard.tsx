@@ -34,6 +34,11 @@ export function FamilyCard({ family }: { family: Family }) {
             </span>
             {family.identityStatus === "verified" && <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Identity verified</span>}
             {family.identityStatus === "manual_review" && <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Manual review</span>}
+            {family.verificationStatus === "verified"
+              ? <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Eligible for relief</span>
+              : family.verificationStatus === "rejected"
+                ? <span className="rounded-full bg-alert-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-alert-700">Verification rejected</span>
+                : <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Inspection pending</span>}
           </div>
           <div className="mt-1 flex items-center gap-1 text-[11px] text-khaki-600">
             <MapPin className="h-3 w-3" />
@@ -73,12 +78,14 @@ export function FamilyCard({ family }: { family: Family }) {
 
       <div className="mt-4 flex items-center justify-between gap-2">
         <StampBadge label={stamp.label} tone={stamp.tone} />
-        <Link
-          to={`/donate?family=${family.id}`}
-          className="rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-semibold text-paper-50 transition-colors hover:bg-alert-600"
-        >
-          Fund this family
-        </Link>
+        {family.verificationStatus === "verified" ? (
+          <Link
+            to={`/donate?family=${family.id}`}
+            className="rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-semibold text-paper-50 transition-colors hover:bg-alert-600"
+          >
+            Fund this family
+          </Link>
+        ) : <span className="text-[10px] font-medium text-khaki-600">Awaiting inspection</span>}
       </div>
     </div>
   );

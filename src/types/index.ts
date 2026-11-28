@@ -43,6 +43,40 @@ export interface Family {
   identityHash?: string;
   identityStatus?: "verified" | "manual_review";
   identitySource?: "demo-lgu-registry" | "national-id-api";
+  householdHeadName?: string;
+  verificationStatus?: FamilyVerificationStatus;
+  impactProofImage?: StoredEvidenceImage;
+  impactLocation?: ImpactLocation;
+}
+
+export type UserRole = "super_admin" | "lgu" | "family" | "donor";
+export type LguVerificationStatus = "pending_verification" | "verified" | "rejected";
+export type FamilyVerificationStatus = "unverified" | "verified" | "rejected";
+
+export interface StoredEvidenceImage {
+  fileName: string;
+  dataUrl: string;
+}
+
+export interface ImpactLocation {
+  latitude: number | null;
+  longitude: number | null;
+  capturedAt: string;
+  status: "captured" | "denied" | "unavailable";
+}
+
+export interface AppUser {
+  id: string;
+  role: UserRole;
+  name: string;
+  email?: string;
+  walletAddress?: string;
+  displayNamePublic?: boolean;
+  verificationStatus?: LguVerificationStatus | FamilyVerificationStatus;
+  position?: string;
+  employeeId?: string;
+  employeeIdImage?: StoredEvidenceImage;
+  familyId?: string;
 }
 
 export interface LedgerInflow {
@@ -55,6 +89,7 @@ export interface LedgerInflow {
   phpEquivalent: number;
   destination: "general_fund" | string; // 'general_fund' or a Family id
   timestamp: string; // ISO
+  donorPublic?: boolean;
 }
 
 export interface LedgerOutflow {

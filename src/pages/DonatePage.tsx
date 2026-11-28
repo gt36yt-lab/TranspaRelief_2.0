@@ -16,8 +16,9 @@ import {
 } from "lucide-react";
 import { useWallet } from "../context/useWallet";
 import { useDonations } from "../context/DonationContext";
+import { useAuth } from "../context/AuthContext";
+import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import {
-  families,
   assetRates,
   getFamilyTotalCostPhp,
   supplyCategories,
@@ -53,10 +54,11 @@ export default function DonatePage() {
   const [params] = useSearchParams();
   const familyId = params.get("family");
   const itemId = params.get("item");
+  const { families } = useFamilyRegistry();
 
   const family = useMemo(
     () => families.find((f) => f.id === familyId) ?? null,
-    [familyId],
+    [familyId, families],
   );
   const item = useMemo(
     () => (family ? null : (supplyCategories.find((c) => c.id === itemId) ?? null)),
@@ -65,9 +67,14 @@ export default function DonatePage() {
 
   const { address, status, balances, network, connect } = useWallet();
   const { addDonation } = useDonations();
+  const { user, setDisplayNamePublic } = useAuth();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stellar");
   const [asset, setAsset] = useState<Asset>("XLM");
+  const [displayNamePublic, setDisplayNamePublicState] = useState(
+    user?.role === "donor" ? user.displayNamePublic ?? true : true,
+  );
+  const [publicDonorName, setPublicDonorName] = useState(user?.role === "donor" ? user.name : "");
   const [phpAmount, setPhpAmount] = useState(() => {
     if (family) return Math.max(500, getFamilyTotalCostPhp(family) - family.amountFundedPhp);
     if (item) {
@@ -101,6 +108,11 @@ export default function DonatePage() {
   }
 
   async function handleSend() {
+    if (family && family.verificationStatus !== "verified") {
+      setSendState("error");
+      setErrorMsg("This household must pass an on-site LGU inspection before receiving relief allocation.");
+      return;
+    }
     if (paymentMethod !== "stellar") {
       setSendState("submitting");
       setErrorMsg(null);
@@ -110,7 +122,7 @@ export default function DonatePage() {
       const reference = `${paymentMethod.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
       setTxHash(reference);
       setSendState("done");
-      recordDonation(reference, "PHPC", `${PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.label} demo checkout`);
+      recordDonation(reference, "PHPC");
       return;
     }
 
@@ -186,18 +198,20 @@ export default function DonatePage() {
     recordDonation(result.hash);
   }
 
-  function recordDonation(hash: string, donationAsset: Asset = asset, donorAlias?: string) {
+  function recordDonation(hash: string, donationAsset: Asset = asset) {
     if (!address && paymentMethod === "stellar") return;
+    const walletAlias = address ? `Freighter Wallet ••••${address.slice(-4)}` : "Community Donor";
     addDonation({
       id: `live-${hash}`,
       type: "inflow",
       txHash: hash,
-      donorAlias: donorAlias ?? `Freighter Wallet ••••${address?.slice(-4)}`,
+      donorAlias: displayNamePublic ? publicDonorName.trim() || walletAlias : "Anonymous Donor",
       asset: donationAsset,
       assetAmount: donationAsset === asset ? assetAmount : phpAmount,
       phpEquivalent: phpAmount,
       destination: family?.id ?? item?.id ?? "general_fund",
       timestamp: new Date().toISOString(),
+      donorPublic: displayNamePublic,
     });
   }
 
@@ -214,7 +228,7 @@ export default function DonatePage() {
       : "Your donation is recorded on-chain by the CalamityDonation Soroban contract and visible on the public ledger within seconds.";
 
   const isBusy = sendState === "signing" || sendState === "submitting";
-  const canSend = status === "connected" && asset === "XLM" && !isBusy;
+  const canSend = status === "connected" && asset === "XLM" && !isBusy && (!family || family.verificationStatus === "verified");
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -254,6 +268,7 @@ export default function DonatePage() {
               {formatPhp(getFamilyTotalCostPhp(family), { compact: true })} funded
             </span>
           </div>
+          {family.verificationStatus !== "verified" && <p className="mt-3 text-xs font-semibold text-alert-700">This family is pending on-site inspection and is not yet eligible for relief allocation.</p>}
           <Link to="/families" className="mt-1 inline-block text-xs text-signal-600 hover:underline">
             Choose a different family
           </Link>
@@ -440,6 +455,38 @@ export default function DonatePage() {
             The Soroban contract currently accepts native XLM only. Switch to
             XLM to use the live contract path.
           </p>
+        )}
+      </section>
+
+      <section className="mt-4 rounded-xl border border-signal-500/30 bg-signal-500/5 p-5">
+        <label className="flex items-start gap-3 text-sm font-semibold text-ink-950">
+          <input
+            type="checkbox"
+            checked={displayNamePublic}
+            onChange={(event) => {
+              const nextValue = event.target.checked;
+              setDisplayNamePublicState(nextValue);
+              setDisplayNamePublic(nextValue);
+            }}
+            className="mt-1"
+          />
+          <span>
+            Display My Name Publicly
+            <span className="mt-1 block text-xs font-normal leading-relaxed text-khaki-700">
+              {displayNamePublic ? "Your selected name will appear in the public ledger." : "The public ledger will show Anonymous Donor. Your transaction hash and amount remain visible."}
+            </span>
+          </span>
+        </label>
+        {displayNamePublic && (
+          <label className="mt-4 block text-xs font-medium text-ink-950">
+            Public donor name <span className="font-normal text-khaki-600">(optional)</span>
+            <input
+              value={publicDonorName}
+              onChange={(event) => setPublicDonorName(event.target.value)}
+              placeholder={user?.role === "donor" ? user.name : "Community donor"}
+              className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500"
+            />
+          </label>
         )}
       </section>
 

@@ -49,8 +49,28 @@ reads will gracefully fall back to the cached sample figures.
 | `/`         | Hero calamity summary, LGU fund vs. shortfall (hover for detail), master needs inventory table with PHP/XLM/USDC/PHPC toggle |
 | `/families` | Family Registry — searchable, filterable cards with itemized needs and a "Fund this family" deep link into Donate |
 | `/ledger`   | Public Stellar ledger feed — donor inflows and vendor outflows, each with a Stellar Expert link |
-| `/admin`    | LGU Management Portal — family registration, budget input, and multi-signer vendor payout forms (local state only, no auth) |
+| `/admin`    | LGU Management Portal — family registry, budget, payouts, help requests, and user verification approvals |
 | `/donate`   | Connect Freighter or test the GCash, Maya, and PayPal demo checkout paths |
+
+## Accounts and verification (local demo)
+
+- Four demo identities are available: Super Admin, LGU Personnel, Affected
+  Family, and Donor. Quick demo sign-in buttons are provided on `/login`.
+- LGU registrations require position, employee ID, and an uploaded ID image.
+  They remain pending until approved by the Super Admin; no more than 10
+  registered LGU personnel can be verified.
+- Family registrations include household details, a proof-of-impact image, and
+  an optional browser geotag. They remain ineligible for relief allocation
+  until verified after an on-site inspection by verified LGU Personnel or the
+  Super Admin.
+- Uploaded evidence is resized to at most 600 pixels wide and stored as JPEG
+  data URLs in browser local storage, with a storage budget guard.
+- Donors can choose whether their name appears publicly. Anonymous donations
+  display as “Anonymous Donor” while keeping the amount and transaction hash.
+- These are client-side demo workflows, not secure identity or authorization
+  controls. Accounts, evidence, and approvals are local to the browser; a
+  production service needs server-side identity checks, access control,
+  encrypted evidence storage, and auditable approval records.
 
 ## Stellar integration notes
 
@@ -118,7 +138,9 @@ and transaction hashes.
 
 ## Known trade-offs (frontend-only demo)
 
-- No authentication on `/admin` — forms update local component state only.
+- Authentication and verification are demo-only and browser-local; they do not
+  protect `/admin` from a user who can modify local storage or run the client
+  directly.
 - Ledger transaction hashes are illustrative sample data, so their Stellar
   Expert links won't resolve to a real transaction.
 - The production bundle includes the full `@stellar/stellar-sdk`; splitting

@@ -15,6 +15,11 @@ const LINKS = [
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, signOut } = useAuth();
+  const accountLabel = user?.role === "family"
+    ? "Affected family"
+    : user?.role === "donor" && user.displayNamePublic === false
+      ? "Donor account"
+      : user?.name;
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-800 bg-ink-950/95 backdrop-blur">
@@ -53,7 +58,7 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          {user ? <button type="button" onClick={signOut} className="text-xs font-medium text-paper-300 hover:text-paper-50">{user.name} · Sign out</button> : <NavLink to="/login" className="text-xs font-medium text-paper-300 hover:text-paper-50">Sign in</NavLink>}
+          {user ? <button type="button" onClick={signOut} className="text-xs font-medium text-paper-300 hover:text-paper-50">{accountLabel} · Sign out</button> : <NavLink to="/login" className="text-xs font-medium text-paper-300 hover:text-paper-50">Sign in</NavLink>}
           {!user && <NavLink to="/help" className="inline-flex items-center gap-1 text-xs font-medium text-paper-300 hover:text-paper-50"><LifeBuoy className="h-3.5 w-3.5" /> Help</NavLink>}
           <WalletButton />
           <NavLink
@@ -108,7 +113,7 @@ export function Navbar() {
           <div className="mt-3">
             <WalletButton />
           </div>
-          {user ? <button type="button" onClick={signOut} className="mt-3 w-full rounded-md border border-ink-700 px-3 py-2 text-sm text-paper-200">Sign out {user.name}</button> : <NavLink to="/login" onClick={() => setMobileOpen(false)} className="mt-3 block rounded-md border border-ink-700 px-3 py-2 text-center text-sm text-paper-200">Sign in</NavLink>}
+          {user ? <button type="button" onClick={signOut} className="mt-3 w-full rounded-md border border-ink-700 px-3 py-2 text-sm text-paper-200">Sign out {accountLabel}</button> : <NavLink to="/login" onClick={() => setMobileOpen(false)} className="mt-3 block rounded-md border border-ink-700 px-3 py-2 text-center text-sm text-paper-200">Sign in</NavLink>}
         </div>
       )}
     </header>

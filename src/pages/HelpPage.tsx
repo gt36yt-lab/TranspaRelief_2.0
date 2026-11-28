@@ -16,7 +16,7 @@ export default function HelpPage() {
   const { user } = useAuth();
   const { requests, addRequest } = useHelpRequests();
   const { families } = useFamilyRegistry();
-  const [familyId, setFamilyId] = useState("");
+  const [familyId, setFamilyId] = useState(user?.role === "family" ? user.familyId ?? "" : "");
   const [requestType, setRequestType] = useState<HelpRequestReason>(REQUEST_REASONS[0]);
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
@@ -84,6 +84,13 @@ export default function HelpPage() {
                   <div><span className="font-mono text-sm font-semibold text-ink-950">{familyRecord.alias}</span><span className="ml-2 text-xs text-khaki-600"><MapPin className="mr-1 inline h-3 w-3" />{familyRecord.barangay}</span></div>
                   <StampBadge label={familyRecord.deliveryStatus === "in_transit" ? "In transit" : familyRecord.deliveryStatus === "delivered" ? "Delivered" : "Pending"} tone={familyRecord.deliveryStatus === "delivered" ? "verified" : familyRecord.deliveryStatus === "in_transit" ? "transit" : "pending"} />
                 </div>
+                <p className={`mt-2 text-xs font-semibold ${familyRecord.verificationStatus === "verified" ? "text-verified-700" : "text-alert-700"}`}>
+                  {familyRecord.verificationStatus === "verified"
+                    ? "Verified — eligible for relief allocation."
+                    : familyRecord.verificationStatus === "rejected"
+                      ? "Verification rejected — contact the response team for follow-up."
+                      : "Pending on-site inspection — not yet eligible for relief allocation."}
+                </p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Registered needs</span><span className="mt-1 block text-sm font-semibold text-ink-950">{familyRecord.needs.length} items</span></div>
                   <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Assistance value</span><span className="mt-1 block font-mono text-sm font-semibold text-ink-950">{formatPhp(getFamilyTotalCostPhp(familyRecord))}</span></div>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { calamitySummary, families as initialFamilies } from "../data/mockData";
-import type { Family } from "../types";
+import type { Family, FamilyVerificationStatus } from "../types";
+import { writeLocalStorageJson } from "../lib/localStorage";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const QUEUE_KEY = "transparelief.offline-family-queue";
@@ -16,23 +17,30 @@ interface FamilyRegistryValue {
   updateFamily: (family: Family) => void;
   pendingFamilies: Family[];
   queueFamily: (family: Family) => void;
+  registerBeneficiary: (family: Family) => void;
+  setVerificationStatus: (familyId: string, status: FamilyVerificationStatus) => void;
   syncPendingFamilies: () => void;
 }
 const FamilyRegistryContext = createContext<FamilyRegistryValue | null>(null);
+
+function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationStatus): Family {
+  return {
+    ...family,
+    barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
+    disasterName: family.disasterName || calamitySummary.calamityName,
+    verificationStatus: family.verificationStatus ?? defaultStatus,
+  };
+}
 
 function readFamilies(): Family[] {
   if (typeof window === "undefined") return initialFamilies;
   try {
     const value = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
     return Array.isArray(value)
-      ? (value as Family[]).map((family) => ({
-        ...family,
-        barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
-        disasterName: family.disasterName || calamitySummary.calamityName,
-      }))
-      : initialFamilies;
+      ? (value as Family[]).map((family) => withLegacyDefaults(family, "unverified"))
+      : initialFamilies.map((family) => withLegacyDefaults(family, "verified"));
   } catch {
-    return initialFamilies;
+    return initialFamilies.map((family) => withLegacyDefaults(family, "verified"));
   }
 }
 
@@ -50,10 +58,10 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   const [families, setFamilies] = useState<Family[]>(readFamilies);
   const [pendingFamilies, setPendingFamilies] = useState<Family[]>(readPendingFamilies);
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(families));
+    writeLocalStorageJson(STORAGE_KEY, families);
   }, [families]);
   useEffect(() => {
-    window.localStorage.setItem(QUEUE_KEY, JSON.stringify(pendingFamilies));
+    writeLocalStorageJson(QUEUE_KEY, pendingFamilies);
   }, [pendingFamilies]);
   useEffect(() => {
     const sync = () => {
@@ -67,11 +75,28 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     setFamilies((current) => current.map((item) => item.id === family.id ? family : item));
   }
   function queueFamily(family: Family) {
-    setPendingFamilies((current) => [...current, family]);
+    const pendingFamily = withLegacyDefaults(family, "unverified");
+    setPendingFamilies((current) => [...current, pendingFamily]);
     if (navigator.onLine) {
-      setFamilies((current) => [...current, family]);
-      setPendingFamilies((current) => current.filter((item) => item.id !== family.id));
+      setFamilies((current) => [...current, pendingFamily]);
+      setPendingFamilies((current) => current.filter((item) => item.id !== pendingFamily.id));
     }
+  }
+  function registerBeneficiary(family: Family) {
+    if (families.some((item) => item.id === family.id)) {
+      throw new Error("That family ID is already registered.");
+    }
+    const newFamily = { ...family, verificationStatus: "unverified" as const };
+    const nextFamilies = [newFamily, ...families];
+    writeLocalStorageJson(STORAGE_KEY, nextFamilies);
+    setFamilies(nextFamilies);
+  }
+  function setVerificationStatus(familyId: string, status: FamilyVerificationStatus) {
+    const family = families.find((item) => item.id === familyId);
+    if (!family || family.verificationStatus !== "unverified") return;
+    const nextFamilies = families.map((item) => item.id === familyId ? { ...item, verificationStatus: status } : item);
+    writeLocalStorageJson(STORAGE_KEY, nextFamilies);
+    setFamilies(nextFamilies);
   }
   function syncPendingFamilies() {
     if (pendingFamilies.length === 0) return;
@@ -81,7 +106,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     });
     setPendingFamilies([]);
   }
-  return <FamilyRegistryContext.Provider value={{ families, updateFamily, pendingFamilies, queueFamily, syncPendingFamilies }}>{children}</FamilyRegistryContext.Provider>;
+  return <FamilyRegistryContext.Provider value={{ families, updateFamily, pendingFamilies, queueFamily, registerBeneficiary, setVerificationStatus, syncPendingFamilies }}>{children}</FamilyRegistryContext.Provider>;
 }
 
 export function useFamilyRegistry(): FamilyRegistryValue {

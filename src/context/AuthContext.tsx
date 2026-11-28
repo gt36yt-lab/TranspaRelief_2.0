@@ -1,48 +1,256 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { AppUser, FamilyVerificationStatus, LguVerificationStatus, StoredEvidenceImage, UserRole } from "../types";
+import { writeLocalStorageJson } from "../lib/localStorage";
 
-export type UserRole = "donor" | "family" | "admin" | "lgu";
-
-interface AuthUser {
-  name: string;
-  role: UserRole;
-}
+export type { UserRole } from "../types";
 
 interface AuthContextValue {
-  user: AuthUser | null;
-  signIn: (role: UserRole, name: string) => void;
+  user: AppUser | null;
+  registeredUsers: AppUser[];
+  signInDemo: (role: UserRole) => void;
+  signInRegistered: (identifier: string) => { ok: true; user: AppUser } | { ok: false; error: string };
+  registerDonor: (input: { name: string; email?: string; walletAddress?: string; displayNamePublic: boolean }) => { ok: true } | { ok: false; error: string };
+  registerLgu: (input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage }) => { ok: true } | { ok: false; error: string };
+  registerFamilyAccount: (input: { name: string; email?: string; familyId: string }) => { ok: true } | { ok: false; error: string };
+  setDisplayNamePublic: (displayNamePublic: boolean) => void;
+  approveLgu: (userId: string) => { ok: true } | { ok: false; error: string };
+  rejectLgu: (userId: string) => void;
+  updateFamilyAccountVerification: (familyId: string, status: FamilyVerificationStatus) => void;
   signOut: () => void;
 }
 
-const STORAGE_KEY = "transparelief.auth-user";
+const SESSION_KEY = "transparelief.auth-user";
+const USERS_KEY = "transparelief.registered-users";
+export const AUTHORIZED_LGU_CAP = 10;
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readUser(): AuthUser | null {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function normalizeUser(value: unknown): AppUser | null {
+  if (!isRecord(value) || typeof value.name !== "string") return null;
+  const legacyRole = value.role === "admin" ? "super_admin" : value.role;
+  if (!["donor", "family", "lgu", "super_admin"].includes(String(legacyRole))) return null;
+  const role = legacyRole as UserRole;
+  const id = typeof value.id === "string" ? value.id : `legacy-${role}-${value.name}`;
+  const verificationStatus = value.verificationStatus;
+
+  return {
+    id,
+    role,
+    name: value.name,
+    ...(typeof value.email === "string" ? { email: value.email } : {}),
+    ...(typeof value.walletAddress === "string" ? { walletAddress: value.walletAddress } : {}),
+    ...(typeof value.displayNamePublic === "boolean" ? { displayNamePublic: value.displayNamePublic } : role === "donor" ? { displayNamePublic: true } : {}),
+    ...(role === "lgu"
+      ? { verificationStatus: verificationStatus === "verified" || verificationStatus === "rejected" ? verificationStatus : "pending_verification" }
+      : role === "family"
+        ? { verificationStatus: verificationStatus === "verified" || verificationStatus === "rejected" ? verificationStatus : "unverified" }
+        : {}),
+    ...(typeof value.position === "string" ? { position: value.position } : {}),
+    ...(typeof value.employeeId === "string" ? { employeeId: value.employeeId } : {}),
+    ...(isRecord(value.employeeIdImage) && typeof value.employeeIdImage.fileName === "string" && typeof value.employeeIdImage.dataUrl === "string"
+      ? { employeeIdImage: value.employeeIdImage as unknown as StoredEvidenceImage }
+      : {}),
+    ...(typeof value.familyId === "string" ? { familyId: value.familyId } : {}),
+  };
+}
+
+function readRegisteredUsers(): AppUser[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(USERS_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.map(normalizeUser).filter((user): user is AppUser => user !== null) : [];
+  } catch {
+    return [];
+  }
+}
+
+function demoUser(role: UserRole): AppUser {
+  if (role === "super_admin") return { id: "demo-super-admin", role, name: "Demo Super Admin" };
+  if (role === "lgu") return { id: "demo-verified-lgu", role, name: "Demo LGU Officer", position: "MDRRMO Field Officer", verificationStatus: "verified" };
+  if (role === "family") return { id: "demo-family", role, name: "Demo Affected Family", familyId: "FAM-0422", verificationStatus: "verified" };
+  return { id: "demo-donor", role, name: "Community Donor", displayNamePublic: true };
+}
+
+function readCurrentUser(users: AppUser[]): AppUser | null {
   if (typeof window === "undefined") return null;
   try {
-    const value = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as AuthUser | null;
-    return value && ["donor", "family", "admin", "lgu"].includes(value.role) ? value : null;
+    const stored: unknown = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? "null");
+    if (typeof stored === "string") {
+      if (stored.startsWith("demo-")) {
+        const savedDemo = users.find((candidate) => candidate.id === stored);
+        if (savedDemo) return savedDemo;
+        const role = stored === "demo-super-admin" ? "super_admin" : stored === "demo-verified-lgu" ? "lgu" : stored === "demo-family" ? "family" : "donor";
+        return demoUser(role);
+      }
+      return users.find((user) => user.id === stored) ?? null;
+    }
+    const legacyUser = normalizeUser(stored);
+    return legacyUser ? users.find((user) => user.id === legacyUser.id) ?? legacyUser : null;
   } catch {
     return null;
   }
 }
 
+function makeUserId(role: UserRole): string {
+  return `${role}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(readUser);
+  const [registeredUsers, setRegisteredUsers] = useState<AppUser[]>(readRegisteredUsers);
+  const [user, setUser] = useState<AppUser | null>(() => readCurrentUser(readRegisteredUsers()));
 
   useEffect(() => {
-    if (user) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
-    else window.localStorage.removeItem(STORAGE_KEY);
+    if (user) writeLocalStorageJson(SESSION_KEY, user.id);
+    else window.localStorage.removeItem(SESSION_KEY);
   }, [user]);
 
-  function signIn(role: UserRole, name: string) {
-    setUser({ role, name: name.trim() || (role === "donor" ? "Community donor" : role === "family" ? "Affected family" : role === "lgu" ? "LGU officer" : "Administrator") });
+  function commitUsers(nextUsers: AppUser[]) {
+    writeLocalStorageJson(USERS_KEY, nextUsers);
+    setRegisteredUsers(nextUsers);
+  }
+
+  function signInDemo(role: UserRole) {
+    setUser(demoUser(role));
+  }
+
+  function signInRegistered(identifier: string) {
+    const normalizedIdentifier = identifier.trim().toLowerCase();
+    const found = registeredUsers.find((candidate) =>
+      [candidate.id, candidate.email, candidate.walletAddress, candidate.employeeId, candidate.familyId, candidate.name]
+        .some((value) => value?.toLowerCase() === normalizedIdentifier),
+    );
+    if (!found) return { ok: false as const, error: "No local account matches that email, employee ID, family ID, or name." };
+    setUser(found);
+    return { ok: true as const, user: found };
+  }
+
+  function addRegisteredUser(newUser: AppUser) {
+    const nextUsers = [...registeredUsers, newUser];
+    commitUsers(nextUsers);
+    setUser(newUser);
+  }
+
+  function registerDonor(input: { name: string; email?: string; walletAddress?: string; displayNamePublic: boolean }) {
+    const name = input.name.trim();
+    if (!name) return { ok: false as const, error: "Enter a display name." };
+    if (input.email && registeredUsers.some((candidate) => candidate.email?.toLowerCase() === input.email?.trim().toLowerCase())) {
+      return { ok: false as const, error: "An account with that email already exists." };
+    }
+    addRegisteredUser({
+      id: makeUserId("donor"),
+      role: "donor",
+      name,
+      email: input.email?.trim() || undefined,
+      walletAddress: input.walletAddress?.trim() || undefined,
+      displayNamePublic: input.displayNamePublic,
+    });
+    return { ok: true as const };
+  }
+
+  function registerLgu(input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage }) {
+    const employeeId = input.employeeId.trim();
+    if (!input.name.trim() || !input.position.trim() || !employeeId || !input.employeeIdImage.dataUrl) {
+      return { ok: false as const, error: "Complete all required LGU personnel details and upload an employee ID image." };
+    }
+    if (registeredUsers.some((candidate) => candidate.employeeId?.toLowerCase() === employeeId.toLowerCase())) {
+      return { ok: false as const, error: "That employee ID already has a local application." };
+    }
+    addRegisteredUser({
+      id: makeUserId("lgu"),
+      role: "lgu",
+      name: input.name.trim(),
+      email: input.email?.trim() || undefined,
+      position: input.position.trim(),
+      employeeId,
+      employeeIdImage: input.employeeIdImage,
+      verificationStatus: "pending_verification",
+    });
+    return { ok: true as const };
+  }
+
+  function registerFamilyAccount(input: { name: string; email?: string; familyId: string }) {
+    if (!input.name.trim() || !input.familyId.trim()) return { ok: false as const, error: "A household head name and family ID are required." };
+    addRegisteredUser({
+      id: makeUserId("family"),
+      role: "family",
+      name: input.name.trim(),
+      email: input.email?.trim() || undefined,
+      familyId: input.familyId.trim().toUpperCase(),
+      verificationStatus: "unverified",
+    });
+    return { ok: true as const };
+  }
+
+  function setDisplayNamePublic(displayNamePublic: boolean) {
+    if (!user || user.role !== "donor") return;
+    const updatedUser = { ...user, displayNamePublic };
+    const hasAccount = registeredUsers.some((candidate) => candidate.id === user.id);
+    const nextUsers = hasAccount
+      ? registeredUsers.map((candidate) => candidate.id === user.id ? updatedUser : candidate)
+      : [...registeredUsers, updatedUser];
+    commitUsers(nextUsers);
+    setUser(updatedUser);
+  }
+
+  function approveLgu(userId: string) {
+    if (user?.role !== "super_admin") return { ok: false as const, error: "Only the Super Admin can approve LGU personnel." };
+    const applicant = registeredUsers.find((candidate) => candidate.id === userId);
+    if (!applicant || applicant.role !== "lgu" || applicant.verificationStatus !== "pending_verification") {
+      return { ok: false as const, error: "This LGU application is no longer pending." };
+    }
+    const activeCount = registeredUsers.filter((candidate) => candidate.role === "lgu" && candidate.verificationStatus === "verified").length;
+    if (activeCount >= AUTHORIZED_LGU_CAP) return { ok: false as const, error: "The authorized LGU personnel cap has been reached." };
+    commitUsers(registeredUsers.map((candidate) => candidate.id === userId ? { ...candidate, verificationStatus: "verified" as LguVerificationStatus } : candidate));
+    return { ok: true as const };
+  }
+
+  function rejectLgu(userId: string) {
+    if (user?.role !== "super_admin") return;
+    commitUsers(registeredUsers.map((candidate) =>
+      candidate.id === userId && candidate.role === "lgu" && candidate.verificationStatus === "pending_verification"
+        ? { ...candidate, verificationStatus: "rejected" as LguVerificationStatus }
+        : candidate,
+    ));
+  }
+
+  function updateFamilyAccountVerification(familyId: string, status: FamilyVerificationStatus) {
+    const nextUsers = registeredUsers.map((candidate) =>
+      candidate.role === "family" && candidate.familyId === familyId
+        ? { ...candidate, verificationStatus: status }
+        : candidate,
+    );
+    commitUsers(nextUsers);
+    if (user?.role === "family" && user.familyId === familyId) setUser({ ...user, verificationStatus: status });
   }
 
   function signOut() {
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, signIn, signOut }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        registeredUsers,
+        signInDemo,
+        signInRegistered,
+        registerDonor,
+        registerLgu,
+        registerFamilyAccount,
+        setDisplayNamePublic,
+        approveLgu,
+        rejectLgu,
+        updateFamilyAccountVerification,
+        signOut,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

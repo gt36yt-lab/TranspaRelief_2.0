@@ -11,16 +11,22 @@ export default function LedgerPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const { donations } = useDonations();
 
+  const publicDonations = useMemo(
+    () => donations.map((donation) =>
+      donation.donorPublic === false ? { ...donation, donorAlias: "Anonymous Donor" } : donation,
+    ),
+    [donations],
+  );
   const sorted = useMemo(
     () =>
-      [...ledgerEntries, ...donations].sort(
+      [...ledgerEntries, ...publicDonations].sort(
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
       ),
-    [donations],
+    [publicDonations],
   );
 
   const filtered = sorted.filter((e) => filter === "all" || e.type === filter);
-  const allEntries = [...ledgerEntries, ...donations];
+  const allEntries = [...ledgerEntries, ...publicDonations];
 
   const totalInflow = allEntries
     .filter((e) => e.type === "inflow")

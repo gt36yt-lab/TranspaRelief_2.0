@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { LedgerInflow } from "../types";
+import { writeLocalStorageJson } from "../lib/localStorage";
 
 const STORAGE_KEY = "transparelief.confirmed-donations";
 
@@ -14,7 +15,11 @@ function readStoredDonations(): LedgerInflow[] {
   if (typeof window === "undefined") return [];
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(value) ? (value as LedgerInflow[]) : [];
+    return Array.isArray(value)
+      ? (value as LedgerInflow[]).map((donation) =>
+        donation.donorPublic === false ? { ...donation, donorAlias: "Anonymous Donor" } : donation,
+      )
+      : [];
   } catch {
     return [];
   }
@@ -24,7 +29,7 @@ export function DonationProvider({ children }: { children: ReactNode }) {
   const [donations, setDonations] = useState<LedgerInflow[]>(readStoredDonations);
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(donations));
+    writeLocalStorageJson(STORAGE_KEY, donations);
   }, [donations]);
 
   useEffect(() => {
@@ -36,7 +41,10 @@ export function DonationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function addDonation(donation: LedgerInflow) {
-    setDonations((current) => [donation, ...current.filter((item) => item.txHash !== donation.txHash)]);
+    const publicDonation = donation.donorPublic === false
+      ? { ...donation, donorAlias: "Anonymous Donor" }
+      : donation;
+    setDonations((current) => [publicDonation, ...current.filter((item) => item.txHash !== donation.txHash)]);
   }
 
   return (
