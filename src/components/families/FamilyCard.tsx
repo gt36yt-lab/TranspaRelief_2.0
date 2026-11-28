@@ -7,6 +7,8 @@ import { Badge } from "../ui/Badge";
 import { StampBadge } from "../ui/StampBadge";
 import { ProgressBar } from "../ui/ProgressBar";
 import { NeedsPriorityBadge } from "../NeedsPriorityBadge";
+import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
+import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
 
 const URGENCY_TONE = {
   critical: "alert",
@@ -17,14 +19,19 @@ const URGENCY_TONE = {
 
 const DELIVERY_STAMP = {
   delivered: { label: "Delivered", tone: "verified" },
+  claimed_verified: { label: "Claimed & Verified", tone: "verified" },
   in_transit: { label: "In transit", tone: "transit" },
   pending: { label: "Pending", tone: "pending" },
 } as const;
 
 export function FamilyCard({ family }: { family: Family }) {
+  const { reliefAllocations } = useFamilyRegistry();
   const totalCost = getFamilyTotalCostPhp(family);
   const pct = totalCost > 0 ? (family.amountFundedPhp / totalCost) * 100 : 0;
   const stamp = DELIVERY_STAMP[family.deliveryStatus];
+  const latestClaim = reliefAllocations
+    .filter((allocation) => allocation.familyId.toUpperCase() === family.id.toUpperCase() && allocation.status === "claimed_verified")
+    .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime())[0];
 
   return (
     <div className="flex flex-col rounded-xl border border-paper-300 bg-paper-50 p-5 transition-shadow hover:shadow-md">
@@ -97,6 +104,11 @@ export function FamilyCard({ family }: { family: Family }) {
           </Link>
         ) : <span className="text-[10px] font-medium text-khaki-600">Awaiting inspection</span>}
       </div>
+      {latestClaim && (
+        <div className="mt-3 border-t border-paper-200 pt-3">
+          <ReceiptProofViewer allocation={latestClaim} />
+        </div>
+      )}
     </div>
   );
 }

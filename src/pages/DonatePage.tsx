@@ -54,7 +54,7 @@ export default function DonatePage() {
   const [params] = useSearchParams();
   const familyId = params.get("family");
   const itemId = params.get("item");
-  const { families } = useFamilyRegistry();
+  const { families, recordFamilyDonationAllocation } = useFamilyRegistry();
 
   const family = useMemo(
     () => families.find((f) => f.id === familyId) ?? null,
@@ -88,6 +88,7 @@ export default function DonatePage() {
   const [sendState, setSendState] = useState<"idle" | "signing" | "submitting" | "done" | "error">("idle");
   const [txHash, setTxHash] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [allocationError, setAllocationError] = useState<string | null>(null);
   /** Whether the last successful tx went through the Soroban contract. */
   const [usedContract, setUsedContract] = useState(false);
 
@@ -201,7 +202,7 @@ export default function DonatePage() {
   function recordDonation(hash: string, donationAsset: Asset = asset) {
     if (!address && paymentMethod === "stellar") return;
     const walletAlias = address ? `Freighter Wallet ••••${address.slice(-4)}` : "Community Donor";
-    addDonation({
+    const donation = {
       id: `live-${hash}`,
       type: "inflow",
       txHash: hash,
@@ -212,7 +213,29 @@ export default function DonatePage() {
       destination: family?.id ?? item?.id ?? "general_fund",
       timestamp: new Date().toISOString(),
       donorPublic: displayNamePublic,
-    });
+    } as const;
+    addDonation(donation);
+
+    if (family) {
+      try {
+        recordFamilyDonationAllocation({
+          familyId: family.id,
+          amountPhp: phpAmount,
+          items: family.needs.length > 0
+            ? family.needs.map((need) => `${need.quantity} ${need.label}`)
+            : ["General relief support package"],
+          sourceName: donation.donorAlias,
+          sourceReference: hash,
+        });
+        setAllocationError(null);
+      } catch (allocationSaveError) {
+        setAllocationError(
+          allocationSaveError instanceof Error
+            ? `Donation recorded, but the relief allocation could not be saved: ${allocationSaveError.message}`
+            : "Donation recorded, but the relief allocation could not be saved.",
+        );
+      }
+    }
   }
 
   const heading = family
@@ -568,6 +591,7 @@ export default function DonatePage() {
                 ? "Donation recorded by Soroban contract"
                 : "Donation confirmed on Stellar"}
             </div>
+            {allocationError && <p role="alert" className="mt-2 text-xs text-alert-700">{allocationError}</p>}
             {paymentMethod !== "stellar" && <p className="mt-1 text-xs text-verified-600/80">Reference <span className="font-mono font-semibold">{txHash}</span>. This is a local demo record, not a real provider charge.</p>}
             {usedContract && paymentMethod === "stellar" && (
               <p className="mt-1 text-xs text-verified-600/80">

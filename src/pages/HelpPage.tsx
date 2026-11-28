@@ -9,6 +9,7 @@ import { formatPhp } from "../lib/format";
 import { getHelpRequestReasonLabel, HELP_REQUEST_REASONS, type HelpRequestReason } from "../types";
 import { Badge } from "../components/ui/Badge";
 import { StampBadge } from "../components/ui/StampBadge";
+import { BeneficiaryClaimPanel } from "../components/relief/BeneficiaryClaimPanel";
 
 const REQUEST_REASONS = Object.keys(HELP_REQUEST_REASONS) as HelpRequestReason[];
 
@@ -82,7 +83,7 @@ export default function HelpPage() {
               {familyRecord && <div className="mt-4 border-t border-verified-500/20 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><span className="font-mono text-sm font-semibold text-ink-950">{familyRecord.alias}</span><span className="ml-2 text-xs text-khaki-600"><MapPin className="mr-1 inline h-3 w-3" />{familyRecord.barangay}</span></div>
-                  <StampBadge label={familyRecord.deliveryStatus === "in_transit" ? "In transit" : familyRecord.deliveryStatus === "delivered" ? "Delivered" : "Pending"} tone={familyRecord.deliveryStatus === "delivered" ? "verified" : familyRecord.deliveryStatus === "in_transit" ? "transit" : "pending"} />
+                  <StampBadge label={familyRecord.deliveryStatus === "claimed_verified" ? "Claimed & Verified" : familyRecord.deliveryStatus === "in_transit" ? "In transit" : familyRecord.deliveryStatus === "delivered" ? "Delivered" : "Pending"} tone={familyRecord.deliveryStatus === "delivered" || familyRecord.deliveryStatus === "claimed_verified" ? "verified" : familyRecord.deliveryStatus === "in_transit" ? "transit" : "pending"} />
                 </div>
                 <p className={`mt-2 text-xs font-semibold ${familyRecord.verificationStatus === "verified" ? "text-verified-700" : "text-alert-700"}`}>
                   {familyRecord.verificationStatus === "verified"
@@ -98,6 +99,7 @@ export default function HelpPage() {
               </div>}
             </section>
           )}
+          {signedInAsFamily && <BeneficiaryClaimPanel />}
         </section>
 
         <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm">

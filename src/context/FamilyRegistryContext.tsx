@@ -1,12 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { calamitySummary, families as initialFamilies } from "../data/mockData";
-import type { Family, FamilyVerificationStatus, NeedsAssessment, NeedsAssessmentRatings } from "../types";
+import { useAuth } from "./AuthContext";
+import type {
+  AcknowledgementType,
+  Family,
+  FamilyVerificationStatus,
+  NeedsAssessment,
+  NeedsAssessmentRatings,
+  ReliefAllocation,
+  StoredEvidenceImage,
+} from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel } from "../lib/needsAssessment";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const QUEUE_KEY = "transparelief.offline-family-queue";
 const ASSESSMENTS_KEY = "transparelief.needs-assessments";
+const ALLOCATIONS_KEY = "transparelief.relief-allocations";
 const LEGACY_BARANGAY_NAMES: Record<string, string> = {
   "Barangay Look": "Amas",
   "Barangay Tubod": "Poblacion",
@@ -17,8 +27,28 @@ const LEGACY_BARANGAY_NAMES: Record<string, string> = {
 interface FamilyRegistryValue {
   families: Family[];
   assessments: NeedsAssessment[];
+  reliefAllocations: ReliefAllocation[];
   updateFamily: (family: Family) => void;
   recordNeedsAssessment: (assessment: NeedsAssessment) => void;
+  recordFamilyDonationAllocation: (input: {
+    familyId: string;
+    amountPhp: number;
+    items: string[];
+    sourceName: string;
+    sourceReference: string;
+  }) => ReliefAllocation;
+  allocateRelief: (input: {
+    familyId: string;
+    amountPhp: number;
+    items: string[];
+    sourceReference?: string;
+  }) => ReliefAllocation;
+  confirmReliefReceived: (
+    allocationId: string,
+    acknowledgementReceipt: StoredEvidenceImage,
+    acknowledgementType: AcknowledgementType,
+    photoProof: StoredEvidenceImage,
+  ) => void;
   pendingFamilies: Family[];
   queueFamily: (family: Family) => void;
   registerBeneficiary: (family: Family) => void;
@@ -89,10 +119,61 @@ function readAssessments(): NeedsAssessment[] {
   }
 }
 
+function isStoredEvidenceImage(value: unknown): value is StoredEvidenceImage {
+  if (typeof value !== "object" || value === null) return false;
+  const image = value as Record<string, unknown>;
+  return typeof image.fileName === "string"
+    && typeof image.dataUrl === "string"
+    && image.dataUrl.startsWith("data:image/");
+}
+
+function isReliefAllocation(value: unknown): value is ReliefAllocation {
+  if (typeof value !== "object" || value === null) return false;
+  const allocation = value as Record<string, unknown>;
+  if (
+    typeof allocation.id !== "string"
+    || typeof allocation.familyId !== "string"
+    || typeof allocation.familyAlias !== "string"
+    || typeof allocation.barangay !== "string"
+    || !Array.isArray(allocation.items)
+    || !allocation.items.every((item) => typeof item === "string")
+    || typeof allocation.allocatedAmountPhp !== "number"
+    || !Number.isFinite(allocation.allocatedAmountPhp)
+    || (allocation.sourceType !== "family_donation" && allocation.sourceType !== "lgu_allocation")
+    || typeof allocation.sourceName !== "string"
+    || (allocation.sourceReference !== undefined && typeof allocation.sourceReference !== "string")
+    || typeof allocation.allocatedAt !== "string"
+    || (allocation.status !== "ready_for_claiming" && allocation.status !== "claimed_verified")
+  ) return false;
+  if (allocation.status === "claimed_verified") {
+    return isStoredEvidenceImage(allocation.acknowledgementReceipt)
+      && isStoredEvidenceImage(allocation.photoProof)
+      && (allocation.acknowledgementType === "uploaded_scan" || allocation.acknowledgementType === "electronic_signature")
+      && typeof allocation.claimedAt === "string";
+  }
+  return true;
+}
+
+function readReliefAllocations(): ReliefAllocation[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(ALLOCATIONS_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter(isReliefAllocation) : [];
+  } catch {
+    return [];
+  }
+}
+
+function makeAllocationId(): string {
+  return `relief-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [families, setFamilies] = useState<Family[]>(readFamilies);
   const [pendingFamilies, setPendingFamilies] = useState<Family[]>(readPendingFamilies);
   const [assessments, setAssessments] = useState<NeedsAssessment[]>(readAssessments);
+  const [reliefAllocations, setReliefAllocations] = useState<ReliefAllocation[]>(readReliefAllocations);
   useEffect(() => {
     writeLocalStorageJson(STORAGE_KEY, families);
   }, [families]);
@@ -102,6 +183,9 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     writeLocalStorageJson(ASSESSMENTS_KEY, assessments);
   }, [assessments]);
+  useEffect(() => {
+    writeLocalStorageJson(ALLOCATIONS_KEY, reliefAllocations);
+  }, [reliefAllocations]);
   useEffect(() => {
     const sync = () => {
       if (navigator.onLine) syncPendingFamilies();
@@ -120,7 +204,11 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
           ? currentAssessment
           : incomingAssessment
         : currentAssessment ?? incomingAssessment;
-      return { ...family, ...(latestNeedsAssessment ? { latestNeedsAssessment } : {}) };
+      return {
+        ...family,
+        deliveryStatus: item.deliveryStatus === "claimed_verified" ? item.deliveryStatus : family.deliveryStatus,
+        ...(latestNeedsAssessment ? { latestNeedsAssessment } : {}),
+      };
     }));
   }
   function recordNeedsAssessment(assessment: NeedsAssessment) {
@@ -163,6 +251,131 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     if (nextFamilies) setFamilies(nextFamilies);
     setAssessments(nextAssessments);
   }
+  function recordFamilyDonationAllocation(input: {
+    familyId: string;
+    amountPhp: number;
+    items: string[];
+    sourceName: string;
+    sourceReference: string;
+  }): ReliefAllocation {
+    const family = families.find((item) => item.id.toUpperCase() === input.familyId.trim().toUpperCase());
+    if (!family || family.verificationStatus !== "verified") {
+      throw new Error("Relief can only be allocated to a verified family.");
+    }
+    if (!Number.isFinite(input.amountPhp) || input.amountPhp <= 0 || !input.sourceReference.trim()) {
+      throw new Error("A positive allocation amount and donation reference are required.");
+    }
+    const existing = reliefAllocations.find(
+      (allocation) => allocation.sourceType === "family_donation" && allocation.sourceReference === input.sourceReference,
+    );
+    if (existing) return existing;
+
+    const allocation: ReliefAllocation = {
+      id: makeAllocationId(),
+      familyId: family.id,
+      familyAlias: family.alias,
+      barangay: family.barangay,
+      items: input.items.filter(Boolean),
+      allocatedAmountPhp: input.amountPhp,
+      sourceType: "family_donation",
+      sourceName: input.sourceName.trim() || "Community Donor",
+      sourceReference: input.sourceReference,
+      allocatedAt: new Date().toISOString(),
+      status: "ready_for_claiming",
+    };
+    const nextAllocations = [allocation, ...reliefAllocations];
+    const nextFamilies = families.map((item) => item.id === family.id
+      ? { ...item, amountFundedPhp: item.amountFundedPhp + input.amountPhp }
+      : item);
+    writeLocalStorageJson(ALLOCATIONS_KEY, nextAllocations);
+    writeLocalStorageJson(STORAGE_KEY, nextFamilies);
+    setReliefAllocations(nextAllocations);
+    setFamilies(nextFamilies);
+    return allocation;
+  }
+  function allocateRelief(input: {
+    familyId: string;
+    amountPhp: number;
+    items: string[];
+    sourceReference?: string;
+  }): ReliefAllocation {
+    if (
+      user?.role !== "super_admin"
+      && !(user?.role === "lgu" && user.verificationStatus === "verified")
+    ) throw new Error("Only verified LGU Personnel or the Super Admin can allocate relief.");
+    const family = families.find((item) => item.id.toUpperCase() === input.familyId.trim().toUpperCase());
+    if (!family || family.verificationStatus !== "verified") {
+      throw new Error("Relief can only be allocated to a verified family.");
+    }
+    const items = input.items.map((item) => item.trim()).filter(Boolean);
+    if (!Number.isFinite(input.amountPhp) || input.amountPhp <= 0 || items.length === 0) {
+      throw new Error("Enter a positive allocation amount and at least one relief item.");
+    }
+    const allocation: ReliefAllocation = {
+      id: makeAllocationId(),
+      familyId: family.id,
+      familyAlias: family.alias,
+      barangay: family.barangay,
+      items,
+      allocatedAmountPhp: input.amountPhp,
+      sourceType: "lgu_allocation",
+      sourceName: user.name,
+      ...(input.sourceReference?.trim() ? { sourceReference: input.sourceReference.trim() } : {}),
+      allocatedAt: new Date().toISOString(),
+      status: "ready_for_claiming",
+    };
+    const nextAllocations = [allocation, ...reliefAllocations];
+    writeLocalStorageJson(ALLOCATIONS_KEY, nextAllocations);
+    setReliefAllocations(nextAllocations);
+    return allocation;
+  }
+  function confirmReliefReceived(
+    allocationId: string,
+    acknowledgementReceipt: StoredEvidenceImage,
+    acknowledgementType: AcknowledgementType,
+    photoProof: StoredEvidenceImage,
+  ) {
+    const allocation = reliefAllocations.find((item) => item.id === allocationId);
+    if (!allocation) throw new Error("This relief allocation could not be found.");
+    if (
+      user?.role !== "family"
+      || !user.familyId
+      || user.verificationStatus !== "verified"
+      || user.familyId.toUpperCase() !== allocation.familyId.toUpperCase()
+    ) {
+      throw new Error("Only the assigned beneficiary can confirm this relief allocation.");
+    }
+    const family = families.find((item) => item.id.toUpperCase() === allocation.familyId.toUpperCase());
+    if (allocation.status !== "ready_for_claiming" || family?.verificationStatus !== "verified") {
+      throw new Error("This allocation is not ready to be claimed by an eligible family.");
+    }
+    if (
+      !isStoredEvidenceImage(acknowledgementReceipt)
+      || !isStoredEvidenceImage(photoProof)
+      || (acknowledgementType !== "uploaded_scan" && acknowledgementType !== "electronic_signature")
+    ) {
+      throw new Error("A signed acknowledgement and a photo proof of receipt are both required.");
+    }
+
+    const claimedAt = new Date().toISOString();
+    const nextAllocations = reliefAllocations.map((item) => item.id === allocationId
+      ? {
+          ...item,
+          status: "claimed_verified" as const,
+          acknowledgementReceipt,
+          acknowledgementType,
+          photoProof,
+          claimedAt,
+        }
+      : item);
+    const nextFamilies = families.map((item) => item.id === family.id
+      ? { ...item, deliveryStatus: "claimed_verified" as const }
+      : item);
+    writeLocalStorageJson(ALLOCATIONS_KEY, nextAllocations);
+    writeLocalStorageJson(STORAGE_KEY, nextFamilies);
+    setReliefAllocations(nextAllocations);
+    setFamilies(nextFamilies);
+  }
   function queueFamily(family: Family) {
     const pendingFamily = withLegacyDefaults(family, "unverified");
     setPendingFamilies((current) => [...current, pendingFamily]);
@@ -195,7 +408,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     });
     setPendingFamilies([]);
   }
-  return <FamilyRegistryContext.Provider value={{ families, assessments, updateFamily, recordNeedsAssessment, pendingFamilies, queueFamily, registerBeneficiary, setVerificationStatus, syncPendingFamilies }}>{children}</FamilyRegistryContext.Provider>;
+  return <FamilyRegistryContext.Provider value={{ families, assessments, reliefAllocations, updateFamily, recordNeedsAssessment, recordFamilyDonationAllocation, allocateRelief, confirmReliefReceived, pendingFamilies, queueFamily, registerBeneficiary, setVerificationStatus, syncPendingFamilies }}>{children}</FamilyRegistryContext.Provider>;
 }
 
 export function useFamilyRegistry(): FamilyRegistryValue {

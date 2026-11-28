@@ -4,12 +4,16 @@ import { ledgerEntries } from "../data/mockData";
 import { formatPhp } from "../lib/format";
 import { LedgerEntryRow } from "../components/ledger/LedgerFeed";
 import { useDonations } from "../context/DonationContext";
+import { useFamilyRegistry } from "../context/FamilyRegistryContext";
+import { ReceiptProofViewer } from "../components/relief/ReceiptProofViewer";
+import { formatDate } from "../lib/format";
 
 type Filter = "all" | "inflow" | "outflow";
 
 export default function LedgerPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const { donations } = useDonations();
+  const { reliefAllocations } = useFamilyRegistry();
 
   const publicDonations = useMemo(
     () => donations.map((donation) =>
@@ -26,6 +30,10 @@ export default function LedgerPage() {
   );
 
   const filtered = sorted.filter((e) => filter === "all" || e.type === filter);
+  const claimedAllocations = reliefAllocations
+    .filter((allocation) => allocation.status === "claimed_verified")
+    .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime());
+  const visibleClaims = filter === "inflow" ? [] : claimedAllocations;
   const allEntries = [...ledgerEntries, ...publicDonations];
 
   const totalInflow = allEntries
@@ -33,7 +41,8 @@ export default function LedgerPage() {
     .reduce((s, e) => s + e.phpEquivalent, 0);
   const totalOutflow = allEntries
     .filter((e) => e.type === "outflow")
-    .reduce((s, e) => s + e.phpAmount, 0);
+    .reduce((s, e) => s + e.phpAmount, 0)
+    + claimedAllocations.reduce((sum, allocation) => sum + allocation.allocatedAmountPhp, 0);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -89,6 +98,25 @@ export default function LedgerPage() {
       </div>
 
       <div className="mt-5 space-y-3">
+        {visibleClaims.map((allocation) => (
+          <article key={allocation.id} className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className="inline-flex rounded-full border border-verified-500/30 bg-verified-500/10 px-2.5 py-1 text-[10px] font-semibold text-verified-700">Claimed &amp; Verified</span>
+                <h2 className="mt-2 text-sm font-semibold text-ink-950">Relief package handed over to {allocation.familyAlias}</h2>
+                <p className="mt-1 text-xs text-khaki-600">{allocation.familyId} · {allocation.barangay} · {allocation.claimedAt ? formatDate(allocation.claimedAt) : ""}</p>
+              </div>
+              <span className="font-mono-num text-sm font-semibold text-ink-950">{formatPhp(allocation.allocatedAmountPhp)}</span>
+            </div>
+            <ul className="mt-3 list-inside list-disc border-t border-paper-200 pt-3 text-xs text-khaki-700">
+              {allocation.items.map((item, index) => <li key={`${allocation.id}-item-${index}`}>{item}</li>)}
+            </ul>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-paper-200 pt-3">
+              <span className="text-[11px] text-khaki-600">Source: {allocation.sourceName}</span>
+              <ReceiptProofViewer allocation={allocation} />
+            </div>
+          </article>
+        ))}
         {filtered.map((entry) => (
           <LedgerEntryRow key={entry.id} entry={entry} />
         ))}

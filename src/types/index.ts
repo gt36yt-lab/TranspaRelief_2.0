@@ -59,7 +59,7 @@ export interface Family {
   urgency: UrgencyLevel;
   needs: FamilyNeedItem[];
   amountFundedPhp: number;
-  deliveryStatus: "pending" | "in_transit" | "delivered";
+  deliveryStatus: "pending" | "in_transit" | "delivered" | "claimed_verified";
   registeredOn: string; // ISO date
   identityHash?: string;
   identityStatus?: "verified" | "manual_review";
@@ -69,6 +69,28 @@ export interface Family {
   impactProofImage?: StoredEvidenceImage;
   impactLocation?: ImpactLocation;
   latestNeedsAssessment?: NeedsAssessment;
+}
+
+export type ReliefAllocationStatus = "ready_for_claiming" | "claimed_verified";
+export type ReliefAllocationSourceType = "family_donation" | "lgu_allocation";
+export type AcknowledgementType = "uploaded_scan" | "electronic_signature";
+
+export interface ReliefAllocation {
+  id: string;
+  familyId: string;
+  familyAlias: string;
+  barangay: string;
+  items: string[];
+  allocatedAmountPhp: number;
+  sourceType: ReliefAllocationSourceType;
+  sourceName: string;
+  sourceReference?: string;
+  allocatedAt: string;
+  status: ReliefAllocationStatus;
+  acknowledgementReceipt?: StoredEvidenceImage;
+  acknowledgementType?: AcknowledgementType;
+  photoProof?: StoredEvidenceImage;
+  claimedAt?: string;
 }
 
 export type UserRole = "super_admin" | "lgu" | "family" | "donor";

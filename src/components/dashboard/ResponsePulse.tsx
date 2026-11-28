@@ -7,7 +7,7 @@ import { formatNumber, formatPhp } from "../../lib/format";
 export function ResponsePulse() {
   const { families } = useFamilyRegistry();
   const registeredBarangays = new Set(families.map((family) => family.barangay)).size;
-  const deliveredFamilies = families.filter((family) => family.deliveryStatus === "delivered").length;
+  const deliveredFamilies = families.filter((family) => family.deliveryStatus === "delivered" || family.deliveryStatus === "claimed_verified").length;
   const fundProgress = Math.min(100, Math.round((calamitySummary.lguFundDisbursedPhp / calamitySummary.lguFundAllocatedPhp) * 100));
   const needsProgress = Math.min(100, Math.round((calamitySummary.lguFundDisbursedPhp / getTotalNeededPhp()) * 100));
 

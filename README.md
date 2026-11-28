@@ -71,6 +71,11 @@ reads will gracefully fall back to the cached sample figures.
   assessments using the 40/30/20/10 weighted factors. Scores and assessment
   history persist in browser local storage, update the family priority, and
   appear on the family card.
+- Family-specific donations and LGU allocations create ready-to-claim relief
+  records for verified families. The matching family account must submit a
+  signed receipt (scan or e-signature) and a handover photo to mark the
+  package “Claimed & Verified”; the public family card and ledger link to the
+  stored proof.
 - These are client-side demo workflows, not secure identity or authorization
   controls. Accounts, evidence, and approvals are local to the browser; a
   production service needs server-side identity checks, access control,
