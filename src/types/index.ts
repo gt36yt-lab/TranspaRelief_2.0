@@ -93,3 +93,54 @@ export interface AssetRate {
   asset: "XLM" | "USDC" | "PHPC";
   phpRate: number; // 1 unit of asset = phpRate PHP
 }
+
+export const HELP_REQUEST_REASONS = {
+  follow_up_status: {
+    label: "Follow Up on Assistance Status",
+    description: "Check pending assessments or scheduled relief distribution",
+  },
+  request_reassessment: {
+    label: "Request Household Reassessment",
+    description: "Report changes in property damage, household vulnerability, or basic needs.",
+  },
+  report_missing_goods: {
+    label: "Report Missing Relief Goods",
+    description: "Report items included in the approved allocation but not received.",
+  },
+  report_incomplete_assistance: {
+    label: "Report Incomplete Assistance",
+    description: "Report relief goods received in quantities below the approved allocation.",
+  },
+  report_incorrect_info: {
+    label: "Report Incorrect Household Information",
+    description: "Correct family size, location, or beneficiary information.",
+  },
+  report_unmet_needs: {
+    label: "Report Unmet or Special Needs",
+    description: "Report urgent needs not adequately covered by the standard relief allocation.",
+  },
+} as const;
+
+export type HelpRequestReason = keyof typeof HELP_REQUEST_REASONS;
+
+export const LEGACY_HELP_REQUEST_REASONS = {
+  "Food or water": "Food or water",
+  "Shelter or home repair": "Shelter or home repair",
+  "Medical or hygiene needs": "Medical or hygiene needs",
+  "Delivery follow-up": "Delivery follow-up",
+  "Registration correction": "Registration correction",
+  "Other urgent concern": "Other urgent concern",
+} as const;
+
+export type LegacyHelpRequestReason = keyof typeof LEGACY_HELP_REQUEST_REASONS;
+export type HelpRequestReasonValue = HelpRequestReason | LegacyHelpRequestReason;
+
+export function getHelpRequestReasonLabel(reason: string): string {
+  if (Object.prototype.hasOwnProperty.call(HELP_REQUEST_REASONS, reason)) {
+    return HELP_REQUEST_REASONS[reason as HelpRequestReason].label;
+  }
+  if (Object.prototype.hasOwnProperty.call(LEGACY_HELP_REQUEST_REASONS, reason)) {
+    return LEGACY_HELP_REQUEST_REASONS[reason as LegacyHelpRequestReason];
+  }
+  return reason.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Other request";
+}

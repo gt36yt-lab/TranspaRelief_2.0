@@ -6,24 +6,18 @@ import { useHelpRequests } from "../context/HelpRequestContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { calamitySummary, getFamilyTotalCostPhp } from "../data/mockData";
 import { formatPhp } from "../lib/format";
+import { getHelpRequestReasonLabel, HELP_REQUEST_REASONS, type HelpRequestReason } from "../types";
 import { Badge } from "../components/ui/Badge";
 import { StampBadge } from "../components/ui/StampBadge";
 
-const REQUEST_TYPES = [
-  "Food or water",
-  "Shelter or home repair",
-  "Medical or hygiene needs",
-  "Delivery follow-up",
-  "Registration correction",
-  "Other urgent concern",
-];
+const REQUEST_REASONS = Object.keys(HELP_REQUEST_REASONS) as HelpRequestReason[];
 
 export default function HelpPage() {
   const { user } = useAuth();
   const { requests, addRequest } = useHelpRequests();
   const { families } = useFamilyRegistry();
   const [familyId, setFamilyId] = useState("");
-  const [requestType, setRequestType] = useState(REQUEST_TYPES[0]);
+  const [requestType, setRequestType] = useState<HelpRequestReason>(REQUEST_REASONS[0]);
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const signedInAsFamily = user?.role === "family";
@@ -107,13 +101,21 @@ export default function HelpPage() {
               <CheckCircle2 className="h-5 w-5 text-verified-600" />
               <h2 className="mt-2 text-sm font-semibold text-ink-950">Request submitted</h2>
               <p className="mt-1 text-xs leading-relaxed text-khaki-700">Tracking ID: <span className="font-mono font-semibold text-ink-950">{submitted}</span>. Keep this ID for follow-up with your barangay desk.</p>
+              <p className="mt-2 text-xs text-khaki-700">Reason: <span className="font-semibold text-ink-950">{getHelpRequestReasonLabel(requestType)}</span></p>
               <p className="mt-3 text-xs font-semibold text-verified-700">{requests.filter((request) => request.status !== "resolved").length} open request(s) in this browser</p>
               <button type="button" onClick={() => setSubmitted(null)} className="mt-4 text-xs font-semibold text-verified-700 underline underline-offset-2">Send another request</button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               {!signedInAsFamily && <label className="block text-xs font-medium text-ink-950">Family ID or name used at registration<span className="relative mt-1.5 block"><ClipboardList className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span></label>}
-              <label className="block text-xs font-medium text-ink-950">What do you need help with?<select value={requestType} onChange={(event) => setRequestType(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">{REQUEST_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label>
+              <label className="block text-xs font-medium text-ink-950">What is the reason for your request?
+                <select value={requestType} onChange={(event) => setRequestType(event.target.value as HelpRequestReason)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">
+                  {REQUEST_REASONS.map((reason) => (
+                    <option key={reason} value={reason}>{HELP_REQUEST_REASONS[reason].label} — {HELP_REQUEST_REASONS[reason].description}</option>
+                  ))}
+                </select>
+                <span className="mt-1.5 block text-xs font-normal leading-relaxed text-khaki-600">{HELP_REQUEST_REASONS[requestType].description}</span>
+              </label>
               <label className="block text-xs font-medium text-ink-950">Message<span className="mt-1.5 block"><textarea required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened and where you are staying..." rows={5} className="w-full resize-none rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" /></span></label>
               <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Submit request <ArrowRight className="h-4 w-4" /></button>
             </form>

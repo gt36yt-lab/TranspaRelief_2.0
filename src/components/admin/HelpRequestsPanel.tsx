@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock3, Inbox, MessageSquare } from "lucide-react";
 import { useHelpRequests, type HelpRequestStatus } from "../../context/HelpRequestContext";
 import { formatDate } from "../../lib/format";
+import { getHelpRequestReasonLabel } from "../../types";
 
 const STATUS_COPY: Record<HelpRequestStatus, string> = {
   new: "New",
@@ -43,7 +44,7 @@ export function HelpRequestsPanel() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-bold text-ink-950">{request.id}</span><span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${STATUS_TONE[request.status]}`}>{STATUS_COPY[request.status]}</span></div>
-                  <p className="mt-2 text-sm font-semibold text-ink-950">{request.requestType} · {request.familyId || "No family ID"}</p>
+                  <p className="mt-2 text-sm font-semibold text-ink-950">{getHelpRequestReasonLabel(request.requestType)} · {request.familyId || "No family ID"}</p>
                   <p className="mt-1 text-xs leading-relaxed text-khaki-700">{request.message}</p>
                   <p className="mt-2 flex items-center gap-1 text-[10px] text-khaki-600"><Clock3 className="h-3 w-3" /> {request.requesterName} · {formatDate(request.createdAt)}</p>
                 </div>

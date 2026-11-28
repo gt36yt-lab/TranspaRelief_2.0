@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { HelpRequestReasonValue } from "../types";
 
 export type HelpRequestStatus = "new" | "acknowledged" | "in_progress" | "resolved";
 
@@ -6,7 +7,7 @@ export interface HelpRequest {
   id: string;
   familyId: string;
   requesterName: string;
-  requestType: string;
+  requestType: HelpRequestReasonValue;
   message: string;
   status: HelpRequestStatus;
   createdAt: string;
