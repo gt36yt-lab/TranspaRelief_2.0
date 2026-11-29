@@ -154,7 +154,7 @@ export function SummaryColumns() {
             </ol>
             <Link
               to="/donate"
-              className="mt-5 inline-flex items-center justify-center gap-1.5 rounded-full bg-signal-500 px-4 py-2 text-xs font-semibold text-ink-950 hover:bg-signal-400"
+              className="mt-5 inline-flex items-center justify-center gap-1.5 rounded-full bg-signal-500 px-4 py-2 text-xs font-semibold text-ink-1000 hover:bg-signal-400"
             >
               Connect Freighter &amp; donate <ArrowRight className="h-3.5 w-3.5" />
             </Link>

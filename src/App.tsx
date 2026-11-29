@@ -18,6 +18,7 @@ import { PayoutApprovalProvider } from "./context/PayoutApprovalContext";
 import { MessageProvider } from "./context/MessageContext";
 import { DisasterProvider } from "./context/DisasterContext";
 import DisasterDetailPage from "./pages/DisasterDetailPage";
+import { ToastViewport } from "./components/ui/ToastViewport";
 
 export default function App() {
   return (
@@ -45,6 +46,7 @@ export default function App() {
             </Routes>
           </main>
           <Footer />
+          <ToastViewport />
         </div>
           </PayoutApprovalProvider>
           </HelpRequestProvider>

@@ -4,6 +4,8 @@ import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useDonations } from "../../context/DonationContext";
 import { formatDate, formatPhp } from "../../lib/format";
 import { formatPhilippineLocation } from "../../data/philippineLocations";
+import { notifyToast } from "../../lib/toast";
+import { getReliefSourceLabel } from "../../lib/agencies";
 import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
 
 export function ReliefAllocationPanel() {
@@ -47,6 +49,7 @@ export function ReliefAllocationPanel() {
         relatedDonationIds,
       });
       setNotice(`${allocation.id} is ready for claiming by ${allocation.familyId}.`);
+      notifyToast(`Relief package for ${allocation.familyId} is ready for claiming.`);
       try {
         recordAllocationUpdate(familyId, allocation.id, relatedDonationIds, allocation.allocatedAt);
       } catch (statusError) {
@@ -151,7 +154,7 @@ export function ReliefAllocationPanel() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-semibold text-ink-950">{allocation.familyId} · {allocation.familyAlias}</h4>
-                    <p className="mt-1 text-[11px] text-khaki-600">{location} · {formatDate(allocation.allocatedAt)} · Source: {allocation.sourceName}</p>
+                    <p className="mt-1 text-[11px] text-khaki-600">{location} · {formatDate(allocation.allocatedAt)} · {getReliefSourceLabel(allocation.sourceAgency)} · Recorded by {allocation.sourceName}</p>
                   </div>
                   <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${allocation.status === "claimed_verified" ? "border-verified-500/30 bg-verified-500/10 text-verified-700" : "border-signal-500/30 bg-signal-500/10 text-signal-700"}`}>
                     {allocation.status === "claimed_verified" ? "Claimed & Verified" : "Ready for Claiming"}

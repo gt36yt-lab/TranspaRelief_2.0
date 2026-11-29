@@ -62,9 +62,8 @@ export const calamitySummary: CalamitySummary = {
   declaredOn: "2026-07-14",
   lguFundAllocatedPhp: 5_200_000,
   lguFundDisbursedPhp: 3_040_000,
-  // Demo-only testnet keypair — swap in your LGU's real public key via
-  // VITE_LGU_WALLET in .env. This sample account is unfunded, so the live
-  // read gracefully falls back to the cached figures below.
+  // Sample testnet treasury address. Configure the production treasury with
+  // VITE_LGU_WALLET in the deployment environment.
   lguWalletPublicKey: "GDTVFSXEPGPVR6OLDJ6TA6Z34KVTJSPFGAPW4OL5EA2QD7RZA7L2XMGN",
   stellarNetwork: "testnet",
 };
@@ -301,6 +300,7 @@ export const ledgerEntries: LedgerEntry[] = [
     receiptImageNote: "Official receipt #OR-22841, signed by MDRRMO",
     deliveryPhotoNote: "Delivery photos: warehouse hand-off, 3 images",
     barangaysServed: ["Amas", "Poblacion"],
+    fulfillingAgency: "PDRRMO / MDRRMO",
     timestamp: "2026-07-23T14:30:00+08:00",
   },
   {
@@ -324,6 +324,7 @@ export const ledgerEntries: LedgerEntry[] = [
     receiptImageNote: "Official receipt #OR-22855, signed by MDRRMO",
     deliveryPhotoNote: "Delivery photos: barangay hall drop-off, 5 images",
     barangaysServed: ["Balabag", "Ginatilan"],
+    fulfillingAgency: "PDRRMO / MDRRMO",
     timestamp: "2026-07-22T16:45:00+08:00",
   },
   {
@@ -358,6 +359,7 @@ export const ledgerEntries: LedgerEntry[] = [
     receiptImageNote: "Official receipt #OR-22849, signed by MDRRMO",
     deliveryPhotoNote: "Delivery photos: tanker unloading, 4 images",
     barangaysServed: ["Amas", "Santo Niño", "Ginatilan"],
+    fulfillingAgency: "PDRRMO / MDRRMO",
     timestamp: "2026-07-21T10:15:00+08:00",
   },
   {
@@ -381,6 +383,7 @@ export const ledgerEntries: LedgerEntry[] = [
     receiptImageNote: "Official receipt #OR-22862, signed by MDRRMO",
     deliveryPhotoNote: "Delivery photos: barangay health center, 6 images",
     barangaysServed: ["Poblacion", "Balabag"],
+    fulfillingAgency: "PDRRMO / MDRRMO",
     timestamp: "2026-07-19T15:40:00+08:00",
   },
   {

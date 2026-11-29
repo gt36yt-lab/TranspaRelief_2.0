@@ -99,7 +99,7 @@ export function NeedsInventory() {
                         key={c.id}
                         className={`border-b border-paper-200 last:border-0 ${
                           i % 2 === 1 ? "bg-paper-50" : "bg-paper-50/40"
-                        } hover:bg-paper-100/70`}
+                        } hover:bg-ink-800`}
                       >
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2.5">

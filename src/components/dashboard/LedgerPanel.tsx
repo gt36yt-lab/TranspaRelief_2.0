@@ -79,7 +79,7 @@ export function LedgerPanel() {
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {balances === "loading" && <span className="text-xs text-paper-400">reading Horizon…</span>}
           {balances === null && (
-            <span className="text-xs text-paper-400">No live balance on this demo account.</span>
+            <span className="text-xs text-paper-400">No live balance on this sample account.</span>
           )}
           {Array.isArray(balances) &&
             balances.slice(0, 3).map((b) => (

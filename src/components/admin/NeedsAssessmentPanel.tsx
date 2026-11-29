@@ -1,20 +1,29 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { ClipboardCheck, Save } from "lucide-react";
+import { Activity, ClipboardCheck, Save } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { NeedsPriorityBadge } from "../NeedsPriorityBadge";
 import type { NeedsAssessment, NeedsAssessmentRatings } from "../../types";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../../lib/needsAssessment";
 import { formatPhilippineLocation } from "../../data/philippineLocations";
+import { notifyToast } from "../../lib/toast";
 
 type RatingInputs = { [Key in keyof NeedsAssessmentRatings]: number | null };
 
 const RATING_SCALE = [
-  { value: 1, label: "Minimal Need" },
-  { value: 2, label: "Low Need" },
-  { value: 3, label: "Moderate Need" },
-  { value: 4, label: "High Need" },
-  { value: 5, label: "Critical Need" },
+  { value: 1, label: "1" },
+  { value: 2, label: "2" },
+  { value: 3, label: "3" },
+  { value: 4, label: "4" },
+  { value: 5, label: "5" },
+] as const;
+
+const RATING_TONES = [
+  { selected: "border-emerald-400 bg-emerald-500 text-ink-1000 shadow-lg shadow-emerald-950/20", idle: "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10", accent: "border-emerald-400/40 bg-emerald-500/10 text-emerald-200", caret: "border-emerald-400/40 bg-emerald-100" },
+  { selected: "border-sky-400 bg-sky-500 text-ink-1000 shadow-lg shadow-sky-950/20", idle: "border-sky-500/30 text-sky-300 hover:bg-sky-500/10", accent: "border-sky-400/40 bg-sky-500/10 text-sky-200", caret: "border-sky-400/40 bg-sky-100" },
+  { selected: "border-amber-400 bg-amber-400 text-amber-950 shadow-lg shadow-amber-950/20", idle: "border-amber-500/30 text-amber-300 hover:bg-amber-500/10", accent: "border-amber-400/50 bg-amber-400/15 text-amber-200", caret: "border-amber-400/50 bg-amber-100" },
+  { selected: "border-orange-400 bg-orange-600 text-ink-1000 shadow-lg shadow-orange-950/20", idle: "border-orange-500/30 text-orange-300 hover:bg-orange-500/10", accent: "border-orange-400/50 bg-orange-500/10 text-orange-200", caret: "border-orange-400/50 bg-orange-100" },
+  { selected: "border-rose-400 bg-rose-400 text-ink-1000 shadow-lg shadow-rose-950/20", idle: "border-rose-500/30 text-rose-300 hover:bg-rose-500/10", accent: "border-rose-400/50 bg-rose-500/10 text-rose-200", caret: "border-rose-400/50 bg-rose-100" },
 ] as const;
 
 const FACTORS: {
@@ -23,34 +32,63 @@ const FACTORS: {
   title: string;
   weight: string;
   description: string;
+  rubric: { classification: string; criteria: string }[];
 }[] = [
   {
     key: "propertyDamage",
-    letter: "D",
+    letter: "A",
     title: "Property Damage",
     weight: "40%",
-    description: "Assess structural damage to the home and essential property.",
+    description: "Assess the extent of physical damage to the household's property and structural components.",
+    rubric: [
+      { classification: "No Visible Damage", criteria: "No observable damage to the roof, walls, windows, doors, or other property components." },
+      { classification: "Minor Damage", criteria: "Minor cracks, dents, broken windows, or slight roof damage. Property remains generally usable." },
+      { classification: "Moderate Damage", criteria: "Noticeable wall cracks, partially damaged roofing, or several damaged components. Some areas may require repairs before use." },
+      { classification: "Major Damage", criteria: "Extensive damage to roofing, walls, or structural components. Property may be partially or entirely uninhabitable." },
+      { classification: "Severe Destruction", criteria: "Extensive structural destruction or collapse. Property is uninhabitable and may require reconstruction." },
+    ],
   },
   {
     key: "basicNeedsUrgency",
-    letter: "U",
+    letter: "B",
     title: "Urgency of Basic Needs",
     weight: "30%",
-    description: "Assess immediate access to safe shelter, food, drinking water, and essential supplies.",
+    description: "Assess access to safe shelter, food, drinking water, and essential supplies.",
+    rubric: [
+      { classification: "No Urgent Need", criteria: "All basic needs, including food, clean drinking water, safe shelter, and essential supplies, are adequately met." },
+      { classification: "Minor Shortage", criteria: "Minor shortages of certain basic necessities exist, but the household maintains sufficient access to essential resources." },
+      { classification: "Moderate Need", criteria: "Some essential needs, such as food, drinking water, or supplies, remain unmet and require assistance." },
+      { classification: "High Urgency", criteria: "Several basic needs are urgently unmet, significantly affecting the household's daily living conditions." },
+      { classification: "Critical Need", criteria: "The household lacks access to essential necessities and safe shelter, requiring immediate assistance." },
+    ],
   },
   {
     key: "householdVulnerability",
-    letter: "V",
+    letter: "C",
     title: "Household Vulnerability",
     weight: "20%",
-    description: "Account for dependents requiring extra support (young children, senior citizens, pregnant women, or PWDs).",
+    description: "Consider dependents and additional support needs, such as young children, older adults, pregnant women, or persons with disabilities.",
+    rubric: [
+      { classification: "No Additional Vulnerability", criteria: "No household members require additional support due to age, disability, or other special needs." },
+      { classification: "Low Vulnerability", criteria: "One household member requires minor additional support or assistance." },
+      { classification: "Moderate Vulnerability", criteria: "The household includes a dependent, such as a young child or older adult, who requires regular assistance or medication." },
+      { classification: "High Vulnerability", criteria: "Multiple dependents require assistance, or one household member has significant support needs." },
+      { classification: "Critical Vulnerability", criteria: "Multiple highly vulnerable members or individuals with urgent care needs are present, such as infants, high-risk pregnant women, or persons with severe disabilities." },
+    ],
   },
   {
     key: "livelihoodLoss",
-    letter: "L",
+    letter: "D",
     title: "Livelihood Loss",
     weight: "10%",
-    description: "Assess loss of income, employment, tools, or primary livelihood sources.",
+    description: "Assess the loss of income, employment, tools, or livelihood sources.",
+    rubric: [
+      { classification: "No Livelihood Loss", criteria: "No loss of income or livelihood is experienced. Regular sources of income remain unaffected." },
+      { classification: "Minor Livelihood Loss", criteria: "Minor income reduction occurs, but the household's primary livelihood remains operational." },
+      { classification: "Moderate Livelihood Loss", criteria: "Noticeable income loss or temporary interruption of employment or livelihood activities occurs." },
+      { classification: "Major Livelihood Loss", criteria: "The primary livelihood is severely affected or temporarily unavailable, resulting in significant income disruption." },
+      { classification: "Severe Livelihood Loss", criteria: "Complete loss of livelihood or income sources occurs, leaving the household without a reliable means of earning." },
+    ],
   },
 ];
 
@@ -103,7 +141,11 @@ export function NeedsAssessmentPanel() {
       }
     : null;
   const weightedScore = completeRatings ? calculateWeightedNeedsScore(completeRatings) : null;
-  const priorityLevel = weightedScore === null ? null : getNeedsPriorityLevel(weightedScore);
+  const selectedWeight = FACTORS.reduce((total, factor) => total + (ratings[factor.key] === null ? 0 : Number.parseInt(factor.weight, 10) / 100), 0);
+  const previewScore = weightedScore ?? (selectedWeight > 0
+    ? Number((FACTORS.reduce((total, factor) => total + (ratings[factor.key] ?? 0) * (Number.parseInt(factor.weight, 10) / 100), 0) / selectedWeight).toFixed(2))
+    : null);
+  const previewPriority = previewScore === null ? null : getNeedsPriorityLevel(previewScore);
   const orderedAssessments = [...assessments].sort(
     (first, second) => new Date(second.assessedAt).getTime() - new Date(first.assessedAt).getTime(),
   );
@@ -130,7 +172,7 @@ export function NeedsAssessmentPanel() {
     setError(null);
     setConfirmation(null);
     if (!assessorRole || !user) {
-      setError("Only verified LGU Personnel or the Super Admin can submit assessments.");
+      setError("Only verified coordinating agency personnel or the System Administrator can submit assessments.");
       return;
     }
     if (!completeRatings) {
@@ -150,11 +192,13 @@ export function NeedsAssessmentPanel() {
       weightedScore: weightedScoreForAssessment,
       priorityLevel: getNeedsPriorityLevel(weightedScoreForAssessment),
       observations: observations.trim() || "N/A",
+      assessedByAgency: user.agency ?? (user.role === "super_admin" ? "NDRRMC / OCD" : "LGU"),
     };
 
     try {
       recordNeedsAssessment(assessment);
       setConfirmation(`Assessment saved for ${assessment.familyId}.`);
+      notifyToast(`Needs assessment saved for ${assessment.familyId}.`);
       setRatings(EMPTY_RATINGS);
       setObservations("");
     } catch (saveError) {
@@ -165,7 +209,7 @@ export function NeedsAssessmentPanel() {
   if (!assessorRole || !user) {
     return (
       <div className="rounded-lg border border-alert-500/30 bg-alert-500/5 p-4 text-sm text-alert-700" role="alert">
-        Needs assessments are restricted to verified LGU Personnel and the Super Admin.
+        Needs assessments are restricted to verified coordinating agency personnel and the System Administrator.
       </div>
     );
   }
@@ -178,7 +222,7 @@ export function NeedsAssessmentPanel() {
       </div>
 
       <form onSubmit={submitAssessment} className="space-y-6">
-        <section className="space-y-4 rounded-lg border border-paper-300 bg-white/60 p-4">
+        <section className="space-y-4 rounded-xl border border-paper-300 bg-white/70 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
           <div>
             <h3 className="font-semibold text-ink-950">Part I: Household Information</h3>
             <p className="mt-1 text-xs text-khaki-600">Select a registered family or enter a Family ID manually.</p>
@@ -230,54 +274,103 @@ export function NeedsAssessmentPanel() {
           </div>
           <div className="rounded-lg border border-verified-500/20 bg-verified-500/5 px-3 py-2 text-xs text-khaki-700">
             <span className="font-semibold text-ink-950">Assessing LGU Personnel:</span> {user.name}
-            <span className="ml-1">({assessorRole === "lgu" ? "Verified LGU Personnel" : "Super Admin"})</span>
+            <span className="ml-1">({assessorRole === "lgu" ? "Verified LGU Personnel" : "System Administrator"})</span>
           </div>
         </section>
 
         <section className="space-y-4">
           <div>
             <h3 className="font-semibold text-ink-950">Part II: Household Needs Rating</h3>
-            <p className="mt-1 text-xs text-khaki-600">Choose one score for each factor: 1 Minimal Need · 2 Low Need · 3 Moderate Need · 4 High Need · 5 Critical Need.</p>
+            <p className="mt-1 text-xs text-khaki-600">Select one rating from 1–5 for each factor. The official classification and criteria appear below the selected rating.</p>
           </div>
           {FACTORS.map((factor) => (
-            <fieldset key={factor.key} className="rounded-lg border border-paper-300 bg-white/60 p-4">
+            <fieldset key={factor.key} className="rounded-xl border border-paper-300 bg-white/70 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
               <legend className="px-1 text-sm font-semibold text-ink-950">
-                {factor.title} ({factor.letter} — {factor.weight} Weight)
+                {factor.letter}. {factor.title} ({factor.weight})
               </legend>
-              <p className="mb-3 text-xs leading-relaxed text-khaki-700">{factor.description}</p>
+              <p className="mb-4 text-xs leading-relaxed text-khaki-700">{factor.description}</p>
               <div className="grid grid-cols-5 gap-2">
                 {RATING_SCALE.map((scale) => (
                   <button
                     key={scale.value}
                     type="button"
-                    aria-label={`${factor.title}: ${scale.value}, ${scale.label}`}
+                    aria-label={`${factor.title}: rating ${scale.value}`}
                     aria-pressed={ratings[factor.key] === scale.value}
                     onClick={() => {
                       setRatings((current) => ({ ...current, [factor.key]: scale.value }));
                       setError(null);
                     }}
-                    className={`min-h-16 rounded-lg border px-1 py-2 text-center transition-colors ${
+                    className={`min-h-12 rounded-lg border px-1 py-2 text-center transition-all duration-200 hover:-translate-y-0.5 sm:min-h-14 ${
                       ratings[factor.key] === scale.value
-                        ? "border-ink-950 bg-ink-950 text-paper-50"
-                        : "border-paper-300 bg-paper-50 text-ink-950 hover:border-signal-500"
+                        ? RATING_TONES[scale.value - 1].selected
+                        : `bg-paper-50 ${RATING_TONES[scale.value - 1].idle}`
                     }`}
                   >
-                    <span className="block text-sm font-bold">{scale.value}</span>
-                    <span className="mt-0.5 block text-[9px] leading-tight">{scale.label}</span>
+                    <span className="block text-base font-bold">{scale.value}</span>
+                    <span className="mt-0.5 block text-[9px] leading-tight">{scale.value === 1 ? "Minimal" : scale.value === 5 ? "Critical" : scale.value === 4 ? "High" : scale.value === 3 ? "Moderate" : "Low"}</span>
                   </button>
                 ))}
               </div>
+              {ratings[factor.key] === null ? (
+                <p className="mt-3 rounded-lg border border-dashed border-paper-300 px-3 py-3 text-xs text-khaki-600">
+                  Select a rating (1–5) above to view its official assessment criteria
+                </p>
+              ) : (
+                <div key={`${factor.key}-${ratings[factor.key]}`} className={`relative mt-3 animate-rise-in rounded-xl border px-4 py-3 ${RATING_TONES[ratings[factor.key]! - 1].accent}`}>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-2 h-3.5 w-3.5 rotate-45 border-l border-t ${RATING_TONES[ratings[factor.key]! - 1].caret}`}
+                    style={{ left: `${(ratings[factor.key]! - 0.5) * 20}%` }}
+                  />
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-sm font-bold">
+                      {ratings[factor.key]}
+                    </span>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">Classification</p>
+                      <h4 className="mt-0.5 text-sm font-bold">{factor.rubric[ratings[factor.key]! - 1].classification}</h4>
+                      <p className="mt-1 text-xs leading-relaxed">{factor.rubric[ratings[factor.key]! - 1].criteria}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </fieldset>
           ))}
         </section>
 
-        <section className="space-y-4 rounded-lg border border-paper-300 bg-white/60 p-4">
-          <h3 className="font-semibold text-ink-950">Part III: Automated Score & Priority</h3>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-khaki-700">Weighted Score:</span>
-            <span className="font-mono text-lg font-bold text-ink-950">{weightedScore === null ? "Rate all factors" : weightedScore.toFixed(2)}</span>
-            {weightedScore !== null && priorityLevel && (
-              <NeedsPriorityBadge score={weightedScore} level={priorityLevel} />
+        <section className="space-y-4 rounded-xl border border-paper-300 bg-white/70 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-signal-600" />
+            <h3 className="font-semibold text-ink-950">Part III: Live Weighted Score Preview</h3>
+          </div>
+          <div className="rounded-xl border border-ink-800/10 bg-gradient-to-br from-ink-950 to-ink-800 p-4 text-paper-50 shadow-inner sm:p-5">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-paper-300">Weighted formula</p>
+            <p className="mt-1 font-mono text-xs font-semibold tracking-wide text-signal-400 sm:text-sm">0.40A + 0.30B + 0.20C + 0.10D</p>
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-paper-300">Weighted score {weightedScore === null && previewScore !== null ? "· provisional" : ""}</p>
+                <p className="mt-1 font-mono-num text-3xl font-bold tabular-nums" aria-live="polite">
+                  {previewScore === null ? "—" : previewScore.toFixed(2)}
+                  <span className="ml-1 text-sm font-medium text-paper-300">/ 5.00</span>
+                </p>
+              </div>
+              {previewScore !== null && previewPriority && <NeedsPriorityBadge score={previewScore} level={previewPriority} />}
+            </div>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-[width] duration-500 ease-out"
+                style={{ width: `${previewScore === null ? 0 : ((previewScore - 1) / 4) * 100}%` }}
+              />
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] text-paper-200 sm:grid-cols-4">
+              {FACTORS.map((factor) => (
+                <span key={factor.key} className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 font-mono">
+                  {factor.weight} {factor.letter}: {ratings[factor.key] ?? "—"}
+                </span>
+              ))}
+            </div>
+            {previewScore !== null && weightedScore === null && (
+              <p className="mt-2 text-[10px] text-paper-300">Provisional average of selected factors; complete A–D for the final weighted score.</p>
             )}
           </div>
           <div className="grid gap-1 text-xs text-khaki-600 sm:grid-cols-2">
@@ -329,13 +422,13 @@ export function NeedsAssessmentPanel() {
                   <div>
                     <h4 className="text-sm font-semibold text-ink-950">{assessment.familyId} · {location}</h4>
                     <p className="mt-1 text-[11px] text-khaki-600">
-                      Assessed by {assessment.assessorName} ({assessment.assessorRole === "lgu" ? "LGU Personnel" : "Super Admin"}) · {new Date(assessment.assessedAt).toLocaleString()}
+                      Assessed by {assessment.assessorName} ({assessment.assessorRole === "lgu" ? "LGU Personnel" : "System Administrator"}) · {new Date(assessment.assessedAt).toLocaleString()}
                     </p>
                   </div>
                   <NeedsPriorityBadge score={assessment.weightedScore} level={assessment.priorityLevel} />
                 </div>
                 <p className="mt-2 text-[11px] text-khaki-700">
-                  D {assessment.ratings.propertyDamage} · U {assessment.ratings.basicNeedsUrgency} · V {assessment.ratings.householdVulnerability} · L {assessment.ratings.livelihoodLoss}
+                  A {assessment.ratings.propertyDamage} · B {assessment.ratings.basicNeedsUrgency} · C {assessment.ratings.householdVulnerability} · D {assessment.ratings.livelihoodLoss}
                 </p>
                 <p className="mt-2 whitespace-pre-wrap text-xs text-ink-950">{assessment.observations}</p>
               </article>

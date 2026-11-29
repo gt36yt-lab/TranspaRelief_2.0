@@ -6,7 +6,8 @@ import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { useDisasters } from "../context/DisasterContext";
 import { LEGACY_FAMILY_LOCATION } from "../data/philippineLocations";
 import { compressEvidenceImage } from "../lib/imageStorage";
-import type { ImpactLocation, StoredEvidenceImage } from "../types";
+import { notifyToast } from "../lib/toast";
+import { AGENCY_TYPES, type AgencyType, type ImpactLocation, type StoredEvidenceImage } from "../types";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 
 type RegistrationRole = Exclude<UserRole, "super_admin">;
@@ -19,10 +20,10 @@ type CompletePsgcLocation = PsgcLocationSelection & {
 };
 
 const ROLE_COPY: Record<UserRole, { label: string; description: string }> = {
-  donor: { label: "Donor", description: "Support verified disaster campaigns and follow contribution updates." },
-  family: { label: "Affected family", description: "Register your household and request support." },
-  lgu: { label: "LGU Personnel", description: "Apply for verified access to local response tools in your region." },
-  super_admin: { label: "Super Admin", description: "Review LGU personnel and family verification applications." },
+  donor: { label: "Donor", description: "Contributes to verified disaster funds and tracks how every peso is spent." },
+  family: { label: "Registered Household", description: "Requests assistance, messages agency officers, and confirms relief receipt." },
+  lgu: { label: "Agency Officer", description: "Apply for LGU, CDRRMO, or DSWD response access in your region." },
+  super_admin: { label: "System Administrator", description: "Manages nationwide disaster map pinpoints, agency approvals, and system settings." },
 };
 
 function captureLocation(): Promise<ImpactLocation> {
@@ -79,6 +80,8 @@ export default function LoginPage() {
   const [identifier, setIdentifier] = useState("");
   const [displayNamePublic, setDisplayNamePublic] = useState(true);
   const [position, setPosition] = useState("");
+  const [agency, setAgency] = useState<AgencyType>("LGU");
+  const [officeName, setOfficeName] = useState("");
   const [employeeId, setEmployeeId] = useState("");
   const [employeeIdImage, setEmployeeIdImage] = useState<StoredEvidenceImage | null>(null);
   const [familyId, setFamilyId] = useState("");
@@ -87,13 +90,14 @@ export default function LoginPage() {
     barangay: "Poblacion",
   });
   const [householdSize, setHouseholdSize] = useState(4);
+  const [urgentNeeds, setUrgentNeeds] = useState("");
   const [disasterName, setDisasterName] = useState("");
   const [impactProofImage, setImpactProofImage] = useState<StoredEvidenceImage | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { signInDemo, signInRegistered, registerDonor, registerLgu, registerFamilyAccount } = useAuth();
+  const { signInPreview, signInRegistered, registerDonor, registerLgu, registerFamilyAccount } = useAuth();
   const { families, registerBeneficiary } = useFamilyRegistry();
   const { disasters } = useDisasters();
   const activeDisasters = disasters.filter((disaster) =>
@@ -150,12 +154,13 @@ export default function LoginPage() {
         const result = registerDonor({ name, email, walletAddress, displayNamePublic });
         if (!result.ok) throw new Error(result.error);
         setNotice("Donor account created. Your name display preference is saved on this browser.");
+        notifyToast("Donor account created.");
         navigate("/", { replace: true });
       } else if (role === "lgu") {
         assertCompletePsgcLocation(selectedLocation, false);
         if (!employeeIdImage) throw new Error("Upload a valid government or LGU employee ID image.");
         const result = registerLgu({
-          name, email, position, employeeId, employeeIdImage,
+          name, email, position, agency, officeName, employeeId, employeeIdImage,
           islandGroup: selectedLocation.islandGroup,
           region: selectedLocation.region,
           province: selectedLocation.province,
@@ -165,12 +170,15 @@ export default function LoginPage() {
           cityPsgcCode: selectedLocation.cityPsgcCode,
         });
         if (!result.ok) throw new Error(result.error);
-        setNotice("Application submitted. Your account is pending Super Admin verification.");
+        setNotice("Application submitted. Your account is pending System Administrator verification.");
+        notifyToast("LGU application submitted for System Administrator verification.");
         navigate("/admin", { replace: true });
       } else {
         assertCompletePsgcLocation(selectedLocation, true);
         if (!impactProofImage) throw new Error("Upload a proof-of-impact photo to register your household.");
         const linkedFamilyId = familyId.trim().toUpperCase() || generatedFamilyId(new Set(families.map((family) => family.id)));
+        const needLabels = urgentNeeds.split(/[,;\n]/).map((need) => need.trim()).filter(Boolean);
+        if (needLabels.length > 20) throw new Error("List up to 20 urgent needs so the response team can review them.");
         const impactLocation = await captureLocation();
         registerBeneficiary({
           id: linkedFamilyId,
@@ -187,7 +195,12 @@ export default function LoginPage() {
           barangayPsgcCode: selectedLocation.barangayPsgcCode,
           householdSize,
           urgency: "Moderate Priority",
-          needs: [],
+          needs: needLabels.map((label, index) => ({
+            id: `${linkedFamilyId}-need-${index + 1}`,
+            label,
+            quantity: 1,
+            unitCostPhp: 0,
+          })),
           amountFundedPhp: 0,
           deliveryStatus: "pending",
           registeredOn: new Date().toISOString().slice(0, 10),
@@ -210,6 +223,7 @@ export default function LoginPage() {
         });
         if (!result.ok) throw new Error(result.error);
         setNotice(`${linkedFamilyId} was registered. Relief eligibility is pending an on-site LGU inspection.`);
+        notifyToast(`${linkedFamilyId} registered. Eligibility is pending LGU inspection.`);
         navigate("/help", { replace: true });
       }
     } catch (error) {
@@ -219,26 +233,35 @@ export default function LoginPage() {
     }
   }
 
-  function handleDemoSignIn(demoRole: UserRole) {
-    signInDemo(demoRole);
-    navigate(demoRole === "family" ? "/help" : demoRole === "super_admin" || demoRole === "lgu" ? "/admin" : "/", { replace: true });
+  function handlePreviewSignIn(previewRole: UserRole, previewAgency?: AgencyType) {
+    signInPreview(previewRole, previewAgency);
+    navigate(previewRole === "family" ? "/help" : previewRole === "super_admin" || previewRole === "lgu" ? "/admin" : "/", { replace: true });
   }
 
   const registerRoles: RegistrationRole[] = ["donor", "family", "lgu"];
+  const previewAccounts: { role: UserRole; label: string; description: string; agency?: AgencyType }[] = [
+    { role: "super_admin", label: "System Administrator", description: ROLE_COPY.super_admin.description },
+    { role: "lgu", label: "LGU Officer", description: "Local Government Unit: Conducts household assessments and local relief distribution.", agency: "LGU" },
+    { role: "lgu", label: "CDRRMO Officer", description: "City Disaster Risk Reduction & Management Office: Posts hazard alerts and disaster updates.", agency: "CDRRMO" },
+    { role: "lgu", label: "DSWD Officer", description: "Department of Social Welfare & Development: Verifies household eligibility and allocates relief packs.", agency: "DSWD" },
+    { role: "family", label: "Registered Household", description: ROLE_COPY.family.description },
+    { role: "donor", label: "Donor", description: ROLE_COPY.donor.description },
+  ];
 
   return (
     <div className="mx-auto grid max-w-5xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1fr_440px] md:items-center">
       <div>
-        <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">Philippines · Nationwide Relief Watch</span>
+        <span className="font-mono text-[11px] tracking-wide text-khaki-600">Philippine Disaster Watch &amp; Relief Tracker</span>
         <h1 className="mt-2 max-w-xl font-display text-4xl font-bold text-ink-950">Take part in the response.</h1>
-        <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">Donors can contribute and choose how their name appears publicly. Affected families from across the Philippines can register for inspection. LGU personnel from any region must be approved before using response tools.</p>
+        <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">LGUs, CDRRMO, and DSWD personnel can apply for verified access. Affected families from across the Philippines can register for inspection, and donors can support disaster campaigns.</p>
         <div className="mt-6 rounded-xl border border-signal-500/30 bg-signal-500/5 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><ShieldCheck className="h-4 w-4 text-signal-600" /> Quick demo access</div>
-          <p className="mt-1 text-xs text-khaki-700">Use these local demo identities to review the workflows.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(["super_admin", "lgu", "family", "donor"] as UserRole[]).map((demoRole) => (
-              <button key={demoRole} type="button" onClick={() => handleDemoSignIn(demoRole)} className="rounded-full border border-paper-300 bg-paper-50 px-3 py-1.5 text-xs font-semibold text-ink-950 hover:border-signal-500">
-                Demo {ROLE_COPY[demoRole].label}
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><ShieldCheck className="h-4 w-4 text-signal-600" /> Local workflow preview</div>
+          <p className="mt-1 text-xs leading-relaxed text-khaki-700">These shortcuts are for local review only. They are not authenticated accounts and must not be used for real relief operations.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {previewAccounts.map((preview) => (
+              <button key={`${preview.role}-${preview.agency ?? "default"}`} type="button" onClick={() => handlePreviewSignIn(preview.role, preview.agency)} className="rounded-lg border border-paper-300 bg-paper-50 p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-signal-500">
+                <span className="block text-sm font-semibold text-ink-950">{preview.label}</span>
+                <span className="mt-1 block text-xs leading-relaxed text-khaki-700">{preview.description}</span>
               </button>
             ))}
           </div>
@@ -260,15 +283,15 @@ export default function LoginPage() {
             <label className="mt-4 block text-xs font-medium text-ink-950">Email, employee ID, family ID, or display name
               <span className="relative mt-1.5 block"><UserRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input required value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span>
             </label>
-            <p className="mt-3 text-[11px] text-khaki-600">Demo-only account lookup. No password or identity provider is connected.</p>
+            <p className="mt-3 text-[11px] text-khaki-600">This local account lookup has no password or production identity provider connected.</p>
             <button type="submit" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Continue <ArrowRight className="h-4 w-4" /></button>
           </form>
         ) : (
           <form onSubmit={handleRegister} className="mt-5 space-y-4">
-            <h2 className="text-sm font-semibold text-ink-950">Create a local demo account</h2>
-            <div className="grid grid-cols-3 gap-1 rounded-lg border border-paper-200 p-1">
+            <h2 className="text-sm font-semibold text-ink-950">Create a local account</h2>
+            <div className="grid gap-1 rounded-lg border border-paper-200 p-1 sm:grid-cols-3">
               {registerRoles.map((item) => (
-                <button key={item} type="button" onClick={() => chooseRole(item)} className={`rounded-md px-2 py-2 text-xs font-semibold ${role === item ? "bg-signal-500 text-ink-950" : "text-khaki-700 hover:bg-paper-100"}`}>{ROLE_COPY[item].label}</button>
+                <button key={item} type="button" onClick={() => chooseRole(item)} className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${role === item ? "bg-signal-500 text-ink-1000" : "text-khaki-700 hover:bg-paper-100"}`}>{ROLE_COPY[item].label}</button>
               ))}
             </div>
 
@@ -294,6 +317,14 @@ export default function LoginPage() {
             {role === "lgu" && (
               <>
                 <PsgcLocationPicker value={locationSelection} onChange={setLocationSelection} required includeBarangay={false} />
+                <label className="block text-xs font-medium text-ink-950">Coordinating agency
+                  <select required value={agency} onChange={(event) => setAgency(event.target.value as AgencyType)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500">
+                    {AGENCY_TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                <label className="block text-xs font-medium text-ink-950">Official office / unit name
+                  <input required value={officeName} onChange={(event) => setOfficeName(event.target.value)} placeholder="e.g. Kidapawan City CDRRMO or DSWD Field Office XII" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
+                </label>
                 <label className="block text-xs font-medium text-ink-950">Official Position / Department
                   <input required value={position} onChange={(event) => setPosition(event.target.value)} placeholder="e.g. MDRRMO Field Officer" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
                 </label>
@@ -322,6 +353,9 @@ export default function LoginPage() {
                 <label className="block text-xs font-medium text-ink-950">Household size
                   <input type="number" min={1} max={30} required value={householdSize} onChange={(event) => setHouseholdSize(Number(event.target.value))} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
                 </label>
+                <label className="block text-xs font-medium text-ink-950">Urgent needs <span className="font-normal text-khaki-600">(optional; separate needs with commas)</span>
+                  <textarea value={urgentNeeds} onChange={(event) => setUrgentNeeds(event.target.value)} placeholder="e.g. drinking water, infant formula, medicine, temporary shelter" rows={3} className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
+                </label>
                 <label className="block text-xs font-medium text-ink-950">Proof of Impact Photo
                   <input required type="file" accept="image/*" onChange={(event) => void handleEvidenceFile(event.target.files?.[0], setImpactProofImage)} className="mt-1.5 block w-full text-xs text-khaki-700" />
                 </label>
@@ -330,7 +364,7 @@ export default function LoginPage() {
               </>
             )}
 
-            <p className="text-[11px] text-khaki-600">Evidence and account details are stored in this browser for the demo. This is not a secure identity or document-verification service.</p>
+            <p className="text-[11px] text-khaki-600">Evidence and account details are stored in this browser. This is not a secure identity or document-verification service.</p>
             {errorMessage && <p role="alert" className="rounded-lg border border-alert-500/30 bg-alert-500/5 px-3 py-2 text-xs text-alert-700">{errorMessage}</p>}
             {notice && <p role="status" className="rounded-lg border border-verified-500/30 bg-verified-500/5 px-3 py-2 text-xs text-verified-700">{notice}</p>}
             <button type="submit" disabled={submitting || imageBusy} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800 disabled:opacity-50">

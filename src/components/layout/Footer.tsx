@@ -16,8 +16,17 @@ export function Footer() {
               Republic of the Philippines · Nationwide Relief Watch
             </p>
             <p className="mt-2 max-w-xs text-xs leading-relaxed text-paper-300/80">
-              A disaster-response coordination demo spanning the current PSGC region catalog, including NIR, across Luzon, Visayas, and Mindanao. Household, allocation, and ledger records are stored in this browser.
+              A disaster-response coordination prototype spanning the current PSGC region catalog, including NIR, across Luzon, Visayas, and Mindanao. Household, allocation, and ledger records are stored in this browser.
             </p>
+            <div className="mt-4">
+              <p className="font-mono text-[9px] uppercase tracking-widest text-paper-300/70">Frontline coordinating agencies</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {["LGUs", "CDRRMO", "DSWD"].map((agency) => (
+                  <span key={agency} className="rounded-full border border-orange-200/25 bg-orange-200/10 px-2.5 py-1 text-[10px] font-semibold text-orange-100">{agency}</span>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] text-paper-300/70">Coordinating System Participants: Provincial/Municipal DRRMOs, NDRRMC, and OCD.</p>
+            </div>
           </div>
           <div>
             <div className="font-mono text-[10px] uppercase tracking-widest text-khaki-500">
@@ -35,12 +44,12 @@ export function Footer() {
               Public service transparency portal
             </div>
             <p className="mt-2 text-xs leading-relaxed text-paper-300/80">
-              A civic technology demo for transparent relief coordination. Figures shown are illustrative sample data, not a live disaster response.
+              A civic technology prototype for transparent relief coordination. Figures shown are illustrative sample data, not a live disaster response.
             </p>
           </div>
         </div>
         <div className="mt-8 border-t border-ink-800 pt-5 text-[11px] text-paper-300/60">
-          © {new Date().getFullYear()} TranspaRelief · Republic of the Philippines. Browser-local demo environment.
+          © {new Date().getFullYear()} TranspaRelief · Republic of the Philippines. Browser-local prototype environment.
         </div>
       </div>
     </footer>

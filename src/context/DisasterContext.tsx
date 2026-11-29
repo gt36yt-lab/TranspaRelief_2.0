@@ -5,12 +5,14 @@ import { normalizeUrgencyValue, URGENCY_LEVELS } from "../lib/urgency";
 import { normalizeRegionLabel } from "../data/philippineLocations";
 import { getCityCoordinates } from "../data/psgcLocations";
 import type {
+  AgencyType,
   DisasterReport,
   DisasterStatus,
   DisasterType,
   IslandGroup,
   StoredEvidenceImage,
 } from "../types";
+import { AGENCY_TYPES } from "../types";
 import { useAuth } from "./AuthContext";
 
 const STORAGE_KEY = "transparelief.disaster-watch";
@@ -71,6 +73,9 @@ function isDisasterReport(value: unknown): value is DisasterReport {
     && report.barangaysAffected.every((barangay) => typeof barangay === "string")
     && URGENCY_LEVELS.includes(report.severity as (typeof URGENCY_LEVELS)[number])
     && DISASTER_STATUSES.includes(report.status as DisasterStatus)
+    && (report.reportedByAgency === undefined || AGENCY_TYPES.includes(report.reportedByAgency as AgencyType))
+    && (report.verifiedByAgencies === undefined
+      || (Array.isArray(report.verifiedByAgencies) && report.verifiedByAgencies.every((agency) => AGENCY_TYPES.includes(agency as AgencyType))))
     && typeof report.stateOfCalamity === "boolean"
     && typeof report.estimatedImpactPhp === "number"
     && Number.isFinite(report.estimatedImpactPhp)
@@ -100,14 +105,21 @@ function readDisasters(): DisasterReport[] {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
     if (!Array.isArray(stored)) return initialDisasters;
-    return stored.filter(isDisasterReport).map((report) => ({
-      ...report,
-      severity: normalizeUrgencyValue(report.severity),
-      region: normalizeRegionLabel(report.region) ?? report.region,
-      ...((typeof report.latitude === "number" && typeof report.longitude === "number")
-        ? {}
-        : getCityCoordinates(report.cityMunicipality, report.province) ?? {}),
-    }));
+    return stored.filter(isDisasterReport).map((report) => {
+      const seedRecord = report.isSeedData
+        ? initialDisasters.find((seed) => seed.id === report.id)
+        : undefined;
+      return {
+        ...report,
+        reportedByAgency: report.reportedByAgency ?? seedRecord?.reportedByAgency ?? "LGU",
+        verifiedByAgencies: report.verifiedByAgencies ?? seedRecord?.verifiedByAgencies ?? [],
+        severity: normalizeUrgencyValue(report.severity),
+        region: normalizeRegionLabel(report.region) ?? report.region,
+        ...((typeof report.latitude === "number" && typeof report.longitude === "number")
+          ? {}
+          : getCityCoordinates(report.cityMunicipality, report.province) ?? {}),
+      };
+    });
   } catch {
     return initialDisasters;
   }
@@ -162,7 +174,7 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
 
   function submitDisasterReport(input: NewDisasterReport) {
     if (user?.role !== "super_admin") {
-      throw new Error("Only the Super Admin can create a disaster report or set its map coordinates.");
+      throw new Error("Only the System Administrator can create a disaster report or set its map coordinates.");
     }
     const barangaysAffected = input.barangaysAffected.map((barangay) => barangay.trim()).filter(Boolean);
     if (
@@ -207,6 +219,7 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
       ...(input.calamityDeclaredDate ? { calamityDeclaredDate: input.calamityDeclaredDate } : {}),
       impactSummary: input.impactSummary.trim(),
       submittedByLgu: user.name,
+      reportedByAgency: input.reportedByAgency ?? user.agency ?? (user.role === "super_admin" ? "NDRRMC / OCD" : "LGU"),
       createdAt: now,
       lastUpdatedAt: now,
       updatesLog: [makeLogEntry(
@@ -221,7 +234,7 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
 
   function transitionDisaster(disasterId: string, status: DisasterStatus) {
     if (!user || !canManageDisasters(user)) {
-      throw new Error("Only verified LGU Personnel or the Super Admin can review disaster reports.");
+      throw new Error("Only verified coordinating agency personnel or the System Administrator can review disaster reports.");
     }
     const current = disastersRef.current.find((disaster) => disaster.id === disasterId);
     if (!current) throw new Error("This disaster report could not be found.");
@@ -243,6 +256,9 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
       ...current,
       status,
       ...(status === "Verified" ? { verifiedBy: user.name } : {}),
+      ...(status === "Verified"
+        ? { verifiedByAgencies: Array.from(new Set([...(current.verifiedByAgencies ?? []), user.agency ?? (user.role === "super_admin" ? "NDRRMC / OCD" : "LGU")])) }
+        : {}),
       lastUpdatedAt: now,
       updatesLog: [
         ...current.updatesLog,
@@ -254,7 +270,7 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
 
   function appendSituationUpdate(disasterId: string, summary: string) {
     if (!user || !canManageDisasters(user)) {
-      throw new Error("Only verified LGU Personnel or the Super Admin can add situation updates.");
+      throw new Error("Only verified coordinating agency personnel or the System Administrator can add situation updates.");
     }
     const note = summary.trim();
     if (!note) throw new Error("Enter a situation update before saving.");

@@ -31,7 +31,7 @@ export function ReceiptProofViewer({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-xs font-semibold text-signal-700 underline underline-offset-2 hover:text-signal-600"
+        className="inline-flex min-h-11 items-center text-xs font-semibold text-signal-700 underline underline-offset-2 hover:text-signal-600"
       >
         {triggerLabel}
       </button>
@@ -47,7 +47,7 @@ export function ReceiptProofViewer({
             role="dialog"
             aria-modal="true"
             aria-labelledby={`proof-title-${allocation.id}`}
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-paper-300 bg-paper-50 p-5 shadow-xl sm:p-7"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-paper-300 bg-paper-50 p-5 shadow-2xl shadow-black/40 sm:p-7"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -90,7 +90,7 @@ export function ReceiptProofViewer({
                 <img
                   src={allocation.acknowledgementReceipt.dataUrl}
                   alt="Signed acknowledgement receipt"
-                  className="max-h-80 w-full rounded-lg border border-paper-300 bg-white object-contain p-2"
+                  className="max-h-80 w-full rounded-xl border border-paper-300 bg-[#0D1524] object-contain p-2"
                 />
               </figure>
               <figure>
@@ -98,11 +98,11 @@ export function ReceiptProofViewer({
                 <img
                   src={allocation.photoProof.dataUrl}
                   alt="Photo proof of relief receipt"
-                  className="max-h-80 w-full rounded-lg border border-paper-300 bg-white object-contain p-2"
+                  className="max-h-80 w-full rounded-xl border border-paper-300 bg-[#0D1524] object-contain p-2"
                 />
               </figure>
             </div>
-            <p className="mt-4 text-[10px] text-khaki-600">These proof files are browser-stored demo evidence; verify the handover with the responsible LGU before relying on this record.</p>
+            <p className="mt-4 text-[10px] text-khaki-600">These proof files are stored in this browser; verify the handover with the responsible LGU before relying on this record.</p>
           </section>
         </div>
       )}

@@ -1,14 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, MessageCircle, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useMessages } from "../../context/MessageContext";
 import { formatDate } from "../../lib/format";
+import { notifyToast } from "../../lib/toast";
 
 export function FamilyMessageThread({ familyId }: { familyId: string }) {
   const { user } = useAuth();
   const { messages, sendFamilyMessage, markThreadRead } = useMessages();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const matchingFamilyAccount = user?.role === "family"
     && user.familyId?.toUpperCase() === familyId.toUpperCase();
   const canSend = !user || matchingFamilyAccount;
@@ -17,6 +19,8 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
 
   useEffect(() => {
     markThreadRead(familyId);
+    const messageList = messagesEndRef.current?.parentElement;
+    messageList?.scrollTo({ top: messageList.scrollHeight, behavior: "smooth" });
   }, [familyId, markThreadRead, threadMessages.length]);
 
   function submitMessage(event: FormEvent<HTMLFormElement>) {
@@ -25,13 +29,14 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
     try {
       sendFamilyMessage(familyId, text);
       setText("");
+      notifyToast("Message sent to the LGU response team.");
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "The message could not be sent.");
     }
   }
 
   return (
-    <section className="mt-6 rounded-xl border border-paper-300 bg-paper-50 p-5">
+    <section className="mt-6 rounded-2xl border border-paper-300 bg-paper-50 p-5 shadow-sm transition-all duration-200 hover:shadow-lg sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -45,11 +50,11 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
         </span>
       </div>
 
-      <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-lg border border-paper-200 bg-white/70 p-3" aria-live="polite">
+      <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-paper-200 bg-paper-100 p-3" aria-live="polite" aria-label="Family and LGU message history">
         {threadMessages.length === 0 ? (
           <p className="py-6 text-center text-xs text-khaki-600">No messages yet. Send a question about distribution, inspection coordination, or an urgent update.</p>
         ) : threadMessages.map((message) => (
-          <article key={message.id} className={`rounded-lg p-3 ${message.senderRole === "family" ? "ml-4 bg-signal-500/8" : "mr-4 bg-paper-100"}`}>
+          <article key={message.id} className={`max-w-[88%] rounded-2xl border p-3 ${message.senderRole === "family" ? "ml-auto border-orange-400/20 bg-orange-500/15" : "mr-auto border-white/10 bg-[#131C2E]"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-ink-950">{message.senderLabel}</span>
               <span className="flex items-center gap-2 text-[10px] text-khaki-500">
@@ -60,6 +65,7 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
             <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-khaki-800">{message.text}</p>
           </article>
         ))}
+        <div ref={messagesEndRef} />
       </div>
 
       {canSend ? (
@@ -73,12 +79,12 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="Ask about relief distribution, inspection scheduling, or update your urgent needs…"
-              className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm"
+              className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-sm"
             />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] text-khaki-500">{text.length}/2000 characters</span>
-            <button type="submit" disabled={!text.trim()} className="inline-flex items-center gap-1.5 rounded-full bg-ink-950 px-4 py-2 text-xs font-semibold text-paper-50 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={!text.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
               Send to LGU <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           </div>

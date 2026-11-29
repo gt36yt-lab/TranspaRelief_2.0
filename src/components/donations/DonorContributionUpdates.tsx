@@ -10,18 +10,18 @@ import type { DonorContributionStatus, DonorContributionUpdate } from "../../typ
 
 const STATUS_COPY: Record<DonorContributionStatus, { label: string; description: string; icon: typeof CircleDollarSign }> = {
   donation_received: {
-    label: "Donation Received & Logged",
-    description: "Your contribution was recorded in the browser ledger.",
+    label: "1. Donation Confirmed on Ledger",
+    description: "The transaction is confirmed; this prototype records its status in this browser.",
     icon: CircleDollarSign,
   },
   allocated_to_verified_household: {
-    label: "Allocated to Verified Household",
-    description: "Relief support is ready for the linked verified household.",
+    label: "2. Allocated by a Coordinating Agency",
+    description: "LGU, CDRRMO, or DSWD has linked relief support to a verified household.",
     icon: PackageCheck,
   },
   claimed_verified: {
-    label: "Claimed & Verified by Beneficiary",
-    description: "The beneficiary confirmed receipt and proof is available on the public ledger.",
+    label: "3. Delivered & Verified by a Household",
+    description: "The household confirmed receipt; available proof can be inspected on the public ledger.",
     icon: CheckCircle2,
   },
 };
@@ -105,7 +105,8 @@ export function DonorContributionUpdates({
                       <Icon className="absolute -left-[23px] top-0.5 h-3.5 w-3.5 rounded-full bg-paper-50 text-verified-600" />
                       <p className="text-xs font-semibold text-ink-950">{step.label}</p>
                       <p className="mt-0.5 text-[11px] leading-relaxed text-khaki-700">
-                        {update.familyId ? `Target household ${update.familyId}. ` : ""}
+                        {update.reliefPool ? `Needs category: ${update.reliefPool}. ` : ""}
+                        {update.familyId ? `Prioritized household ${update.familyId}. ` : ""}
                         {campaign ? `Campaign: ${campaign.title} · ${formatPhilippineLocation(campaign)}. ` : update.disasterId ? `Campaign ${update.disasterId}. ` : ""}
                         {step.description}
                       </p>

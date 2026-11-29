@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { AppUser, FamilyVerificationStatus, LguVerificationStatus, StoredEvidenceImage, UserRole } from "../types";
+import { AGENCY_TYPES, type AgencyType, type AppUser, type FamilyVerificationStatus, type LguVerificationStatus, type StoredEvidenceImage, type UserRole } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
 
 export type { UserRole } from "../types";
@@ -7,10 +7,10 @@ export type { UserRole } from "../types";
 interface AuthContextValue {
   user: AppUser | null;
   registeredUsers: AppUser[];
-  signInDemo: (role: UserRole) => void;
+  signInPreview: (role: UserRole, agency?: AgencyType) => void;
   signInRegistered: (identifier: string) => { ok: true; user: AppUser } | { ok: false; error: string };
   registerDonor: (input: { name: string; email?: string; walletAddress?: string; displayNamePublic: boolean }) => { ok: true } | { ok: false; error: string };
-  registerLgu: (input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
+  registerLgu: (input: { name: string; email?: string; position: string; agency: AgencyType; officeName: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
   registerFamilyAccount: (input: { name: string; email?: string; familyId: string; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; barangay: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string; barangayPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
   setDisplayNamePublic: (displayNamePublic: boolean) => void;
   approveLgu: (userId: string) => { ok: true } | { ok: false; error: string };
@@ -36,6 +36,9 @@ function normalizeUser(value: unknown): AppUser | null {
   const role = legacyRole as UserRole;
   const id = typeof value.id === "string" ? value.id : `legacy-${role}-${value.name}`;
   const verificationStatus = value.verificationStatus;
+  const agency = typeof value.agency === "string" && AGENCY_TYPES.includes(value.agency as AgencyType)
+    ? value.agency as AgencyType
+    : role === "lgu" ? "LGU" : role === "super_admin" ? "NDRRMC / OCD" : undefined;
 
   return {
     id,
@@ -50,6 +53,8 @@ function normalizeUser(value: unknown): AppUser | null {
         ? { verificationStatus: verificationStatus === "verified" || verificationStatus === "rejected" ? verificationStatus : "unverified" }
         : {}),
     ...(typeof value.position === "string" ? { position: value.position } : {}),
+    ...(agency ? { agency } : {}),
+    ...(typeof value.officeName === "string" ? { officeName: value.officeName } : {}),
     ...(typeof value.employeeId === "string" ? { employeeId: value.employeeId } : {}),
     ...(isRecord(value.employeeIdImage) && typeof value.employeeIdImage.fileName === "string" && typeof value.employeeIdImage.dataUrl === "string"
       ? { employeeIdImage: value.employeeIdImage as unknown as StoredEvidenceImage }
@@ -75,11 +80,22 @@ function readRegisteredUsers(): AppUser[] {
   }
 }
 
-function demoUser(role: UserRole): AppUser {
-  if (role === "super_admin") return { id: "demo-super-admin", role, name: "Demo Super Admin" };
-  if (role === "lgu") return { id: "demo-verified-lgu", role, name: "Demo LGU Officer", position: "MDRRMO Field Officer", verificationStatus: "verified" };
-  if (role === "family") return { id: "demo-family", role, name: "Demo Affected Family", familyId: "FAM-0422", verificationStatus: "verified" };
-  return { id: "demo-donor", role, name: "Community Donor", displayNamePublic: true };
+function previewUser(role: UserRole, agency: AgencyType = "LGU"): AppUser {
+  if (role === "super_admin") return { id: "demo-super-admin", role, name: "System Administrator Preview", agency: "NDRRMC / OCD" };
+  if (role === "lgu") {
+    const agencyIdentity = agency === "CDRRMO" ? "cdrrmo" : agency === "DSWD" ? "dswd" : "lgu";
+    return {
+      id: `demo-${agencyIdentity}`,
+      role,
+      name: `${agency} Officer Preview`,
+      position: `${agency} Field Officer`,
+      agency,
+      officeName: `${agency} Participating Office`,
+      verificationStatus: "verified",
+    };
+  }
+  if (role === "family") return { id: "demo-family", role, name: "Registered Household Preview", familyId: "FAM-0422", verificationStatus: "verified" };
+  return { id: "demo-donor", role, name: "Community Donor Preview", displayNamePublic: true };
 }
 
 function readCurrentUser(users: AppUser[]): AppUser | null {
@@ -88,10 +104,13 @@ function readCurrentUser(users: AppUser[]): AppUser | null {
     const stored: unknown = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? "null");
     if (typeof stored === "string") {
       if (stored.startsWith("demo-")) {
-        const savedDemo = users.find((candidate) => candidate.id === stored);
-        if (savedDemo) return savedDemo;
-        const role = stored === "demo-super-admin" ? "super_admin" : stored === "demo-verified-lgu" ? "lgu" : stored === "demo-family" ? "family" : "donor";
-        return demoUser(role);
+        const savedPreview = users.find((candidate) => candidate.id === stored);
+        if (savedPreview) return savedPreview;
+        const role: UserRole = stored === "demo-super-admin" ? "super_admin"
+          : ["demo-verified-lgu", "demo-lgu", "demo-cdrrmo", "demo-dswd"].includes(stored) ? "lgu"
+            : stored === "demo-family" ? "family" : "donor";
+        const agency: AgencyType = stored === "demo-cdrrmo" ? "CDRRMO" : stored === "demo-dswd" ? "DSWD" : "LGU";
+        return previewUser(role, agency);
       }
       return users.find((user) => user.id === stored) ?? null;
     }
@@ -120,8 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRegisteredUsers(nextUsers);
   }
 
-  function signInDemo(role: UserRole) {
-    setUser(demoUser(role));
+  function signInPreview(role: UserRole, agency?: AgencyType) {
+    setUser(previewUser(role, agency));
   }
 
   function signInRegistered(identifier: string) {
@@ -158,11 +177,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: true as const };
   }
 
-  function registerLgu(input: { name: string; email?: string; position: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) {
+  function registerLgu(input: { name: string; email?: string; position: string; agency: AgencyType; officeName: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) {
     const employeeId = input.employeeId.trim();
-    if (!input.name.trim() || !input.position.trim() || !employeeId || !input.employeeIdImage.dataUrl
+    if (!input.name.trim() || !input.position.trim() || !input.officeName.trim() || !AGENCY_TYPES.includes(input.agency) || !employeeId || !input.employeeIdImage.dataUrl
       || !input.islandGroup || !input.region.trim() || !input.province.trim() || !input.cityMunicipality.trim()) {
-      return { ok: false as const, error: "Complete the LGU personnel details, Philippine location, and employee ID image." };
+      return { ok: false as const, error: "Complete the agency personnel details, Philippine location, and employee ID image." };
     }
     if (registeredUsers.some((candidate) => candidate.employeeId?.toLowerCase() === employeeId.toLowerCase())) {
       return { ok: false as const, error: "That employee ID already has a local application." };
@@ -173,6 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: input.name.trim(),
       email: input.email?.trim() || undefined,
       position: input.position.trim(),
+      agency: input.agency,
+      officeName: input.officeName.trim(),
       islandGroup: input.islandGroup,
       region: input.region.trim(),
       province: input.province.trim(),
@@ -224,13 +245,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function approveLgu(userId: string) {
-    if (user?.role !== "super_admin") return { ok: false as const, error: "Only the Super Admin can approve LGU personnel." };
+    if (user?.role !== "super_admin") return { ok: false as const, error: "Only the System Administrator can approve agency personnel." };
     const applicant = registeredUsers.find((candidate) => candidate.id === userId);
     if (!applicant || applicant.role !== "lgu" || applicant.verificationStatus !== "pending_verification") {
       return { ok: false as const, error: "This LGU application is no longer pending." };
     }
     const activeCount = registeredUsers.filter((candidate) => candidate.role === "lgu" && candidate.verificationStatus === "verified").length;
-    if (activeCount >= AUTHORIZED_LGU_CAP) return { ok: false as const, error: "The authorized LGU personnel cap has been reached." };
+    if (activeCount >= AUTHORIZED_LGU_CAP) return { ok: false as const, error: "The authorized agency personnel cap has been reached." };
     commitUsers(registeredUsers.map((candidate) => candidate.id === userId ? { ...candidate, verificationStatus: "verified" as LguVerificationStatus } : candidate));
     return { ok: true as const };
   }
@@ -245,13 +266,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function updateFamilyAccountVerification(familyId: string, status: FamilyVerificationStatus) {
+    if (
+      user?.role !== "super_admin"
+      && !(user?.role === "lgu" && user.verificationStatus === "verified")
+    ) return;
     const nextUsers = registeredUsers.map((candidate) =>
       candidate.role === "family" && candidate.familyId === familyId
         ? { ...candidate, verificationStatus: status }
         : candidate,
     );
     commitUsers(nextUsers);
-    if (user?.role === "family" && user.familyId === familyId) setUser({ ...user, verificationStatus: status });
   }
 
   function signOut() {
@@ -263,7 +287,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         registeredUsers,
-        signInDemo,
+        signInPreview,
         signInRegistered,
         registerDonor,
         registerLgu,

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, Copy, ExternalLink, MapPin, Share2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, MapPin, Radio, Share2, Siren } from "lucide-react";
 import { PhilippinesDisasterMap } from "../components/PhilippinesDisasterMap";
+import { AgencyCoordinationPanel } from "../components/AgencyCoordinationPanel";
 import { useDisasters } from "../context/DisasterContext";
 import { formatPhilippineLocation } from "../data/philippineLocations";
 import { formatNumber, formatPhp } from "../lib/format";
-import type { DisasterReport } from "../types";
+import type { AgencyType, DisasterReport } from "../types";
+import { notifyToast } from "../lib/toast";
 
 function formatTimestamp(value: string) {
   return new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
@@ -28,12 +30,14 @@ function exportSituationLog(report: DisasterReport) {
   link.download = `${report.id}-updates.csv`;
   link.click();
   URL.revokeObjectURL(url);
+  notifyToast("Situation updates exported as CSV.");
 }
 
 export default function DisasterDetailPage() {
   const { disasterId } = useParams();
   const { disasters } = useDisasters();
   const [shareMessage, setShareMessage] = useState("");
+  const [selectedAgency, setSelectedAgency] = useState<AgencyType | null>(null);
   const report = disasters.find((item) => item.id === disasterId);
 
   if (!report) return <Navigate to="/" replace />;
@@ -47,12 +51,16 @@ export default function DisasterDetailPage() {
       if (navigator.share) {
         await navigator.share({ title: selectedReport.title, text: `${selectedReport.title} — ${formatPhilippineLocation(selectedReport)}`, url: localUrl });
         setShareMessage("Disaster report shared.");
+        notifyToast("Disaster report shared.");
         return;
       }
       await navigator.clipboard.writeText(localUrl);
       setShareMessage("Disaster link copied to clipboard.");
+      notifyToast("Disaster link copied to clipboard.");
     } catch (error) {
-      setShareMessage(error instanceof Error ? `Share failed: ${error.message}` : "Share failed.");
+      const message = error instanceof Error ? `Share failed: ${error.message}` : "Share failed.";
+      setShareMessage(message);
+      notifyToast(message, "error");
     }
   }
 
@@ -73,11 +81,18 @@ export default function DisasterDetailPage() {
               <p className="mt-3 flex items-center gap-2 text-sm text-slate-300">
                 <MapPin className="h-4 w-4 shrink-0 text-orange-300" /> {formatPhilippineLocation(report)}
               </p>
+              <p className="mt-2 text-xs text-slate-400">
+                Reported by {report.reportedByAgency ?? "LGU"}
+                {report.verifiedByAgencies?.length ? ` · Co-verified by ${report.verifiedByAgencies.join(", ")}` : ""}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold">{report.status}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold">
+                {report.status === "Active Response" && <Radio aria-hidden="true" className="h-3.5 w-3.5 animate-pulse-dot" />}
+                {report.status}
+              </span>
               <span className="rounded-full border border-orange-200/30 bg-orange-200/10 px-3 py-1.5 text-xs font-semibold text-orange-100">{report.severity}</span>
-              {report.stateOfCalamity && <span className="inline-flex items-center gap-1 rounded-full border border-red-200/30 bg-red-200/10 px-3 py-1.5 text-xs font-semibold text-red-100"><ShieldCheck className="h-3.5 w-3.5" />State of Calamity</span>}
+              {report.stateOfCalamity && <span className="inline-flex items-center gap-1 rounded-full border border-red-200/30 bg-red-200/10 px-3 py-1.5 text-xs font-semibold text-red-100"><Siren className="h-3.5 w-3.5 animate-pulse-dot" />State of Calamity</span>}
             </div>
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
@@ -89,6 +104,26 @@ export default function DisasterDetailPage() {
           {shareMessage && <p role="status" className="mt-3 text-xs text-emerald-200">{shareMessage}</p>}
           {report.isSeedData && <p className="mt-5 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-xs leading-relaxed text-amber-100">Illustrative scenario, not an official live alert. Confirm emergency instructions with local government and national agencies.</p>}
         </header>
+
+        <AgencyCoordinationPanel
+          disasters={disasters}
+          selectedAgency={selectedAgency}
+          onSelectAgency={setSelectedAgency}
+        />
+        {selectedAgency && (
+          <section className="rounded-2xl border border-white/10 bg-[#111B2B] p-5">
+            <h2 className="font-display text-lg font-bold text-white">{selectedAgency} coordinated operations</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {disasters
+                .filter((item) => item.reportedByAgency === selectedAgency || item.verifiedByAgencies?.includes(selectedAgency))
+                .map((item) => (
+                  <Link key={item.id} to={`/disaster/${encodeURIComponent(item.id)}`} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-slate-200 transition-colors hover:border-orange-200/40 hover:text-white">
+                    {item.id} · {item.title}
+                  </Link>
+                ))}
+            </div>
+          </section>
+        )}
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[

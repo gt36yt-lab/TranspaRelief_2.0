@@ -4,6 +4,7 @@ import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { getRegionsForIslandGroup } from "../../data/philippineLocations";
 import type { Family, IslandGroup, UrgencyLevel } from "../../types";
 import { URGENCY_LEVELS } from "../../lib/urgency";
+import { notifyToast } from "../../lib/toast";
 
 export function FamilyRegistryEditor() {
   const { families, updateFamily } = useFamilyRegistry();
@@ -45,6 +46,7 @@ export function FamilyRegistryEditor() {
     if (!draft) return;
     updateFamily(draft);
     setConfirmation(`${draft.id} updated. The public Family Registry now reflects this record.`);
+    notifyToast(`${draft.id} family record updated.`);
   }
 
   if (!draft) return <p className="text-sm text-khaki-600">No family records available.</p>;
@@ -71,7 +73,7 @@ export function FamilyRegistryEditor() {
     <div>
       <div className="mb-2 flex items-center justify-between"><span className="text-xs font-medium text-ink-950">Specific needs</span><button type="button" onClick={addNeed} className="text-xs font-semibold text-verified-600 hover:underline">Add need</button></div>
       <div className="space-y-2">
-        {draft.needs.map((need) => <div key={need.id} className="grid gap-2 sm:grid-cols-[1fr_90px_110px_auto]"><input value={need.label} onChange={(event) => updateNeed(need.id, { label: event.target.value })} placeholder="Need, e.g. clean water" className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs" /><input type="number" min={1} value={need.quantity} onChange={(event) => updateNeed(need.id, { quantity: Number(event.target.value) })} aria-label="Need quantity" className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs" /><input type="number" min={0} value={need.unitCostPhp} onChange={(event) => updateNeed(need.id, { unitCostPhp: Number(event.target.value) })} aria-label="Need unit cost" className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs" /><button type="button" onClick={() => removeNeed(need.id)} disabled={draft.needs.length === 1} className="rounded-lg px-2 text-xs text-alert-600 disabled:opacity-30">Remove</button></div>)}
+        {draft.needs.map((need) => <div key={need.id} className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_90px_110px_auto]"><input value={need.label} onChange={(event) => updateNeed(need.id, { label: event.target.value })} placeholder="Need, e.g. clean water" className="min-w-0 rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs" /><input type="number" min={1} value={need.quantity} onChange={(event) => updateNeed(need.id, { quantity: Number(event.target.value) })} aria-label="Need quantity" className="min-w-0 rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs" /><input type="number" min={0} value={need.unitCostPhp} onChange={(event) => updateNeed(need.id, { unitCostPhp: Number(event.target.value) })} aria-label="Need unit cost" className="min-w-0 rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs" /><button type="button" onClick={() => removeNeed(need.id)} disabled={draft.needs.length === 1} className="rounded-lg px-2 text-xs text-alert-600 disabled:opacity-30">Remove</button></div>)}
       </div>
     </div>
     <button type="button" onClick={save} className="inline-flex items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800"><Save className="h-4 w-4" /> Save family record</button>

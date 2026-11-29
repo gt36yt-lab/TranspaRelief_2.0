@@ -5,11 +5,11 @@ interface ProgressBarProps {
   className?: string;
 }
 
-const TRACK = "bg-paper-300";
+const TRACK = "bg-paper-300/70";
 const FILL: Record<NonNullable<ProgressBarProps["tone"]>, string> = {
-  signal: "bg-signal-500",
-  verified: "bg-verified-500",
-  ink: "bg-ink-800",
+  signal: "bg-gradient-to-r from-orange-500 via-orange-400 to-amber-300",
+  verified: "bg-gradient-to-r from-emerald-600 via-emerald-400 to-teal-300",
+  ink: "bg-gradient-to-r from-slate-500 to-slate-300",
 };
 
 export function ProgressBar({

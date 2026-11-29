@@ -5,6 +5,7 @@ import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useDonations } from "../../context/DonationContext";
 import { compressEvidenceImage } from "../../lib/imageStorage";
 import { formatDate, formatPhp } from "../../lib/format";
+import { notifyToast } from "../../lib/toast";
 import type { AcknowledgementType, ReliefAllocation, StoredEvidenceImage } from "../../types";
 import { ReceiptProofViewer } from "./ReceiptProofViewer";
 
@@ -136,6 +137,7 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
       const claimed = confirmReliefReceived(allocation.id, acknowledgement, acknowledgementType, photoProof);
       setError(null);
       setConfirmation("Receipt confirmed. This allocation is now marked Claimed & Verified.");
+      notifyToast("Relief receipt confirmed and marked Claimed & Verified.");
       try {
         recordClaimUpdate(claimed.familyId, claimed.id, claimed.relatedDonationIds, claimed.claimedAt);
       } catch (statusError) {
@@ -281,7 +283,7 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
                 type="button"
                 onClick={confirmClaim}
                 disabled={!acknowledgement || !photoProof || busy}
-                className="w-full rounded-full bg-verified-500 px-5 py-3 text-sm font-bold text-ink-950 hover:bg-verified-400 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-full bg-verified-500 px-5 py-3 text-sm font-bold text-ink-1000 hover:bg-verified-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Confirm Relief Received
               </button>

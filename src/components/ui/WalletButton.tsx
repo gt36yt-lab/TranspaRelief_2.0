@@ -136,7 +136,7 @@ export function WalletButton() {
       type="button"
       onClick={connect}
       disabled={status === "connecting"}
-      className="inline-flex items-center gap-1.5 rounded-full bg-signal-500 px-3.5 py-1.5 text-xs font-semibold text-ink-950 transition-colors hover:bg-signal-400 disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 rounded-full bg-signal-500 px-3.5 py-1.5 text-xs font-semibold text-ink-1000 transition-colors hover:bg-signal-400 disabled:opacity-60"
     >
       <Wallet className="h-3.5 w-3.5" />
       {status === "connecting" ? "Connecting…" : "Connect Wallet"}

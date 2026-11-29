@@ -99,9 +99,11 @@ export function MessageProvider({ children }: { children: ReactNode }) {
       user?.role !== "super_admin"
       && !(user?.role === "lgu" && user.verificationStatus === "verified")
     ) {
-      throw new Error("Only verified LGU Personnel or the Super Admin can reply to family messages.");
+      throw new Error("Only verified coordinating agency personnel or the System Administrator can reply to family messages.");
     }
-    const senderLabel = user.role === "lgu" ? user.position || user.name : user.name;
+    const senderLabel = user.role === "lgu"
+      ? `${user.agency ?? "LGU"} · ${user.officeName ?? user.position ?? user.name}`
+      : user.name;
     appendMessage(familyId, user.role, senderLabel, text);
   }
 

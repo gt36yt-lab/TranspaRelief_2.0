@@ -1,4 +1,4 @@
-import type { DisasterReport, DisasterStatus, IslandGroup, UrgencyLevel } from "../types";
+import type { AgencyType, DisasterReport, DisasterStatus, IslandGroup, UrgencyLevel } from "../types";
 
 interface SeedDisaster {
   id: string;
@@ -280,11 +280,25 @@ const SEED_SCENARIOS: SeedDisaster[] = [
   },
 ];
 
+const SEED_AGENCY_INVOLVEMENT: Record<string, { reportedByAgency: AgencyType; verifiedByAgencies: AgencyType[] }> = {
+  "DIS-2026-001": { reportedByAgency: "CDRRMO", verifiedByAgencies: ["LGU", "DSWD", "NDRRMC / OCD"] },
+  "DIS-2026-002": { reportedByAgency: "CDRRMO", verifiedByAgencies: ["LGU", "DSWD"] },
+  "DIS-2026-003": { reportedByAgency: "LGU", verifiedByAgencies: ["DSWD", "PDRRMO / MDRRMO"] },
+  "DIS-2026-004": { reportedByAgency: "CDRRMO", verifiedByAgencies: ["LGU", "PDRRMO / MDRRMO"] },
+  "DIS-2026-005": { reportedByAgency: "LGU", verifiedByAgencies: ["CDRRMO", "DSWD"] },
+  "DIS-2026-006": { reportedByAgency: "CDRRMO", verifiedByAgencies: ["LGU", "DSWD"] },
+  "DIS-2026-007": { reportedByAgency: "CDRRMO", verifiedByAgencies: ["LGU", "PDRRMO / MDRRMO", "NDRRMC / OCD"] },
+  "DIS-2026-008": { reportedByAgency: "LGU", verifiedByAgencies: ["CDRRMO", "DSWD"] },
+  "DIS-2026-009": { reportedByAgency: "CDRRMO", verifiedByAgencies: ["LGU", "DSWD"] },
+  "DIS-2026-010": { reportedByAgency: "LGU", verifiedByAgencies: ["DSWD", "PDRRMO / MDRRMO"] },
+};
+
 export const initialDisasters: DisasterReport[] = SEED_SCENARIOS.map((scenario) => {
   const lastUpdatedAt = new Date(Date.now() - scenario.lastUpdatedHoursAgo * 60 * 60 * 1000).toISOString();
   const createdAt = new Date(new Date(lastUpdatedAt).getTime() - 2 * 60 * 60 * 1000).toISOString();
   return {
     ...scenario,
+    ...SEED_AGENCY_INVOLVEMENT[scenario.id],
     supportingDocuments: [],
     createdAt,
     lastUpdatedAt,

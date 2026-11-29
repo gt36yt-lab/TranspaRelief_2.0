@@ -1,14 +1,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { calamitySummary, families as initialFamilies } from "../data/mockData";
 import { useAuth } from "./AuthContext";
-import type {
-  AcknowledgementType,
-  Family,
-  FamilyVerificationStatus,
-  NeedsAssessment,
-  NeedsAssessmentRatings,
-  ReliefAllocation,
-  StoredEvidenceImage,
+import {
+  AGENCY_TYPES,
+  type AgencyType,
+  type AcknowledgementType,
+  type Family,
+  type FamilyVerificationStatus,
+  type NeedsAssessment,
+  type NeedsAssessmentRatings,
+  type ReliefAllocation,
+  type StoredEvidenceImage,
 } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../lib/needsAssessment";
@@ -63,6 +65,10 @@ const FamilyRegistryContext = createContext<FamilyRegistryValue | null>(null);
 
 function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationStatus): Family {
   const region = normalizeRegionLabel(family.region) || LEGACY_FAMILY_LOCATION.region;
+  const verificationStatus = family.verificationStatus ?? defaultStatus;
+  const verifiedByAgency = AGENCY_TYPES.includes(family.verifiedByAgency as AgencyType)
+    ? family.verifiedByAgency as AgencyType
+    : verificationStatus === "verified" ? "LGU" : undefined;
   return {
     ...family,
     barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
@@ -72,7 +78,8 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
     cityMunicipality: family.cityMunicipality?.trim() || LEGACY_FAMILY_LOCATION.cityMunicipality,
     disasterName: family.disasterName || calamitySummary.calamityName,
     urgency: normalizeUrgencyValue(family.urgency),
-    verificationStatus: family.verificationStatus ?? defaultStatus,
+    verificationStatus,
+    ...(verifiedByAgency ? { verifiedByAgency } : {}),
   };
 }
 
@@ -113,6 +120,10 @@ function isNeedsAssessment(value: unknown): value is NeedsAssessment {
     || typeof assessment.weightedScore !== "number"
     || typeof assessment.observations !== "string"
     || !["very_high", "high", "moderate", "low"].includes(String(assessment.priorityLevel))
+    || (assessment.assessedByAgency !== undefined && !AGENCY_TYPES.includes(assessment.assessedByAgency as AgencyType))
+    || (assessment.coVerifiedByAgencies !== undefined
+      && (!Array.isArray(assessment.coVerifiedByAgencies)
+        || !assessment.coVerifiedByAgencies.every((agency) => AGENCY_TYPES.includes(agency as AgencyType))))
     || typeof assessment.ratings !== "object"
     || assessment.ratings === null
   ) return false;
@@ -153,6 +164,7 @@ function isReliefAllocation(value: unknown): value is ReliefAllocation {
     || !Number.isFinite(allocation.allocatedAmountPhp)
     || (allocation.sourceType !== "family_donation" && allocation.sourceType !== "lgu_allocation")
     || typeof allocation.sourceName !== "string"
+    || (allocation.sourceAgency !== undefined && !AGENCY_TYPES.includes(allocation.sourceAgency as AgencyType))
     || (allocation.sourceReference !== undefined && typeof allocation.sourceReference !== "string")
     || (allocation.relatedDonationIds !== undefined
       && (!Array.isArray(allocation.relatedDonationIds) || !allocation.relatedDonationIds.every((id) => typeof id === "string")))
@@ -247,6 +259,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       weightedScore,
       priorityLevel: getNeedsPriorityLevel(weightedScore),
       observations: assessment.observations.trim() || "N/A",
+      assessedByAgency: assessment.assessedByAgency ?? user?.agency ?? (user?.role === "super_admin" ? "NDRRMC / OCD" : "LGU"),
     };
     const nextAssessments = [savedAssessment, ...assessments];
     const matchingFamily = families.find((family) => family.id.toUpperCase() === savedAssessment.familyId);
@@ -318,7 +331,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     if (
       user?.role !== "super_admin"
       && !(user?.role === "lgu" && user.verificationStatus === "verified")
-    ) throw new Error("Only verified LGU Personnel or the Super Admin can allocate relief.");
+    ) throw new Error("Only verified coordinating agency personnel or the System Administrator can allocate relief.");
     const family = families.find((item) => item.id.toUpperCase() === input.familyId.trim().toUpperCase());
     if (!family || family.verificationStatus !== "verified") {
       throw new Error("Relief can only be allocated to a verified family.");
@@ -336,6 +349,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       allocatedAmountPhp: input.amountPhp,
       sourceType: "lgu_allocation",
       sourceName: user.name,
+      sourceAgency: user.agency ?? "LGU",
       ...(input.sourceReference?.trim() ? { sourceReference: input.sourceReference.trim() } : {}),
       ...(input.relatedDonationIds?.length ? { relatedDonationIds: input.relatedDonationIds } : {}),
       allocatedAt: new Date().toISOString(),
@@ -413,9 +427,20 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     setFamilies(nextFamilies);
   }
   function setVerificationStatus(familyId: string, status: FamilyVerificationStatus) {
+    if (
+      user?.role !== "super_admin"
+      && !(user?.role === "lgu" && user.verificationStatus === "verified")
+    ) throw new Error("Only authorized, verified personnel can review household eligibility.");
     const family = families.find((item) => item.id === familyId);
     if (!family || family.verificationStatus !== "unverified") return;
-    const nextFamilies = families.map((item) => item.id === familyId ? { ...item, verificationStatus: status } : item);
+    const nextFamilies = families.map((item) => item.id === familyId ? {
+      ...item,
+      verificationStatus: status,
+      ...(status === "verified" ? {
+        verifiedByAgency: user.agency ?? (user.role === "super_admin" ? "NDRRMC / OCD" : "LGU"),
+        verifiedByName: user.name,
+      } : {}),
+    } : item);
     writeLocalStorageJson(STORAGE_KEY, nextFamilies);
     setFamilies(nextFamilies);
   }

@@ -1,13 +1,20 @@
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { FamilyCard } from "../components/families/FamilyCard";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippineLocations";
 import { formatUrgencyLabel, normalizeUrgencyValue, URGENCY_LEVELS } from "../lib/urgency";
+import { AGENCY_TYPES, type AgencyType } from "../types";
+import { useSearchParams } from "react-router-dom";
 
 export default function FamiliesPage() {
   const { families } = useFamilyRegistry();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAgency = searchParams.get("agency");
+  const [agencyFilter, setAgencyFilter] = useState<AgencyType | "all">(
+    () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? "all",
+  );
   const disasters = Array.from(new Set(families.map((family) => family.disasterName))).sort();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<PsgcLocationSelection>({
@@ -19,6 +26,30 @@ export default function FamiliesPage() {
   });
   const [urgency, setUrgency] = useState<string>("all");
   const [disaster, setDisaster] = useState<string>("all");
+  const [filtersOpen, setFiltersOpen] = useState(true);
+
+  const activeFilters = [
+    query.trim() ? `Search: ${query.trim()}` : "",
+    location.islandGroup !== "all" ? location.islandGroup : "",
+    location.region,
+    location.province,
+    location.cityMunicipality,
+    location.barangay,
+    urgency !== "all" ? formatUrgencyLabel(urgency as typeof URGENCY_LEVELS[number]) : "",
+    disaster !== "all" ? disaster : "",
+    agencyFilter !== "all" ? agencyFilter : "",
+  ].filter(Boolean);
+
+  function clearFilters() {
+    setQuery("");
+    setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
+    setUrgency("all");
+    setDisaster("all");
+    setAgencyFilter("all");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("agency");
+    setSearchParams(nextParams, { replace: true });
+  }
 
   const filtered = families.filter((f) => {
       if (location.islandGroup !== "all"
@@ -35,6 +66,14 @@ export default function FamiliesPage() {
       if (location.barangay && f.barangay.toLocaleLowerCase("en") !== location.barangay.toLocaleLowerCase("en")) return false;
       if (urgency !== "all" && normalizeUrgencyValue(f.urgency) !== urgency) return false;
       if (disaster !== "all" && f.disasterName !== disaster) return false;
+      if (agencyFilter !== "all") {
+        const involvedAgencies = [
+          f.verifiedByAgency ?? "LGU",
+          f.latestNeedsAssessment?.assessedByAgency,
+          ...(f.latestNeedsAssessment?.coVerifiedByAgencies ?? []),
+        ];
+        if (!involvedAgencies.includes(agencyFilter)) return false;
+      }
       const searchQuery = query.trim().toLowerCase();
       if (searchQuery && !`${f.alias} ${f.id} ${f.barangay} ${f.cityMunicipality} ${f.province} ${f.region}`.toLowerCase().includes(searchQuery)) {
         return false;
@@ -46,7 +85,7 @@ export default function FamiliesPage() {
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
       <div className="max-w-2xl">
         <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">
-          Family Registry
+        Family Registry
         </span>
         <h1 className="mt-1 font-display text-3xl font-bold text-ink-950">
           Micro-level breakdown, by household
@@ -57,7 +96,27 @@ export default function FamiliesPage() {
         </p>
       </div>
 
-      <div className="mt-8 space-y-3 rounded-xl border border-paper-300 bg-paper-50 p-3">
+      <div className="sticky top-[88px] z-30 -mx-4 mt-8 border-y border-white/10 bg-[#0B121E]/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-semibold text-slate-100 transition-colors hover:border-orange-300/40 hover:bg-white/10">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-orange-300" />
+            {filtersOpen ? "Hide filters" : "Show filters"}
+            <span className="rounded-full bg-orange-500/20 px-2 py-0.5 font-mono text-[10px] text-orange-100">{activeFilters.length}</span>
+          </button>
+          {activeFilters.length > 0 && (
+            <>
+              <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1">
+                {activeFilters.map((filter, index) => <span key={`${filter}-${index}`} className="shrink-0 rounded-full border border-orange-300/20 bg-orange-300/10 px-2.5 py-1 text-[10px] text-orange-100">{filter}</span>)}
+              </div>
+              <button type="button" onClick={clearFilters} className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/10 hover:text-white">
+                <RotateCcw className="h-3 w-3" /> Clear all
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {filtersOpen && <div className="mt-3 space-y-3 rounded-2xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 sm:p-5">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-khaki-500" />
           <input
@@ -88,13 +147,32 @@ export default function FamiliesPage() {
             <option value="all">All urgency levels</option>
             {URGENCY_LEVELS.map((level) => <option key={level} value={level}>{formatUrgencyLabel(level)}</option>)}
           </select>
+          <select
+            value={agencyFilter}
+            onChange={(event) => {
+              const nextAgency = event.target.value as AgencyType | "all";
+              setAgencyFilter(nextAgency);
+              const nextParams = new URLSearchParams(searchParams);
+              if (nextAgency === "all") nextParams.delete("agency");
+              else nextParams.set("agency", nextAgency);
+              setSearchParams(nextParams, { replace: true });
+            }}
+            aria-label="Filter by coordinating agency"
+            className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm text-ink-950 focus:border-signal-500"
+          >
+            <option value="all">All coordinating agencies</option>
+            {AGENCY_TYPES.map((agency) => <option key={agency} value={agency}>{agency}</option>)}
+          </select>
           <span className="ml-auto font-mono text-xs text-khaki-600">{filtered.length} of {families.length} families</span>
         </div>
-      </div>
+      </div>}
 
       {filtered.length === 0 ? (
-        <div className="mt-16 text-center text-sm text-khaki-600">
-          No families match those filters. Try widening your search.
+        <div className="mt-12 rounded-2xl border border-dashed border-white/15 bg-white/5 px-5 py-10 text-center">
+          <Search className="mx-auto h-6 w-6 text-slate-400" />
+          <p className="mt-3 text-sm font-semibold text-slate-100">No families match those filters</p>
+          <p className="mt-1 text-xs text-slate-400">Clear filters or widen the location and urgency search.</p>
+          {activeFilters.length > 0 && <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500"><RotateCcw className="h-3.5 w-3.5" /> Clear all filters</button>}
         </div>
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { DonorContributionStatus, DonorContributionUpdate, LedgerInflow } from "../types";
+import { RELIEF_POOL_CATEGORIES, type DonorContributionStatus, type DonorContributionUpdate, type LedgerInflow } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
 
 const STORAGE_KEY = "transparelief.confirmed-donations";
@@ -39,6 +39,8 @@ function isDonorContributionUpdate(value: unknown): value is DonorContributionUp
     && typeof update.donorPublic === "boolean"
     && (update.donorIdentityName === undefined || typeof update.donorIdentityName === "string")
     && (update.disasterId === undefined || typeof update.disasterId === "string")
+    && (update.reliefPool === undefined
+      || (typeof update.reliefPool === "string" && RELIEF_POOL_CATEGORIES.some((pool) => pool === update.reliefPool)))
     && typeof update.amountPhp === "number"
     && Number.isFinite(update.amountPhp)
     && ["donation_received", "allocated_to_verified_household", "claimed_verified"].includes(String(update.status))
@@ -70,6 +72,7 @@ function createDonorUpdate(
     ...(donation.donorWalletAddress ? { donorWalletAddress: donation.donorWalletAddress } : {}),
     ...(donation.donorIdentityName ? { donorIdentityName: donation.donorIdentityName } : {}),
     ...(donation.disasterId ? { disasterId: donation.disasterId } : {}),
+    ...(donation.reliefPool ? { reliefPool: donation.reliefPool } : {}),
     donorName: donation.donorAlias,
     donorPublic: donation.donorPublic !== false,
     ...(donation.familyId ? { familyId: donation.familyId } : {}),

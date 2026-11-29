@@ -2,15 +2,16 @@ import type { ReactNode } from "react";
 
 interface BadgeProps {
   children: ReactNode;
-  tone?: "alert" | "signal" | "verified" | "khaki";
+  tone?: "alert" | "signal" | "moderate" | "verified" | "khaki";
   className?: string;
 }
 
 const TONES: Record<NonNullable<BadgeProps["tone"]>, string> = {
-  alert: "bg-alert-500/12 text-alert-600 border-alert-500/30",
-  signal: "bg-signal-500/12 text-signal-600 border-signal-500/30",
-  verified: "bg-verified-500/12 text-verified-600 border-verified-500/30",
-  khaki: "bg-khaki-500/12 text-khaki-700 border-khaki-500/30",
+  alert: "bg-red-500/15 text-red-300 border-red-500/30",
+  signal: "bg-orange-500/15 text-orange-300 border-orange-500/30",
+  moderate: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  verified: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  khaki: "bg-slate-500/15 text-slate-200 border-slate-400/30",
 };
 
 export function Badge({ children, tone = "khaki", className = "" }: BadgeProps) {

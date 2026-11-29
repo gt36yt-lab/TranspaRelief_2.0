@@ -12,8 +12,10 @@ import { NeedsAssessmentPanel } from "../components/admin/NeedsAssessmentPanel";
 import { ReliefAllocationPanel } from "../components/admin/ReliefAllocationPanel";
 import { FamilyMessagesPanel } from "../components/admin/FamilyMessagesPanel";
 import { DisasterManagementPanel } from "../components/DisasterManagementPanel";
+import { InteragencySyncPanel } from "../components/admin/InteragencySyncPanel";
+import { NationalDatasetSettings } from "../components/admin/NationalDatasetSettings";
 
-type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment" | "allocations" | "messages" | "disasters";
+type Tab = "approvals" | "registry" | "family" | "budget" | "payout" | "requests" | "assessment" | "allocations" | "messages" | "disasters" | "interagency" | "settings";
 
 const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "approvals", label: "User & Verification Approvals", icon: BadgeCheck },
@@ -26,6 +28,8 @@ const TABS: { id: Tab; label: string; icon: typeof UserPlus }[] = [
   { id: "allocations", label: "Relief Allocations", icon: PackageCheck },
   { id: "messages", label: "Family Inquiries / Messages", icon: MessageCircle },
   { id: "disasters", label: "Disaster Management", icon: Map },
+  { id: "interagency", label: "Interagency Sync", icon: MessageCircle },
+  { id: "settings", label: "National Dataset Settings", icon: ShieldCheck },
 ];
 
 export default function AdminPage() {
@@ -43,18 +47,33 @@ export default function AdminPage() {
         <div className={`rounded-xl border p-6 ${rejected ? "border-alert-500/40 bg-alert-500/5" : "border-signal-500/40 bg-signal-500/5"}`}>
           <ShieldCheck className={`h-7 w-7 ${rejected ? "text-alert-600" : "text-signal-600"}`} />
           <h1 className="mt-3 font-display text-2xl font-bold text-ink-950">
-            {rejected ? "LGU Account Verification Rejected" : "Account Pending Super Admin Verification"}
+            {rejected ? "Agency Account Verification Rejected" : "Account Pending System Administrator Verification"}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-khaki-700">
             {rejected
-              ? "Your application was not approved. Contact the system Super Admin if you believe this is an error."
-              : "Your personnel details and employee ID are awaiting review. Admin tools remain unavailable until the Super Admin approves your account."}
+              ? "Your application was not approved. Contact the System Administrator if you believe this is an error."
+              : "Your personnel details and employee ID are awaiting review. Agency coordination tools remain unavailable until the System Administrator approves your account."}
           </p>
           <button type="button" onClick={signOut} className="mt-5 text-xs font-semibold text-alert-600 hover:underline">Sign out</button>
         </div>
       </div>
     );
   }
+
+  const allowedTabIds: Tab[] = user.role === "super_admin"
+    ? TABS.map((item) => item.id)
+    : user.agency === "CDRRMO"
+      ? ["disasters", "messages", "interagency"]
+      : user.agency === "DSWD"
+        ? ["approvals", "allocations", "messages", "interagency"]
+        : user.agency === "PDRRMO / MDRRMO"
+          ? ["disasters", "messages", "interagency"]
+          : TABS.filter((item) => item.id !== "settings").map((item) => item.id);
+  const visibleTabs = TABS.filter((item) => allowedTabIds.includes(item.id));
+  const defaultAgencyTab: Tab = user.agency === "CDRRMO" || user.agency === "PDRRMO / MDRRMO"
+    ? "disasters"
+    : user.agency === "DSWD" ? "approvals" : "registry";
+  const activeTab = allowedTabIds.includes(tab) ? tab : defaultAgencyTab;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -63,26 +82,27 @@ export default function AdminPage() {
           <ShieldCheck className="h-3 w-3 text-signal-400" /> Restricted access
         </span>
         <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">
-          LGU Management Portal
+          Multi-Agency Relief Coordination
         </span>
       </div>
-      <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">
-        Admin interface
-      </h1>
-      <p className="mt-2 max-w-2xl text-sm text-khaki-700">
-        Signed in as <strong>{user.name}</strong> ({user.role === "lgu" ? "verified LGU personnel" : "Super Admin"}). Registry edits are stored for this browser in this frontend demo.
+      <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">Agency Portal</h1>
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-khaki-700">
+        Workspace for LGU, CDRRMO, and DSWD personnel to verify disaster reports, assess household needs, and coordinate relief delivery.
+      </p>
+      <p className="mt-2 max-w-2xl text-xs leading-relaxed text-khaki-600">
+        Signed in as <strong className="text-ink-950">{user.name}</strong> ({user.role === "lgu" ? `${user.agency ?? "LGU"} · ${user.officeName ?? "verified personnel"}` : "System Administrator · National Interagency Command"}). Records currently persist in this browser profile.
       </p>
       <button type="button" onClick={signOut} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-alert-600 hover:underline"><LogOut className="h-3.5 w-3.5" /> Sign out</button>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-[200px_1fr]">
-        <nav className="flex gap-2 overflow-x-auto md:flex-col">
-          {TABS.map((t) => (
+      <div className="mt-8 grid min-w-0 gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+        <nav className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:pb-0">
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-colors ${
-                tab === t.id
+              className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${
+                activeTab === t.id
                   ? "bg-ink-950 text-paper-50"
                   : "text-khaki-700 hover:bg-paper-100"
               }`}
@@ -93,17 +113,19 @@ export default function AdminPage() {
           ))}
         </nav>
 
-        <div className="rounded-xl border border-paper-300 bg-paper-50 p-6">
-          {tab === "approvals" && <VerificationApprovalsPanel />}
-          {tab === "registry" && <FamilyRegistryEditor />}
-          {tab === "family" && <FamilyForm />}
-          {tab === "budget" && <BudgetForm />}
-          {tab === "payout" && <PayoutForm />}
-          {tab === "requests" && <HelpRequestsPanel />}
-          {tab === "assessment" && <NeedsAssessmentPanel />}
-          {tab === "allocations" && <ReliefAllocationPanel />}
-          {tab === "messages" && <FamilyMessagesPanel />}
-          {tab === "disasters" && <DisasterManagementPanel />}
+        <div className="min-w-0 rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-shadow duration-200 hover:shadow-lg sm:p-6">
+          {activeTab === "approvals" && <VerificationApprovalsPanel />}
+          {activeTab === "registry" && <FamilyRegistryEditor />}
+          {activeTab === "family" && <FamilyForm />}
+          {activeTab === "budget" && <BudgetForm />}
+          {activeTab === "payout" && <PayoutForm />}
+          {activeTab === "requests" && <HelpRequestsPanel />}
+          {activeTab === "assessment" && <NeedsAssessmentPanel />}
+          {activeTab === "allocations" && <ReliefAllocationPanel />}
+          {activeTab === "messages" && <FamilyMessagesPanel />}
+          {activeTab === "disasters" && <DisasterManagementPanel />}
+          {activeTab === "interagency" && <InteragencySyncPanel />}
+          {activeTab === "settings" && <NationalDatasetSettings />}
         </div>
       </div>
     </div>

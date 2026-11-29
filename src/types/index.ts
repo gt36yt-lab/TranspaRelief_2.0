@@ -41,6 +41,14 @@ export type DisasterStatus =
   | "Active Response"
   | "Recovery"
   | "Closed";
+export const AGENCY_TYPES = [
+  "LGU",
+  "CDRRMO",
+  "DSWD",
+  "PDRRMO / MDRRMO",
+  "NDRRMC / OCD",
+] as const;
+export type AgencyType = (typeof AGENCY_TYPES)[number];
 
 export interface DisasterUpdateLogEntry {
   id: string;
@@ -67,6 +75,8 @@ export interface DisasterReport {
   severity: UrgencyLevel;
   alertLevel?: string;
   status: DisasterStatus;
+  reportedByAgency?: AgencyType;
+  verifiedByAgencies?: AgencyType[];
   stateOfCalamity: boolean;
   calamityDeclarationRef?: string;
   calamityDeclaredDate?: string;
@@ -104,6 +114,8 @@ export interface NeedsAssessment {
   weightedScore: number;
   priorityLevel: NeedsPriorityLevel;
   observations: string;
+  assessedByAgency?: AgencyType;
+  coVerifiedByAgencies?: AgencyType[];
 }
 
 export interface FamilyNeedItem {
@@ -137,6 +149,8 @@ export interface Family {
   identitySource?: "demo-lgu-registry" | "national-id-api";
   householdHeadName?: string;
   verificationStatus?: FamilyVerificationStatus;
+  verifiedByAgency?: AgencyType;
+  verifiedByName?: string;
   impactProofImage?: StoredEvidenceImage;
   impactLocation?: ImpactLocation;
   latestNeedsAssessment?: NeedsAssessment;
@@ -155,6 +169,7 @@ export interface ReliefAllocation {
   allocatedAmountPhp: number;
   sourceType: ReliefAllocationSourceType;
   sourceName: string;
+  sourceAgency?: AgencyType;
   sourceReference?: string;
   relatedDonationIds?: string[];
   allocatedAt: string;
@@ -190,6 +205,8 @@ export interface AppUser {
   displayNamePublic?: boolean;
   verificationStatus?: LguVerificationStatus | FamilyVerificationStatus;
   position?: string;
+  agency?: AgencyType;
+  officeName?: string;
   employeeId?: string;
   employeeIdImage?: StoredEvidenceImage;
   familyId?: string;
@@ -212,7 +229,7 @@ export interface LedgerInflow {
   asset: "XLM" | "USDC" | "PHPC";
   assetAmount: number;
   phpEquivalent: number;
-  destination: "general_fund" | string; // 'general_fund' or a Family id
+  destination: "general_fund" | string; // Also retains legacy household-targeted records.
   timestamp: string; // ISO
   donorPublic?: boolean;
   donorUserId?: string;
@@ -221,7 +238,17 @@ export interface LedgerInflow {
   donorIdentityName?: string;
   disasterId?: string;
   familyId?: string;
+  reliefPool?: ReliefPoolCategory;
 }
+
+export const RELIEF_POOL_CATEGORIES = [
+  "Food & Water",
+  "Shelter & Roofing",
+  "Medical & Hygiene",
+  "Livelihood Recovery",
+] as const;
+
+export type ReliefPoolCategory = (typeof RELIEF_POOL_CATEGORIES)[number];
 
 export type FamilyMessageRole = "family" | "lgu" | "super_admin";
 
@@ -249,6 +276,7 @@ export interface DonorContributionUpdate {
   donorWalletAddress?: string;
   donorIdentityName?: string;
   disasterId?: string;
+  reliefPool?: ReliefPoolCategory;
   donorName: string;
   donorPublic: boolean;
   familyId?: string;
@@ -272,6 +300,7 @@ export interface LedgerOutflow {
   region?: string;
   province?: string;
   cityMunicipality?: string;
+  fulfillingAgency?: AgencyType;
   timestamp: string; // ISO
 }
 

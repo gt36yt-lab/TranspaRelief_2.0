@@ -11,10 +11,10 @@ import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
 import { formatUrgencyLabel, normalizeUrgencyValue } from "../../lib/urgency";
 import { formatPhilippineLocation, LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
 
-const URGENCY_TONE: Record<UrgencyLevel, "alert" | "signal" | "khaki" | "verified"> = {
+const URGENCY_TONE: Record<UrgencyLevel, "alert" | "signal" | "moderate" | "verified"> = {
   "Very High Priority": "alert",
   "High Priority": "signal",
-  "Moderate Priority": "khaki",
+  "Moderate Priority": "moderate",
   "Low Priority": "verified",
 };
 
@@ -43,7 +43,7 @@ export function FamilyCard({ family }: { family: Family }) {
     .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime())[0];
 
   return (
-    <div className="flex flex-col rounded-xl border border-paper-300 bg-paper-50 p-5 transition-shadow hover:shadow-md">
+    <div className="flex flex-col rounded-xl border border-paper-300 bg-paper-50 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-signal-500/40 hover:shadow-lg">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -67,6 +67,11 @@ export function FamilyCard({ family }: { family: Family }) {
               <Users className="h-3 w-3" />
               {family.householdSize} members
             </div>
+            {family.verificationStatus === "verified" && family.verifiedByAgency && (
+              <div className="text-[9px] font-medium text-verified-700">
+                Eligibility verified by {family.verifiedByAgency}
+              </div>
+            )}
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -84,6 +89,44 @@ export function FamilyCard({ family }: { family: Family }) {
       <div className="mt-3 rounded-lg bg-alert-500/8 px-3 py-2 text-xs text-alert-700">
         Affected by <span className="font-semibold">{family.disasterName}</span>
       </div>
+
+      {family.latestNeedsAssessment && (
+        <div className="mt-3 rounded-lg border border-paper-200 bg-white/70 px-3 py-2.5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[9px] font-semibold uppercase tracking-widest text-khaki-600">Weighted priority meter</span>
+            <span className="font-mono text-[10px] font-bold tabular-nums text-ink-950">{family.latestNeedsAssessment.weightedScore.toFixed(2)} / 5.00</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-paper-200">
+            <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-[width] duration-500" style={{ width: `${((family.latestNeedsAssessment.weightedScore - 1) / 4) * 100}%` }} />
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {([
+              ["D", "Damage · 40%", family.latestNeedsAssessment.ratings.propertyDamage],
+              ["U", "Urgency · 30%", family.latestNeedsAssessment.ratings.basicNeedsUrgency],
+              ["V", "Vulnerability · 20%", family.latestNeedsAssessment.ratings.householdVulnerability],
+              ["L", "Livelihood · 10%", family.latestNeedsAssessment.ratings.livelihoodLoss],
+            ] as const).map(([label, factorLabel, score]) => (
+              <div key={label} className="min-w-0 rounded-md bg-ink-950/60 p-2" title={`${factorLabel}: ${score} of 5`}>
+                <span className="mb-1 flex items-center justify-between gap-1 text-[10px] text-paper-100">
+                  <span>{factorLabel}</span>
+                  <span className="shrink-0 font-mono tabular-nums">{score}/5</span>
+                </span>
+                <span className="flex gap-0.5" aria-hidden="true">
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <span key={index} className={`h-1.5 flex-1 rounded-full ${index < score ? "bg-gradient-to-r from-orange-500 to-red-400" : "bg-paper-200"}`} />
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 border-t border-paper-200 pt-2 text-[9px] text-khaki-600">
+            Assessed by {family.latestNeedsAssessment.assessedByAgency ?? "LGU"}
+            {family.latestNeedsAssessment.coVerifiedByAgencies?.length
+              ? ` · Co-verified by ${family.latestNeedsAssessment.coVerifiedByAgencies.join(", ")}`
+              : ""}
+          </p>
+        </div>
+      )}
 
       <ul className="mt-4 space-y-1.5 border-t border-paper-200 pt-3">
         {family.needs.map((n) => (

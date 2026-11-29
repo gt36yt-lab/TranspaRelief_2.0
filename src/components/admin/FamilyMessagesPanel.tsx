@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MessageCircle, Send } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useMessages } from "../../context/MessageContext";
 import { formatDate } from "../../lib/format";
+import { notifyToast } from "../../lib/toast";
 
 export function FamilyMessagesPanel() {
   const { user } = useAuth();
@@ -20,6 +21,7 @@ export function FamilyMessagesPanel() {
   const [selectedFamilyId, setSelectedFamilyId] = useState(activeFamilies[0] ?? families[0]?.id ?? "");
   const [reply, setReply] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const selectedFamily = families.find((family) => family.id === selectedFamilyId);
   const selectedMessages = messages
@@ -29,6 +31,8 @@ export function FamilyMessagesPanel() {
 
   useEffect(() => {
     if (selectedFamilyId) markThreadRead(selectedFamilyId);
+    const messageList = messagesEndRef.current?.parentElement;
+    messageList?.scrollTo({ top: messageList.scrollHeight, behavior: "smooth" });
   }, [markThreadRead, selectedFamilyId, messages.length]);
 
   function unreadCount(familyId: string): number {
@@ -45,6 +49,7 @@ export function FamilyMessagesPanel() {
     try {
       sendAdminMessage(selectedFamilyId, reply);
       setReply("");
+      notifyToast(`Reply sent to ${selectedFamilyId}.`);
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "The reply could not be sent.");
     }
@@ -58,7 +63,7 @@ export function FamilyMessagesPanel() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[250px_1fr]">
-        <aside className="rounded-lg border border-paper-300 bg-white/60 p-3">
+        <aside className="rounded-2xl border border-paper-300 bg-white/60 p-3 shadow-sm">
           <h3 className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-khaki-600">Active threads</h3>
           {activeFamilies.length === 0 ? (
             <p className="px-2 py-3 text-xs text-khaki-600">No family messages yet.</p>
@@ -78,7 +83,7 @@ export function FamilyMessagesPanel() {
                   >
                     <span className="flex items-center justify-between gap-2 text-xs font-semibold">
                       {familyId}
-                      {unread > 0 && <span className="rounded-full bg-alert-500 px-2 py-0.5 text-[10px] text-white">{unread} unread</span>}
+                      {unread > 0 && <span className="rounded-full bg-alert-500 px-2 py-0.5 text-[10px] text-ink-1000">{unread} unread</span>}
                     </span>
                     <span className={`mt-1 block truncate text-[10px] ${selectedFamilyId === familyId ? "text-paper-200" : "text-khaki-600"}`}>
                       {latest?.senderLabel}: {latest?.text}
@@ -90,7 +95,7 @@ export function FamilyMessagesPanel() {
           )}
         </aside>
 
-        <section className="min-w-0 rounded-lg border border-paper-300 bg-white/60 p-4">
+        <section className="min-w-0 rounded-2xl border border-paper-300 bg-white/60 p-4 shadow-sm sm:p-5">
           <label className="block text-xs font-medium text-ink-950">
             Select household
             <select
@@ -111,11 +116,11 @@ export function FamilyMessagesPanel() {
                 <MessageCircle className="h-4 w-4 text-signal-600" />
               </div>
 
-              <div className="mt-3 max-h-96 space-y-3 overflow-y-auto" aria-live="polite">
+              <div className="mt-3 max-h-96 space-y-3 overflow-y-auto rounded-xl border border-paper-200 bg-paper-100 p-3" aria-live="polite" aria-label="Family and LGU message history">
                 {selectedMessages.length === 0 ? (
                   <p className="py-8 text-center text-xs text-khaki-600">No messages in this thread. You can send the first response or follow-up.</p>
                 ) : selectedMessages.map((message) => (
-                  <article key={message.id} className={`rounded-lg p-3 ${message.senderRole === "family" ? "bg-paper-100" : "ml-4 bg-signal-500/8"}`}>
+                  <article key={message.id} className={`max-w-[88%] rounded-2xl border p-3 ${message.senderRole === "family" ? "mr-auto border-white/10 bg-[#131C2E]" : "ml-auto border-orange-400/20 bg-orange-500/15"}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-ink-950">{message.senderLabel}</span>
                       <span className="flex items-center gap-2 text-[10px] text-khaki-500">
@@ -126,11 +131,12 @@ export function FamilyMessagesPanel() {
                     <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-khaki-800">{message.text}</p>
                   </article>
                 ))}
+                <div ref={messagesEndRef} />
               </div>
 
               <form onSubmit={submitReply} className="mt-4 space-y-2 border-t border-paper-200 pt-4">
                 <label className="block text-xs font-medium text-ink-950">
-                  Reply as {user?.role === "lgu" ? user.position || user.name : "Super Admin"}
+                  Reply as {user?.role === "lgu" ? `${user.agency ?? "LGU"} · ${user.officeName ?? user.position ?? user.name}` : "National Interagency Command"}
                   <textarea
                     required
                     maxLength={2000}
@@ -141,7 +147,7 @@ export function FamilyMessagesPanel() {
                     className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm"
                   />
                 </label>
-                <button type="submit" disabled={!reply.trim()} className="inline-flex items-center gap-2 rounded-full bg-ink-950 px-4 py-2 text-xs font-semibold text-paper-50 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="submit" disabled={!reply.trim()} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
                   <Send className="h-3.5 w-3.5" /> Send reply
                 </button>
                 {error && <p role="alert" className="text-xs text-alert-700">{error}</p>}

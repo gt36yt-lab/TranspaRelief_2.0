@@ -1,6 +1,6 @@
 # TranspaRelief
 
-A nationwide Philippine disaster-response coordination demo for participating
+A nationwide Philippine disaster-response coordination prototype for participating
 Local Government Units across Luzon, Visayas, and Mindanao. It combines
 disaster reporting with family needs, relief claims, donor updates, and a
 Stellar-backed public ledger.
@@ -30,8 +30,8 @@ npm run lint      # oxlint
 
 ## Configuration
 
-Copy `.env.example` to `.env.local` to point the app at a real LGU wallet
-instead of the bundled demo keypair:
+Copy `.env.example` to `.env.local` to point the app at an LGU wallet
+instead of the bundled sample address:
 
 ```bash
 VITE_STELLAR_NETWORK=testnet   # or "public"
@@ -50,39 +50,42 @@ reads will gracefully fall back to the cached sample figures.
 | `/families` | Nationwide Family Registry — filter by island group, PSGC region, province/city, and barangay; view privacy-safe household records |
 | `/disaster/:disasterId` | Public local command view — location, status, situation log, supporting documents, campaign link, and CSV export |
 | `/ledger`   | Public Stellar ledger feed — donor inflows and vendor outflows, each with a Stellar Expert link |
-| `/admin`    | LGU Management Portal — disaster report review and lifecycle, family registry, weighted needs assessments, budget, payouts, help requests, verification approvals, and family message threads |
-| `/donate`   | Browse regional disaster campaigns and tag a contribution to a disaster; GCash, Maya, and PayPal remain local demo checkout paths |
-| `/help`     | Submit and track help requests, or message the LGU response team for a registered family |
+| `/admin`    | Multi-agency workspace — disaster report lifecycle, agency-specific tabs, interagency handoffs, family registry, weighted assessments, relief allocations, and approvals |
+| `/donate`   | Choose a verified disaster campaign or pooled relief category, record a contribution, and download or print its confirmation |
+| `/help`     | Submit and track help requests, view household assistance progress, confirm receipt, or message the response team |
 
-## Accounts and verification (local demo)
+## Accounts and verification (local prototype)
 
-- The Disaster Watch is a browser-local coordination demo. Its seeded Luzon,
+- The Disaster Watch is a browser-local coordination prototype. Its seeded Luzon,
   Visayas, and Mindanao events are illustrative scenarios, not official or
   real-time emergency alerts; consult local government and national agencies
   for current instructions. The PSGC location catalog currently includes
-  Negros Island Region (NIR) alongside the 17 original regions. The Super Admin
+  Negros Island Region (NIR) alongside the 17 original regions. The System Administrator
   can create reports and set map coordinates; verified LGU Personnel and the
-  Super Admin can review reports and post updates in `/admin`.
+  System Administrator can review reports and post updates in `/admin`.
 - The map silhouette is a simplified [Natural Earth](https://www.naturalearthdata.com/)
   boundary. Seed pins use city-level reference coordinates from
   [OpenStreetMap](https://www.openstreetmap.org/copyright), not incident-level
   geolocation; newly submitted reports can be pinned manually on the map.
-- Four demo identities are available: Super Admin, LGU Personnel, Affected
-  Family, and Donor. Quick demo sign-in buttons are provided on `/login`.
+- Preview identities are available for System Administrator, LGU, CDRRMO, DSWD,
+  Registered Household, and Donor workflows. These are local-only previews and
+  are not authenticated agency accounts.
 - LGU registrations require position, employee ID, and an uploaded ID image.
+  Personnel also select their agency (LGU, CDRRMO, DSWD, PDRRMO/MDRRMO, or
+  NDRRMC/OCD) and provide an official office/unit name.
   Island group, region, province, and city/municipality are captured for
   applications across the current PSGC region catalog. They remain pending until approved by
-  the Super Admin; no more than 10 registered LGU personnel can be verified.
+  the System Administrator; no more than 10 registered LGU personnel can be verified.
 - Family registrations include household details, a proof-of-impact image, and
-  nationwide location details, an affected incident, and an optional browser
-  geotag. They remain ineligible for relief allocation
-  until verified after an on-site inspection by verified LGU Personnel or the
-  Super Admin.
+  nationwide location details, an affected incident, optional urgent-needs
+  descriptions, and an optional browser geotag. They remain ineligible for
+  relief allocation until verified after an on-site inspection by verified
+  LGU Personnel or the System Administrator.
 - Uploaded evidence is resized to at most 600 pixels wide and stored as JPEG
   data URLs in browser local storage, with a storage budget guard.
 - Donors can choose whether their name appears publicly. Anonymous donations
   display as “Anonymous Donor” while keeping the amount and transaction hash.
-- Verified LGU Personnel and the Super Admin can record household needs
+- Verified LGU Personnel and the System Administrator can record household needs
   assessments using the 40/30/20/10 weighted factors. Scores and assessment
   history persist in browser local storage, update the family priority, and
   appear on the family card.
@@ -90,17 +93,23 @@ reads will gracefully fall back to the cached sample figures.
   Moderate Priority, and Low Priority. Legacy browser records are normalized
   when loaded so they remain visible in cards and registry filters.
 - Existing browser records may contain family donations; new donor contributions
-  are directed to disaster campaigns rather than individual households. LGU
+  go to disaster campaigns or pooled needs categories, never an individual
+  household. LGU
   allocations create ready-to-claim relief records for verified families. The
   matching family account must submit a
   signed receipt (scan or e-signature) and a handover photo to mark the
   package “Claimed & Verified”; the public family card and ledger link to the
   stored proof.
-- Families can exchange local in-app messages with verified LGU Personnel or
-  the Super Admin. Donor contribution feeds record received, allocated, and
+- Families can exchange local in-app messages with verified agency personnel.
+  Donor contribution feeds record received, allocated, and
   claimed milestones, with claimed-proof links on the ledger. These message
-  threads and donor updates are browser-local demo data.
-- These are client-side demo workflows, not secure identity or authorization
+  threads and donor updates are browser-local records.
+- The Disaster Watch and disaster detail pages expose agency filters and
+  attribution for reports. Verified personnel can post timestamped notes in
+  the Interagency Sync tab; notes sync between open tabs in the same browser
+  profile. The System Administrator can reset operational records to the seeded
+  national dataset without removing the signed-in account.
+- These are client-side prototype workflows, not secure identity or authorization
   controls. Accounts, evidence, and approvals are local to the browser; a
   production service needs server-side identity checks, access control,
   encrypted evidence storage, and auditable approval records.
@@ -111,11 +120,8 @@ reads will gracefully fall back to the cached sample figures.
   Freighter for `requestAccess` / `signTransaction`. It builds a native XLM
   payment with `TransactionBuilder`, signs it via Freighter, and submits it
   to Horizon.
-- Non-native assets (USDC/PHPC) are shown for PHP-conversion context on the
-  Donate page, but require a trustline to their issuer before a real
-  transfer can be signed — the live "sign & send" button is scoped to XLM
-  for this demo.
-- GCash, Maya, and PayPal currently run as provider-ready demo modes: they
+- Only native XLM is currently offered on the Stellar transfer route.
+- GCash, Maya, and PayPal currently run as local simulated checkout modes: they
   generate a local payment reference and ledger entry without charging an
   account. Real payments require a backend, provider credentials, signed
   checkout requests, webhook verification, and server-side ledger recording.
@@ -132,13 +138,22 @@ reads will gracefully fall back to the cached sample figures.
   household location fields; legacy `TR|FAM|...` payloads remain importable.
   A production SMS gateway should authenticate and validate relay payloads
   before importing them into a central registry.
-- Supplier payouts use a local two-of-three approval queue in the demo. The
+- Supplier payouts use a local two-of-three approval queue in the prototype. The
   Soroban contract also exposes `configure_signers`, `propose_payout`,
   `approve_payout`, and `get_payout`; deploy and wire those calls before
   treating a payout as on-chain approved.
 - Local storage is a resilience cache, not a secure database. Production
   deployments need encrypted device storage, authenticated field-worker
   identities, replay protection, and server-side conflict resolution.
+
+## Vercel deployment
+
+The root `vercel.json` rewrites application routes to `index.html`, so Vercel
+serves the React app when a deep link such as `/disaster/DIS-2026-001` is
+refreshed. Configure the public `VITE_*` settings in the Vercel project only
+after verifying the target network and treasury address. This rewrite makes
+the SPA routable; it does not provide a backend, secure login, shared records,
+or real payment-provider settlement.
 
 ## Identity interoperability
 
@@ -149,7 +164,7 @@ reads will gracefully fall back to the cached sample figures.
 - A real National ID or government database integration must be authorized by
   the responsible agency, use a server-side credentialed connection, enforce
   consent and minimum-data access, and maintain an audit trail. The bundled
-  fallback is a clearly labeled demo registry response, not a government
+  fallback is a clearly labeled sample registry response, not a government
   identity verification.
 - Hashing alone is not a complete privacy guarantee for low-entropy identifiers;
   production systems should use an agency-issued tokenization or keyed HMAC
@@ -170,9 +185,9 @@ typhoon's eye and the Stellar network itself). Type is Space Grotesk for
 display, Inter for body copy, and JetBrains Mono for all figures, addresses,
 and transaction hashes.
 
-## Known trade-offs (frontend-only demo)
+## Production launch blockers
 
-- Authentication and verification are demo-only and browser-local; they do not
+- Authentication and verification are preview-only and browser-local; they do not
   protect `/admin` from a user who can modify local storage or run the client
   directly.
 - Ledger transaction hashes are illustrative sample data, so their Stellar

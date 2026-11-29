@@ -19,8 +19,8 @@ export function ResponsePulse() {
             <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-verified-700">
               <Activity className="h-3.5 w-3.5 animate-pulse-dot" /> Response pulse · updated from this registry
             </div>
-            <h2 className="mt-2 font-display text-2xl font-bold text-ink-950 sm:text-3xl">A clear view of local demo operations.</h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-khaki-700">Track registered household records, sample deliveries, and funding gaps in the retained local demonstration workflow.</p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-ink-950 sm:text-3xl">A clear view of local relief operations.</h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-khaki-700">Track registered household records, illustrative deliveries, and funding gaps in the retained local workflow.</p>
           </div>
           <Link to="/ledger" className="inline-flex items-center gap-1.5 text-xs font-semibold text-verified-700 hover:text-verified-600">Open public audit log <ArrowRight className="h-3.5 w-3.5" /></Link>
         </div>

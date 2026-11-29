@@ -52,6 +52,6 @@ export async function verifyHouseholdIdentity(reference: string): Promise<Identi
     status: "verified",
     identityHash,
     source: "demo-lgu-registry",
-    message: "Demo match completed locally. No raw identity value was stored.",
+    message: "Local sample-registry match completed. No raw identity value was stored.",
   };
 }

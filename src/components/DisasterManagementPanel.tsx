@@ -4,11 +4,12 @@ import { useAuth } from "../context/AuthContext";
 import { useDisasters } from "../context/DisasterContext";
 import { compressEvidenceImage } from "../lib/imageStorage";
 import { formatPhp } from "../lib/format";
+import { notifyToast } from "../lib/toast";
 import { getCityCoordinates } from "../data/psgcLocations";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "./PsgcLocationPicker";
 import { PhilippinesDisasterMap } from "./PhilippinesDisasterMap";
 import { URGENCY_LEVELS } from "../lib/urgency";
-import type { DisasterReport, DisasterStatus, DisasterType, IslandGroup, StoredEvidenceImage, UrgencyLevel } from "../types";
+import { AGENCY_TYPES, type AgencyType, type DisasterReport, type DisasterStatus, type DisasterType, type IslandGroup, type StoredEvidenceImage, type UrgencyLevel } from "../types";
 
 const DISASTER_TYPES: DisasterType[] = [
   "Typhoon",
@@ -56,6 +57,7 @@ export function DisasterManagementPanel() {
   const { disasters, submitDisasterReport, transitionDisaster, appendSituationUpdate } = useDisasters();
   const [title, setTitle] = useState("");
   const [disasterType, setDisasterType] = useState<DisasterType>("Typhoon");
+  const [reportedByAgency, setReportedByAgency] = useState<AgencyType>("LGU");
   const [location, setLocation] = useState<PsgcLocationSelection>({
     islandGroup: "Luzon",
     region: "",
@@ -117,6 +119,7 @@ export function DisasterManagementPanel() {
   function resetForm() {
     setTitle("");
     setDisasterType("Typhoon");
+    setReportedByAgency("LGU");
     setLocation({ islandGroup: "Luzon", region: "", province: "", cityMunicipality: "", barangay: "" });
     setBarangays("");
     setCoordinates(null);
@@ -144,6 +147,7 @@ export function DisasterManagementPanel() {
       submitDisasterReport({
         title,
         disasterType,
+        reportedByAgency,
         islandGroup: location.islandGroup as IslandGroup,
         region: location.region,
         province: location.province,
@@ -166,6 +170,7 @@ export function DisasterManagementPanel() {
         supportingDocuments,
       });
       setFeedback("Disaster report submitted to the verification queue.");
+      notifyToast("Disaster report submitted to the verification queue.");
       resetForm();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "The disaster report could not be saved.");
@@ -179,6 +184,7 @@ export function DisasterManagementPanel() {
     try {
       transitionDisaster(disaster.id, status);
       setFeedback(`${disaster.id} moved to ${status}.`);
+      notifyToast(`${disaster.id} status updated to ${status}.`);
     } catch (transitionError) {
       setError(transitionError instanceof Error ? transitionError.message : "The status could not be changed.");
     } finally {
@@ -194,6 +200,7 @@ export function DisasterManagementPanel() {
       appendSituationUpdate(disasterId, updates[disasterId] ?? "");
       setUpdates((current) => ({ ...current, [disasterId]: "" }));
       setFeedback(`${disasterId} situation update added.`);
+      notifyToast(`${disasterId} situation update added.`);
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "The situation update could not be saved.");
     } finally {
@@ -207,10 +214,10 @@ export function DisasterManagementPanel() {
         <span className="font-mono text-[10px] uppercase tracking-widest text-signal-700">Nationwide coordination</span>
         <h2 className="mt-1 font-display text-xl font-bold text-ink-950">Disaster Management</h2>
         <p className="mt-1 text-xs leading-relaxed text-khaki-700">
-          Submit a local situation report for review, then keep the national watch feed current as response moves into recovery.
-          Current demo records are illustrative and are not official emergency alerts.
+          The System Administrator creates and pins reports; verified agency officers review the queue and append operational updates through recovery.
+          Seed records are illustrative and are not official emergency alerts.
         </p>
-        <p className="mt-2 text-[11px] text-khaki-600">Submitting as {user?.name ?? "authorized reviewer"}.</p>
+        <p className="mt-2 text-[11px] text-khaki-600">Submitting as {user?.agency ?? "NDRRMC / OCD"} · {user?.officeName ?? user?.name ?? "authorized reviewer"}.</p>
       </header>
 
       {(feedback || error) && (
@@ -240,6 +247,11 @@ export function DisasterManagementPanel() {
           <label className="text-xs font-medium text-ink-950">Severity
             <select value={severity} onChange={(event) => setSeverity(event.target.value as UrgencyLevel)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">
               {URGENCY_LEVELS.map((level) => <option key={level}>{level}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-medium text-ink-950">Reporting agency
+            <select value={reportedByAgency} onChange={(event) => setReportedByAgency(event.target.value as AgencyType)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">
+              {AGENCY_TYPES.map((agency) => <option key={agency} value={agency}>{agency}</option>)}
             </select>
           </label>
           <div className="sm:col-span-2">
@@ -325,7 +337,7 @@ export function DisasterManagementPanel() {
         </button>
       </form> : (
         <div className="rounded-xl border border-white/10 bg-[#111B2B] p-4 text-sm text-slate-200">
-          Disaster creation and incident-coordinate pinning are restricted to the Super Admin. Verified LGU Personnel can review reports and post situation updates.
+          Disaster creation and incident-coordinate pinning are restricted to the System Administrator. Verified coordinating agency officers can review reports and post situation updates.
         </div>
       )}
 
@@ -346,7 +358,7 @@ export function DisasterManagementPanel() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[10px] text-khaki-500">{disaster.id}</span>
-                    {disaster.isSeedData && <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-khaki-600">Demo scenario</span>}
+                    {disaster.isSeedData && <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-khaki-600">Illustrative scenario</span>}
                     <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS_TONE[disaster.status]}`}>{disaster.status}</span>
                     <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${SEVERITY_TONE[disaster.severity]}`}>{disaster.severity}</span>
                     {disaster.stateOfCalamity && <span className="rounded-full border border-alert-500/30 bg-alert-500/10 px-2 py-0.5 text-[10px] font-semibold text-alert-700">State of Calamity</span>}
@@ -355,8 +367,8 @@ export function DisasterManagementPanel() {
                   <p className="mt-1 flex items-center gap-1 text-xs text-khaki-700"><MapPin className="h-3 w-3" />{disaster.cityMunicipality}, {disaster.province} · {disaster.region} · {disaster.islandGroup}</p>
                 </div>
                 <div className="text-right text-[10px] text-khaki-600">
-                  <p>Submitted by {disaster.submittedByLgu}</p>
-                  {disaster.verifiedBy && <p className="mt-1 inline-flex items-center gap-1"><ShieldCheck className="h-3 w-3" /> Verified by {disaster.verifiedBy}</p>}
+                  <p>Reported by {disaster.reportedByAgency ?? "LGU"} · {disaster.submittedByLgu}</p>
+                  {disaster.verifiedBy && <p className="mt-1 inline-flex items-center gap-1"><ShieldCheck className="h-3 w-3" /> Verified by {disaster.verifiedByAgencies?.join(", ") || "reviewing agency"} · {disaster.verifiedBy}</p>}
                   <p className="mt-1 inline-flex items-center gap-1"><Clock3 className="h-3 w-3" /> Updated {formatTimestamp(disaster.lastUpdatedAt)}</p>
                 </div>
               </div>

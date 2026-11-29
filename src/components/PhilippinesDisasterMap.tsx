@@ -1,5 +1,6 @@
-import { AlertTriangle, MapPin, ShieldCheck } from "lucide-react";
+import { MapPin, Minus, Plus, ShieldCheck, Siren } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useState } from "react";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { useDonations } from "../context/DonationContext";
 import { formatNumber, formatPhp } from "../lib/format";
@@ -63,6 +64,7 @@ export function PhilippinesDisasterMap({
   onPickCoordinates,
   pickMode = false,
 }: PhilippinesDisasterMapProps) {
+  const [zoom, setZoom] = useState(1);
   const { families } = useFamilyRegistry();
   const { donations } = useDonations();
   const mapReports = disasters.filter(isMappable);
@@ -88,6 +90,13 @@ export function PhilippinesDisasterMap({
   const progress = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
     ? Math.min(100, (fundedPhp / selectedDisaster.estimatedImpactPhp) * 100)
     : 0;
+  const householdShare = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
+    ? Math.min(100, (householdFunding / selectedDisaster.estimatedImpactPhp) * 100)
+    : 0;
+  const publicShare = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
+    ? Math.min(100 - householdShare, (campaignDonations / selectedDisaster.estimatedImpactPhp) * 100)
+    : 0;
+  const shortfallShare = Math.max(0, 100 - householdShare - publicShare);
   const calamityDeclarationLabel = selectedDisaster?.status === "Pending"
     ? "Declaration pending verification"
     : selectedDisaster?.status === "Rejected"
@@ -95,6 +104,18 @@ export function PhilippinesDisasterMap({
       : selectedDisaster?.isSeedData
         ? "Illustrative calamity scenario"
         : "State of Calamity";
+
+  function selectIslandGroup(group: "all" | IslandGroup) {
+    setZoom(group === "all" ? 1 : 1.35);
+    onSelectIslandGroup(group);
+  }
+
+  function zoomOrigin() {
+    if (selectedIslandGroup === "Luzon") return "50% 25%";
+    if (selectedIslandGroup === "Visayas") return "50% 52%";
+    if (selectedIslandGroup === "Mindanao") return "50% 76%";
+    return "50% 50%";
+  }
 
   function pickMapCoordinates(event: React.MouseEvent<HTMLButtonElement>) {
     if (!onPickCoordinates) return;
@@ -128,11 +149,23 @@ export function PhilippinesDisasterMap({
         </div>
 
         <div className="relative mx-auto aspect-[10/17] min-h-[420px] w-full max-w-[423px] overflow-hidden bg-[#0B121E]">
-          <img
-            src="/philippines-silhouette.svg"
-            alt="Silhouette map of the Philippine archipelago"
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-          />
+          {!pickMode && (
+            <div className="absolute right-3 top-3 z-30 inline-flex items-center gap-1 rounded-xl border border-white/15 bg-[#131C2E]/90 p-1 shadow-xl backdrop-blur">
+              <button type="button" onClick={() => setZoom((current) => Math.max(1, Number((current - 0.15).toFixed(2))))} aria-label="Zoom out on disaster map" className="grid h-9 w-9 place-items-center rounded-lg text-slate-200 transition-colors hover:bg-white/10 disabled:opacity-40" disabled={zoom <= 1}>
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="min-w-10 text-center font-mono text-[10px] tabular-nums text-slate-300">{Math.round(zoom * 100)}%</span>
+              <button type="button" onClick={() => setZoom((current) => Math.min(1.75, Number((current + 0.15).toFixed(2))))} aria-label="Zoom in on disaster map" className="grid h-9 w-9 place-items-center rounded-lg text-slate-200 transition-colors hover:bg-white/10 disabled:opacity-40" disabled={zoom >= 1.75}>
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+          <div className="absolute inset-0 transition-transform duration-500 ease-out" style={{ transform: `scale(${pickMode ? 1 : zoom})`, transformOrigin: zoomOrigin() }}>
+            <img
+              src="/philippines-silhouette.svg"
+              alt="Silhouette map of the Philippine archipelago"
+              className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            />
           {pickMode && onPickCoordinates && (
             <button
               type="button"
@@ -154,13 +187,14 @@ export function PhilippinesDisasterMap({
                 onClick={() => onSelectDisaster(disaster)}
                 aria-label={`Open ${disaster.title}, ${disaster.severity}, ${disaster.cityMunicipality}`}
                 title={title}
-                className={`absolute z-20 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white shadow-lg transition-transform hover:scale-125 focus-visible:outline-white ${SEVERITY_PIN[disaster.severity]} ${disaster.stateOfCalamity ? "ring-4 ring-red-300/70 animate-pulse" : "ring-2"} ${selected ? "scale-125" : ""}`}
+                className={`absolute z-20 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white shadow-lg transition-transform hover:scale-125 focus-visible:outline-white ${SEVERITY_PIN[disaster.severity]} ${disaster.stateOfCalamity ? "calamity-pin ring-2 ring-red-300/70" : "ring-2"} ${selected ? "disaster-pin-selected scale-125" : ""}`}
                 style={{ left: `${(point.x / MAP_WIDTH) * 100}%`, top: `${(point.y / MAP_HEIGHT) * 100}%` }}
               >
                 <MapPin className="h-4 w-4 text-white" />
               </Link>
             );
           })}
+          </div>
           {pickMode && pickedCoordinates && (() => {
             const point = projectLatLngToSvg(pickedCoordinates.latitude, pickedCoordinates.longitude, MAP_WIDTH, MAP_HEIGHT);
             return (
@@ -187,12 +221,12 @@ export function PhilippinesDisasterMap({
               <button
                 key={group}
                 type="button"
-                onClick={() => onSelectIslandGroup(group)}
+                onClick={() => selectIslandGroup(group)}
                 aria-pressed={selectedIslandGroup === group}
-                className={`rounded-lg border px-3 py-2 text-left transition-colors ${selectedIslandGroup === group ? "border-white bg-white text-[#0B121E]" : "border-white/20 bg-white/5 text-white hover:bg-white/10"}`}
+                className={`min-h-11 rounded-lg border px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 ${selectedIslandGroup === group ? "border-orange-300 bg-orange-500/15 text-orange-100 shadow-[0_0_20px_rgba(249,115,22,0.12)]" : "border-white/20 bg-white/5 text-white hover:border-orange-200/30 hover:bg-white/10"}`}
               >
                 <span className="block text-xs font-semibold">{label}</span>
-                <span className={`mt-0.5 block text-[9px] ${selectedIslandGroup === group ? "text-slate-600" : "text-slate-300"}`}>
+                <span className={`mt-0.5 block text-[9px] ${selectedIslandGroup === group ? "text-orange-100/80" : "text-slate-300"}`}>
                   {count} report{count === 1 ? "" : "s"}
                 </span>
               </button>
@@ -213,7 +247,7 @@ export function PhilippinesDisasterMap({
               </div>
               {selectedDisaster.stateOfCalamity && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-red-300/30 bg-red-300/10 px-2.5 py-1 text-[9px] font-bold text-red-200">
-                  <AlertTriangle className="h-3 w-3" />{calamityDeclarationLabel}
+                  <Siren className="h-3 w-3 animate-pulse-dot" />{calamityDeclarationLabel}
                 </span>
               )}
             </div>
@@ -243,13 +277,20 @@ export function PhilippinesDisasterMap({
                   <p className="font-semibold text-white">Tracked campaign progress</p>
                   <span className="font-mono text-[10px] text-slate-400">{relatedFamilies.length} linked households</span>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full rounded-full bg-emerald-400 transition-all" style={{ width: `${progress}%` }} />
+                <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`Tracked progress ${progress.toFixed(1)} percent: household allocations, public and donor contributions, remaining shortfall`}>
+                  <span className="h-full bg-sky-400 transition-[width] duration-700" style={{ width: `${householdShare}%` }} title={`Household allocations: ${formatPhp(householdFunding)}`} />
+                  <span className="h-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${publicShare}%` }} title={`Public and donor contributions: ${formatPhp(campaignDonations)}`} />
+                  <span className="h-full bg-orange-300/30 transition-[width] duration-700" style={{ width: `${shortfallShare}%` }} title={`Remaining shortfall: ${formatPhp(Math.max(0, selectedDisaster.estimatedImpactPhp - fundedPhp))}`} />
                 </div>
                 <p className="mt-1 flex justify-between text-[10px] text-slate-300">
                   <span>{formatPhp(fundedPhp)} tracked locally</span>
                   <span>{progress.toFixed(1)}% of estimated impact</span>
                 </p>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-[9px] leading-snug text-slate-300">
+                  <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-400" />Household allocations<br /><strong className="font-mono tabular-nums text-white">{formatPhp(householdFunding, { compact: true })}</strong></span>
+                  <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />Public &amp; donor<br /><strong className="font-mono tabular-nums text-white">{formatPhp(campaignDonations, { compact: true })}</strong></span>
+                  <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-orange-300/50" />Remaining shortfall<br /><strong className="font-mono tabular-nums text-white">{formatPhp(Math.max(0, selectedDisaster.estimatedImpactPhp - fundedPhp), { compact: true })}</strong></span>
+                </div>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {relatedFamilies.length > 0 && <Link to="/families" className="text-[10px] font-semibold text-orange-200 underline underline-offset-2">View family registry</Link>}
                   {selectedDisaster.status !== "Pending" && selectedDisaster.status !== "Rejected" && selectedDisaster.status !== "Closed" && (

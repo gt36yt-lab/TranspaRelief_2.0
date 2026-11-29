@@ -89,7 +89,7 @@ export function PayoutForm() {
 
       <div className="rounded-xl border border-verified-500/30 bg-verified-500/5 p-4">
         <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-widest text-verified-700"><ShieldCheck className="h-3.5 w-3.5" /> Multisig approval queue · {PAYOUT_THRESHOLD}-of-{PAYOUT_SIGNERS.length}</div>
-        <p className="mt-2 text-xs leading-relaxed text-khaki-700">Large supplier disbursements remain pending until the required independent signers approve them. This browser demo records approvals locally; a deployed Soroban contract should enforce the same threshold on-chain.</p>
+        <p className="mt-2 text-xs leading-relaxed text-khaki-700">Large supplier disbursements remain pending until the required independent signers approve them. This browser prototype records approvals locally; a deployed Soroban contract should enforce the same threshold on-chain.</p>
         <div className="mt-3 space-y-2">
           {proposals.slice(0, 4).map((proposal) => <div key={proposal.id} className="rounded-lg border border-paper-300 bg-paper-50 p-3"><div className="flex flex-wrap justify-between gap-2 text-xs"><span className="font-mono font-semibold text-ink-950">{proposal.id} · {proposal.vendor}</span><span className={proposal.status === "approved" ? "font-semibold text-verified-700" : "text-alert-700"}>{proposal.approvals.length}/{PAYOUT_THRESHOLD} approvals{proposal.status === "approved" ? " · ready" : ""}</span></div><div className="mt-2 flex flex-wrap gap-1.5">{PAYOUT_SIGNERS.map((signer) => <button key={signer} type="button" disabled={proposal.approvals.includes(signer) || proposal.status === "approved"} onClick={() => approveProposal(proposal.id, signer)} className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${proposal.approvals.includes(signer) ? "border-verified-500 bg-verified-500/10 text-verified-700" : "border-paper-300 text-khaki-700 hover:border-verified-500"}`}>{proposal.approvals.includes(signer) ? "✓ " : "Approve · "}{signer}</button>)}</div></div>)}
           {proposals.length === 0 && <p className="text-xs text-khaki-600">No payout proposals queued.</p>}
@@ -98,7 +98,7 @@ export function PayoutForm() {
 
       <button
         type="submit"
-        className="inline-flex items-center gap-2 rounded-full bg-signal-500 px-5 py-2.5 text-sm font-semibold text-ink-950 hover:bg-signal-400"
+        className="inline-flex items-center gap-2 rounded-full bg-signal-500 px-5 py-2.5 text-sm font-semibold text-ink-1000 hover:bg-signal-400"
       >
         <Send className="h-4 w-4" /> Queue payout for signing
       </button>

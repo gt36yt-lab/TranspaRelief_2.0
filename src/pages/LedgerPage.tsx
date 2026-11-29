@@ -8,12 +8,19 @@ import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../components/relief/ReceiptProofViewer";
 import { formatPhilippineLocation } from "../data/philippineLocations";
 import { useDisasters } from "../context/DisasterContext";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { getReliefSourceLabel } from "../lib/agencies";
+import { AGENCY_TYPES, type AgencyType } from "../types";
 
 type Filter = "all" | "inflow" | "outflow";
 
 export default function LedgerPage() {
   const [filter, setFilter] = useState<Filter>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAgency = searchParams.get("agency");
+  const [agencyFilter, setAgencyFilter] = useState<AgencyType | "all">(
+    () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? "all",
+  );
   const { donations } = useDonations();
   const { disasters } = useDisasters();
   const { families, reliefAllocations } = useFamilyRegistry();
@@ -32,9 +39,13 @@ export default function LedgerPage() {
     [publicDonations],
   );
 
-  const filtered = sorted.filter((e) => filter === "all" || e.type === filter);
+  const filtered = sorted.filter((e) =>
+    (filter === "all" || e.type === filter)
+    && (agencyFilter === "all" || (e.type === "outflow" && (e.fulfillingAgency ?? "LGU") === agencyFilter)),
+  );
   const claimedAllocations = reliefAllocations
-    .filter((allocation) => allocation.status === "claimed_verified")
+    .filter((allocation) => allocation.status === "claimed_verified"
+      && (agencyFilter === "all" || allocation.sourceAgency === agencyFilter))
     .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime());
   const visibleClaims = filter === "inflow" ? [] : claimedAllocations;
   const allEntries = [...ledgerEntries, ...publicDonations];
@@ -66,10 +77,10 @@ export default function LedgerPage() {
       <p className="mt-2 max-w-2xl text-sm text-khaki-700">
         Review household and disaster-campaign contributions with their regional destination, alongside local supplier disbursements and beneficiary proof.
       </p>
-      <p className="mt-2 text-[10px] text-khaki-600">The included supplier and transaction-hash examples are Kidapawan demo records. New household and disaster campaign entries show their Philippine location when recorded.</p>
+      <p className="mt-2 text-[10px] text-khaki-600">Included supplier and transaction-hash examples are illustrative sample records. New household and disaster campaign entries show their Philippine location when recorded.</p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-verified-500/30 bg-verified-500/5 p-5">
+        <div className="rounded-xl border border-verified-500/30 bg-verified-500/5 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="font-mono text-[10px] uppercase tracking-widest text-verified-600">
             Total inflow
           </div>
@@ -77,7 +88,7 @@ export default function LedgerPage() {
             {formatPhp(totalInflow)}
           </div>
         </div>
-        <div className="rounded-xl border border-signal-500/30 bg-signal-500/5 p-5">
+        <div className="rounded-xl border border-signal-500/30 bg-signal-500/5 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="font-mono text-[10px] uppercase tracking-widest text-signal-600">
             Total outflow
           </div>
@@ -87,7 +98,7 @@ export default function LedgerPage() {
         </div>
       </div>
 
-      <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4">
+      <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div><h2 className="font-display text-base font-bold text-ink-950">Disaster campaign coverage</h2><p className="mt-1 text-[10px] text-khaki-600">Regional and provincial campaign tags across Luzon, Visayas, and Mindanao.</p></div>
           <Link to="/donate" className="text-[10px] font-semibold text-signal-700 underline underline-offset-2">Support a campaign</Link>
@@ -111,6 +122,25 @@ export default function LedgerPage() {
         </div>
       </section>
 
+      <label className="mt-6 block max-w-sm text-xs font-medium text-ink-950">
+        Coordinating agency
+        <select
+          value={agencyFilter}
+          onChange={(event) => {
+            const nextAgency = event.target.value as AgencyType | "all";
+            setAgencyFilter(nextAgency);
+            const nextParams = new URLSearchParams(searchParams);
+            if (nextAgency === "all") nextParams.delete("agency");
+            else nextParams.set("agency", nextAgency);
+            setSearchParams(nextParams, { replace: true });
+          }}
+          className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm"
+        >
+          <option value="all">All coordinating agencies</option>
+          {AGENCY_TYPES.map((agency) => <option key={agency} value={agency}>{agency}</option>)}
+        </select>
+      </label>
+
       <div className="mt-8 inline-flex rounded-full border border-paper-300 bg-paper-100 p-1">
         {(["all", "inflow", "outflow"] as Filter[]).map((f) => (
           <button
@@ -133,7 +163,7 @@ export default function LedgerPage() {
             ? formatPhilippineLocation({ ...family, barangay: family.barangay })
             : allocation.barangay;
           return (
-          <article id={`claim-${allocation.id}`} key={allocation.id} className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-4 sm:p-5">
+          <article id={`claim-${allocation.id}`} key={allocation.id} className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <span className="inline-flex rounded-full border border-verified-500/30 bg-verified-500/10 px-2.5 py-1 text-[10px] font-semibold text-verified-700">Claimed &amp; Verified</span>
@@ -146,7 +176,7 @@ export default function LedgerPage() {
               {allocation.items.map((item, index) => <li key={`${allocation.id}-item-${index}`}>{item}</li>)}
             </ul>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-paper-200 pt-3">
-              <span className="text-[11px] text-khaki-600">Source: {allocation.sourceName}</span>
+              <span className="text-[11px] text-khaki-600">{getReliefSourceLabel(allocation.sourceAgency)} · Recorded by {allocation.sourceName}</span>
               <ReceiptProofViewer allocation={allocation} />
             </div>
           </article>
@@ -155,11 +185,16 @@ export default function LedgerPage() {
         {filtered.map((entry) => (
           <LedgerEntryRow key={entry.id} entry={entry} />
         ))}
+        {visibleClaims.length === 0 && filtered.length === 0 && (
+          <p className="rounded-xl border border-dashed border-paper-300 p-5 text-sm text-khaki-600">
+            No ledger entries match the selected type and agency filters.
+          </p>
+        )}
       </div>
 
       <p className="mt-6 text-[11px] text-khaki-600">
-        Transaction hashes shown are illustrative sample data for this
-        frontend demo. In production, this feed streams live from{" "}
+        Transaction hashes shown include illustrative local records. A
+        production deployment must connect this feed to{" "}
         <code className="font-mono">Horizon.Server.payments()</code> for the
         LGU treasury wallet.
       </p>

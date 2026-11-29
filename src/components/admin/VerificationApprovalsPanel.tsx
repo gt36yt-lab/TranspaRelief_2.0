@@ -3,6 +3,7 @@ import { CheckCircle2, Image as ImageIcon, UserCheck, XCircle } from "lucide-rea
 import { useAuth, AUTHORIZED_LGU_CAP } from "../../context/AuthContext";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { formatPhilippineLocation } from "../../data/philippineLocations";
+import { notifyToast } from "../../lib/toast";
 
 export function VerificationApprovalsPanel() {
   const { user, registeredUsers, approveLgu, rejectLgu, updateFamilyAccountVerification } = useAuth();
@@ -25,42 +26,45 @@ export function VerificationApprovalsPanel() {
   function handleFamilyVerification(familyId: string) {
     setVerificationStatus(familyId, "verified");
     updateFamilyAccountVerification(familyId, "verified");
-    setFeedback(`${familyId} verified after on-site inspection.`);
+    const agency = user?.agency ?? (user?.role === "super_admin" ? "NDRRMC / OCD" : "LGU");
+    setFeedback(`${familyId} verified by ${agency} after on-site inspection.`);
+    notifyToast(`${familyId} eligibility verified by ${agency}.`);
   }
 
   function handleFamilyRejection(familyId: string) {
     setVerificationStatus(familyId, "rejected");
     updateFamilyAccountVerification(familyId, "rejected");
     setFeedback(`${familyId} marked as rejected after inspection.`);
+    notifyToast(`${familyId} inspection result recorded.`);
   }
 
   return (
     <div className="space-y-8">
       <div>
         <h3 className="font-display text-lg font-bold text-ink-950">User &amp; Verification Approvals</h3>
-        <p className="mt-1 text-xs leading-relaxed text-khaki-700">Review LGU personnel credentials and confirm household inspections. This demo stores application records and evidence in this browser only.</p>
+        <p className="mt-1 text-xs leading-relaxed text-khaki-700">Review participating agency personnel credentials and confirm household inspections. Application records and evidence remain in this browser only.</p>
         {feedback && <p role="status" className="mt-3 rounded-lg border border-signal-500/30 bg-signal-500/5 px-3 py-2 text-xs text-signal-800">{feedback}</p>}
       </div>
 
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h4 className="text-sm font-bold text-ink-950">LGU Personnel Verification Queue</h4>
-            <p className="mt-1 text-xs text-khaki-700">Only the Super Admin can approve or reject LGU applications.</p>
+            <h4 className="text-sm font-bold text-ink-950">Agency Personnel Verification Queue</h4>
+            <p className="mt-1 text-xs text-khaki-700">Only the System Administrator can approve or reject personnel applications.</p>
           </div>
           <span className="rounded-full bg-verified-500/10 px-3 py-1 font-mono text-xs font-semibold text-verified-700">
-            {verifiedLguCount} / {AUTHORIZED_LGU_CAP} Authorized LGU Personnel
+            {verifiedLguCount} / {AUTHORIZED_LGU_CAP} Authorized Personnel
           </span>
         </div>
         {pendingLgu.length === 0 ? (
-          <p className="mt-4 rounded-lg border border-dashed border-paper-400 p-5 text-center text-xs text-khaki-600">No pending LGU applications.</p>
+          <p className="mt-4 rounded-lg border border-dashed border-paper-400 p-5 text-center text-xs text-khaki-600">No pending personnel applications.</p>
         ) : (
           <div className="mt-4 space-y-3">
             {pendingLgu.map((applicant) => (
               <article key={applicant.id} className="grid gap-4 rounded-lg border border-paper-300 bg-paper-100 p-4 sm:grid-cols-[1fr_180px]">
                 <div>
                   <h5 className="text-sm font-semibold text-ink-950">{applicant.name}</h5>
-                  <p className="mt-1 text-xs text-khaki-700">{applicant.position || "Position not provided"} · {formatPhilippineLocation(applicant)} · Employee ID: {applicant.employeeId || "Not provided"}</p>
+                  <p className="mt-1 text-xs text-khaki-700">{applicant.agency ?? "LGU"} · {applicant.officeName ?? applicant.position ?? "Office not provided"} · {formatPhilippineLocation(applicant)} · Employee ID: {applicant.employeeId || "Not provided"}</p>
                   {applicant.email && <p className="mt-1 text-xs text-khaki-600">{applicant.email}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {isSuperAdmin ? (
@@ -68,7 +72,7 @@ export function VerificationApprovalsPanel() {
                         <button type="button" onClick={() => handleApproveLgu(applicant.id)} disabled={verifiedLguCount >= AUTHORIZED_LGU_CAP} className="inline-flex items-center gap-1.5 rounded-full bg-verified-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-verified-700 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>
                         <button type="button" onClick={() => { rejectLgu(applicant.id); setFeedback("LGU application rejected."); }} className="inline-flex items-center gap-1.5 rounded-full border border-alert-500/40 px-3 py-1.5 text-xs font-semibold text-alert-700 hover:bg-alert-500/5"><XCircle className="h-3.5 w-3.5" /> Reject</button>
                       </>
-                    ) : <span className="text-xs font-medium text-khaki-600">Super Admin approval required</span>}
+                    ) : <span className="text-xs font-medium text-khaki-600">System Administrator approval required</span>}
                   </div>
                 </div>
                 <div>

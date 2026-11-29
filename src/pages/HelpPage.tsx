@@ -13,13 +13,14 @@ import { StampBadge } from "../components/ui/StampBadge";
 import { BeneficiaryClaimPanel } from "../components/relief/BeneficiaryClaimPanel";
 import { FamilyMessageThread } from "../components/messages/FamilyMessageThread";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
+import { notifyToast } from "../lib/toast";
 
 const REQUEST_REASONS = Object.keys(HELP_REQUEST_REASONS) as HelpRequestReason[];
 
 export default function HelpPage() {
   const { user } = useAuth();
   const { requests, addRequest } = useHelpRequests();
-  const { families } = useFamilyRegistry();
+  const { families, assessments, reliefAllocations } = useFamilyRegistry();
   const [familyId, setFamilyId] = useState(user?.role === "family" ? user.familyId ?? "" : "");
   const [requestType, setRequestType] = useState<HelpRequestReason>(REQUEST_REASONS[0]);
   const [message, setMessage] = useState("");
@@ -46,6 +47,39 @@ export default function HelpPage() {
   const messageFamilyRecord = messageFamilyId
     ? families.find((family) => family.id.toUpperCase() === messageFamilyId.toUpperCase())
     : undefined;
+  const normalizedFamilyId = familyRecord?.id.toUpperCase();
+  const latestFamilyAssessment = normalizedFamilyId
+    ? assessments
+      .filter((assessment) => assessment.familyId.toUpperCase() === normalizedFamilyId)
+      .sort((first, second) => new Date(second.assessedAt).getTime() - new Date(first.assessedAt).getTime())[0]
+    : undefined;
+  const latestFamilyAllocation = normalizedFamilyId
+    ? reliefAllocations
+      .filter((allocation) => allocation.familyId.toUpperCase() === normalizedFamilyId)
+      .sort((first, second) => new Date(second.allocatedAt).getTime() - new Date(first.allocatedAt).getTime())[0]
+    : undefined;
+  const familyProgressSteps = familyRecord ? [
+    {
+      label: "Request Submitted",
+      complete: requests.some((request) => request.familyId.trim().toUpperCase() === familyRecord.id.toUpperCase()),
+    },
+    { label: "Verified by LGU / DSWD", complete: familyRecord.verificationStatus === "verified" },
+    { label: "Priority Assessed", complete: Boolean(latestFamilyAssessment ?? familyRecord.latestNeedsAssessment) },
+    {
+      label: "Relief Dispatched",
+      complete: Boolean(latestFamilyAllocation)
+        || familyRecord.deliveryStatus === "in_transit"
+        || familyRecord.deliveryStatus === "delivered"
+        || familyRecord.deliveryStatus === "claimed_verified",
+    },
+    {
+      label: "Delivered",
+      complete: familyRecord.deliveryStatus === "delivered"
+        || familyRecord.deliveryStatus === "claimed_verified"
+        || latestFamilyAllocation?.status === "claimed_verified",
+    },
+  ] : [];
+  const completedFamilySteps = familyProgressSteps.filter((step) => step.complete).length;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -77,6 +111,7 @@ export default function HelpPage() {
       islandGroup: requestLocation.islandGroup === "all" ? undefined : requestLocation.islandGroup,
     });
     setSubmitted(request.id);
+    notifyToast(`Help request submitted. Tracking ID: ${request.id}.`);
     setMessage("");
   }
 
@@ -91,17 +126,17 @@ export default function HelpPage() {
           </p>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
               <LifeBuoy className="h-5 w-5 text-alert-500" />
               <h2 className="mt-3 text-sm font-semibold text-ink-950">Need assistance?</h2>
               <p className="mt-1 text-xs leading-relaxed text-khaki-700">Send a request and include your barangay so the team can route it.</p>
             </div>
-            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
               <ClipboardList className="h-5 w-5 text-signal-600" />
               <h2 className="mt-3 text-sm font-semibold text-ink-950">Track your record</h2>
               <p className="mt-1 text-xs leading-relaxed text-khaki-700">Sign in as an affected family to see registered needs and delivery status.</p>
             </div>
-            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+            <div className="rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
               <ShieldAlert className="h-5 w-5 text-verified-600" />
               <h2 className="mt-3 text-sm font-semibold text-ink-950">Urgent danger</h2>
               <p className="mt-1 text-xs leading-relaxed text-khaki-700">For immediate safety risks, contact your barangay emergency desk first.</p>
@@ -122,7 +157,7 @@ export default function HelpPage() {
                 Family ID
                 <input value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="e.g. FAM-0422" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 font-mono text-sm uppercase focus:border-verified-500 sm:max-w-xs" />
               </label>
-              {familyId && !familyRecord && <p className="mt-2 text-xs text-alert-700">We could not find that demo record. Check the ID on your registration slip or send a request below.</p>}
+              {familyId && !familyRecord && <p className="mt-2 text-xs text-alert-700">We could not find that family record. Check the ID on your registration slip or send a request below.</p>}
               {familyRecord && <div className="mt-4 border-t border-verified-500/20 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><span className="font-mono text-sm font-semibold text-ink-950">{familyRecord.alias}</span><span className="ml-2 inline-flex items-start gap-1 text-xs text-khaki-600"><MapPin className="mt-0.5 h-3 w-3 shrink-0" />{formatPhilippineLocation({ ...familyRecord, barangay: familyRecord.barangay })}</span></div>
@@ -135,6 +170,33 @@ export default function HelpPage() {
                       ? "Verification rejected — contact the response team for follow-up."
                       : "Pending on-site inspection — not yet eligible for relief allocation."}
                 </p>
+                <section className="mt-4 rounded-lg border border-paper-300 bg-paper-100 p-4" aria-label="Assistance progress">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-ink-950">Assistance progress</h3>
+                    <span className="font-mono text-xs tabular-nums text-khaki-600">{completedFamilySteps} of 5 steps complete</span>
+                  </div>
+                  <div
+                    className="mt-3 h-2 overflow-hidden rounded-full bg-paper-200"
+                    role="progressbar"
+                    aria-label="Assistance progress"
+                    aria-valuemin={0}
+                    aria-valuemax={5}
+                    aria-valuenow={completedFamilySteps}
+                  >
+                    <div className="h-full rounded-full bg-verified-500 transition-all duration-500" style={{ width: `${completedFamilySteps * 20}%` }} />
+                  </div>
+                  <ol className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+                    {familyProgressSteps.map((step, index) => (
+                      <li key={step.label} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${step.complete ? "border-verified-500/30 bg-verified-500/5 text-verified-700" : "border-paper-300 bg-paper-50 text-khaki-700"}`}>
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-current font-mono text-xs tabular-nums">
+                          {step.complete ? <CheckCircle2 className="h-4 w-4 spring-pop" /> : index + 1}
+                        </span>
+                        {step.label}
+                      </li>
+                    ))}
+                  </ol>
+                  {!familyProgressSteps[0]?.complete && <p className="mt-3 text-xs leading-relaxed text-khaki-600">Submit a help request below to start tracking this assistance journey.</p>}
+                </section>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Registered needs</span><span className="mt-1 block text-sm font-semibold text-ink-950">{familyRecord.needs.length} items</span></div>
                   <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Assistance value</span><span className="mt-1 block font-mono text-sm font-semibold text-ink-950">{formatPhp(getFamilyTotalCostPhp(familyRecord))}</span></div>
@@ -143,7 +205,7 @@ export default function HelpPage() {
             </section>
           )}
           {!user && (
-            <section className="mt-8 rounded-xl border border-paper-300 bg-paper-50 p-5">
+            <section className="mt-8 rounded-xl border border-paper-300 bg-paper-50 p-5 shadow-sm transition-all duration-200 hover:shadow-lg">
               <span className="font-mono text-[10px] uppercase tracking-widest text-khaki-600">Family access</span>
               <h2 className="mt-1 font-display text-lg font-bold text-ink-950">Open a family support thread</h2>
               <p className="mt-1 text-xs text-khaki-700">Enter your registered Family ID to message the response team. Sign in as that family for private account access.</p>
@@ -159,9 +221,9 @@ export default function HelpPage() {
           {messageFamilyRecord && <FamilyMessageThread familyId={messageFamilyRecord.id} />}
         </section>
 
-        <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm">
+        <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm transition-all duration-200 hover:shadow-lg">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><MessageCircle className="h-4 w-4 text-alert-500" /> Send a help request</div>
-          <p className="mt-2 text-xs leading-relaxed text-khaki-700">Your request receives a tracking ID and is saved in this browser demo for the relevant local LGU / DRRMO response team.</p>
+          <p className="mt-2 text-xs leading-relaxed text-khaki-700">Your request receives a tracking ID and is saved in this browser for coordination with the relevant local LGU / DRRMO response team.</p>
           {submitted ? (
             <div className="mt-6 rounded-lg border border-verified-500/40 bg-verified-500/8 p-4">
               <CheckCircle2 className="h-5 w-5 text-verified-600" />

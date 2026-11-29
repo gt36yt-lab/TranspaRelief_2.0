@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, UserPlus } from "lucide-react";
 import { formatPhp } from "../../lib/format";
+import { notifyToast } from "../../lib/toast";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useDisasters } from "../../context/DisasterContext";
 import { LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
@@ -106,6 +107,7 @@ export function FamilyForm() {
     setConfirmation(
       `${nextId} ${queued ? "saved offline" : "registered"} in ${locationSelection.barangay} — ${needs.length} need${needs.length !== 1 ? "s" : ""} totaling ${formatPhp(total)} ${queued ? "queued for sync" : "added to the master inventory"}.`,
     );
+    notifyToast(`${nextId} ${queued ? "saved offline" : "registered"} in ${locationSelection.barangay}.`);
     const encodedNeeds = needs.map((need) => `${need.label}:${need.quantity}`).join(",");
     setSmsPayload([
       "TR",
@@ -237,6 +239,7 @@ export function FamilyForm() {
     }
     queueFamily(importedFamily);
     setConfirmation(`${importedFamily.id} imported from SMS relay and ${navigator.onLine ? "added to the registry" : "queued offline"}.`);
+    notifyToast(`${importedFamily.id} imported from SMS relay.`);
     setSmsImport("");
   }
 
@@ -363,7 +366,7 @@ export function FamilyForm() {
           <span className={`text-[11px] font-semibold ${navigator.onLine ? "text-verified-700" : "text-alert-700"}`}>{navigator.onLine ? "Online · sync ready" : "Offline · saved locally"}</span>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-khaki-700">Records are stored on this device during an outage and replayed automatically when connectivity returns. For SMS relay, send this compact payload to the configured LGU relay number.</p>
-        {smsPayload && <div className="mt-3 flex flex-wrap gap-2"><code className="min-w-0 flex-1 rounded-md bg-paper-50 px-3 py-2 text-[10px] text-ink-950 break-all">{smsPayload}</code><a href={`sms:?body=${encodeURIComponent(smsPayload)}`} className="rounded-full bg-signal-500 px-3 py-2 text-[11px] font-semibold text-ink-950">Open SMS</a></div>}
+        {smsPayload && <div className="mt-3 flex flex-wrap gap-2"><code className="min-w-0 flex-1 rounded-md bg-paper-50 px-3 py-2 text-[10px] text-ink-950 break-all">{smsPayload}</code><a href={`sms:?body=${encodeURIComponent(smsPayload)}`} className="rounded-full bg-signal-500 px-3 py-2 text-[11px] font-semibold text-ink-1000">Open SMS</a></div>}
         {pendingFamilies.length > 0 && <button type="button" onClick={syncPendingFamilies} className="mt-3 text-xs font-semibold text-signal-700 underline underline-offset-2">Sync queued records now</button>}
         <div className="mt-4 border-t border-signal-500/20 pt-3"><label className="block text-[11px] font-semibold text-ink-950">Import incoming SMS relay payload<textarea value={smsImport} onChange={(event) => setSmsImport(event.target.value)} rows={2} placeholder="TR|FAM|FAM-1234|Amas|5|Very High Priority|Emergency Food Packs:2" className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2.5 py-2 font-mono text-[10px] focus:border-signal-500" /></label><button type="button" onClick={importSmsPayload} disabled={!smsImport.trim()} className="mt-2 rounded-full border border-signal-500/50 px-3 py-1.5 text-[11px] font-semibold text-signal-700 disabled:opacity-40">Import SMS record</button></div>
       </div>

@@ -1,4 +1,5 @@
-import { ArrowDownLeft, ArrowUpRight, ExternalLink, ImageIcon, Receipt } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Copy, ExternalLink, ImageIcon, Receipt } from "lucide-react";
+import { useState } from "react";
 import type { LedgerEntry } from "../../types";
 import { formatAsset, formatDate, formatPhp, truncateTxHash } from "../../lib/format";
 import { EXPLORER_BASE } from "../../lib/stellar";
@@ -6,8 +7,11 @@ import { StampBadge } from "../ui/StampBadge";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useDisasters } from "../../context/DisasterContext";
 import { formatPhilippineLocation, LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
+import { notifyToast } from "../../lib/toast";
+import { getReliefSourceLabel } from "../../lib/agencies";
 
 export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
+  const [copyFeedback, setCopyFeedback] = useState<"copied" | "error" | null>(null);
   const isInflow = entry.type === "inflow";
   const { families } = useFamilyRegistry();
   const { disasters } = useDisasters();
@@ -24,6 +28,8 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
     ? `for ${linkedFamily.alias} · ${formatPhilippineLocation({ ...linkedFamily, barangay: linkedFamily.barangay })}`
     : linkedDisaster
       ? `${linkedDisaster.title} · ${formatPhilippineLocation(linkedDisaster)}`
+      : isInflow && entry.reliefPool
+        ? `to the ${entry.reliefPool} needs pool`
       : isInflow && entry.destination === "general_fund"
         ? "to the nationwide disaster response fund"
         : isInflow
@@ -37,8 +43,21 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
     barangay: entry.barangaysServed.join(", "),
   }) : "";
 
+  async function copyTransactionHash() {
+    try {
+      await navigator.clipboard.writeText(entry.txHash);
+      setCopyFeedback("copied");
+      notifyToast("Transaction hash copied to clipboard.");
+      window.setTimeout(() => setCopyFeedback(null), 1800);
+    } catch {
+      setCopyFeedback("error");
+      notifyToast("Could not copy the transaction hash. Check browser clipboard permissions.", "error");
+      window.setTimeout(() => setCopyFeedback(null), 2500);
+    }
+  }
+
   return (
-    <div className="rounded-lg border border-paper-300 bg-paper-50 p-4 sm:p-5">
+    <div className="rounded-2xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-400/30 hover:shadow-lg sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span
@@ -63,6 +82,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
                 <div className="mt-0.5 text-xs text-khaki-600">
                   {destinationLabel}
                 </div>
+                <div className="mt-1 text-[10px] text-khaki-500">Funding source: Public Donor Pool</div>
               </>
             ) : (
               <>
@@ -73,6 +93,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
                   {entry.purpose}
                 </div>
                 <div className="mt-1 max-w-md text-[10px] text-khaki-500">{outflowLocation}</div>
+                <div className="mt-1 text-[10px] text-khaki-500">Fulfilling agency: {entry.fulfillingAgency ? getReliefSourceLabel(entry.fulfillingAgency) : "Not recorded"}</div>
               </>
             )}
           </div>
@@ -104,18 +125,24 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-paper-200 pt-3">
         <div className="flex items-center gap-2">
-          <StampBadge label="Verified on-chain" tone="verified" />
-          <span className="text-[11px] text-khaki-500">{formatDate(entry.timestamp)}</span>
+          <StampBadge label="Confirmed on Ledger" tone="verified" />
+          <span className="font-mono text-[11px] tabular-nums text-khaki-500">{formatDate(entry.timestamp)}</span>
         </div>
-        <a
-          href={`${EXPLORER_BASE}/tx/${entry.txHash}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 font-mono text-[11px] text-khaki-600 hover:text-ink-950"
-        >
-          {truncateTxHash(entry.txHash)}
-          <ExternalLink className="h-3 w-3" />
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`${EXPLORER_BASE}/tx/${entry.txHash}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-khaki-600 hover:text-ink-950"
+          >
+            {truncateTxHash(entry.txHash)}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+          <button type="button" onClick={copyTransactionHash} aria-label={`Copy transaction hash ${truncateTxHash(entry.txHash)}`} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-paper-300 px-2.5 text-[10px] font-semibold text-khaki-600 transition-colors hover:border-orange-400/40 hover:text-orange-200">
+            <Copy className="h-3 w-3" />
+            {copyFeedback === "copied" ? "Copied!" : copyFeedback === "error" ? "Copy failed" : "Copy hash"}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Map, Search, Users } from "lucide-react";
-import { Link } from "react-router-dom";
+import { AlertTriangle, CalendarClock, Map, Radio, RotateCcw, Search, Siren, Users } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AgencyCoordinationPanel } from "../components/AgencyCoordinationPanel";
 import { PhilippinesDisasterMap } from "../components/PhilippinesDisasterMap";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 import { HeroStats } from "../components/dashboard/HeroStats";
@@ -11,7 +12,7 @@ import { useDisasters } from "../context/DisasterContext";
 import { formatNumber } from "../lib/format";
 import { URGENCY_LEVELS } from "../lib/urgency";
 import { normalizeRegionLabel } from "../data/philippineLocations";
-import type { DisasterReport, DisasterStatus, DisasterType, IslandGroup, UrgencyLevel } from "../types";
+import { AGENCY_TYPES, type AgencyType, type DisasterReport, type DisasterStatus, type DisasterType, type IslandGroup, type UrgencyLevel } from "../types";
 
 type StatusFilter = "all" | DisasterStatus | "State of Calamity";
 type DateFilter = "all" | "24h" | "7d" | "30d";
@@ -86,6 +87,8 @@ function isOpenCampaign(report: DisasterReport): boolean {
 
 export default function DashboardPage() {
   const { disasters } = useDisasters();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAgency = searchParams.get("agency");
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<PsgcLocationSelection>({
     islandGroup: "all",
@@ -97,6 +100,9 @@ export default function DashboardPage() {
   const [disasterType, setDisasterType] = useState<"all" | DisasterType>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  const [agencyFilter, setAgencyFilter] = useState<AgencyType | null>(
+    () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? null,
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const filteredDisasters = useMemo(() => {
@@ -118,6 +124,10 @@ export default function DashboardPage() {
           barangay.toLocaleLowerCase("en") === location.barangay.toLocaleLowerCase("en"),
         )) return false;
         if (disasterType !== "all" && report.disasterType !== disasterType) return false;
+        if (agencyFilter
+          && report.reportedByAgency !== agencyFilter
+          && !report.verifiedByAgencies?.includes(agencyFilter)
+          && !(agencyFilter === "LGU" && !report.reportedByAgency)) return false;
         if (status === "State of Calamity" && !report.stateOfCalamity) return false;
         if (status !== "all" && status !== "State of Calamity" && report.status !== status) return false;
         return matchesRecency(report, dateFilter);
@@ -125,7 +135,7 @@ export default function DashboardPage() {
       .sort((first, second) =>
         new Date(second.lastUpdatedAt).getTime() - new Date(first.lastUpdatedAt).getTime(),
       );
-  }, [dateFilter, disasterType, disasters, location, query, status]);
+  }, [agencyFilter, dateFilter, disasterType, disasters, location, query, status]);
 
   const selectedDisaster = filteredDisasters.find((report) => report.id === selectedId)
     ?? filteredDisasters.find((report) =>
@@ -166,13 +176,34 @@ export default function DashboardPage() {
     setSelectedId(firstReport?.id ?? null);
   }
 
+  function clearFilters() {
+    setQuery("");
+    setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
+    setDisasterType("all");
+    setStatus("all");
+    setDateFilter("all");
+    setAgencyFilter(null);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("agency");
+    setSearchParams(nextParams, { replace: true });
+    setSelectedId(null);
+  }
+
+  function selectAgency(agency: AgencyType | null) {
+    setAgencyFilter(agency);
+    const nextParams = new URLSearchParams(searchParams);
+    if (agency) nextParams.set("agency", agency);
+    else nextParams.delete("agency");
+    setSearchParams(nextParams, { replace: true });
+  }
+
   return (
     <div className="min-h-screen bg-[#0B121E] text-white">
       <header className="relative overflow-hidden border-b border-white/10 bg-[#0B121E]">
         <div className="contour-rings absolute inset-0 opacity-30" />
         <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#0B121E]">Luzon · Visayas · Mindanao</span>
+            <span className="rounded-full border border-orange-300/30 bg-orange-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-orange-100">Luzon · Visayas · Mindanao</span>
             <span className="rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-orange-200">Philippine Disaster Watch</span>
           </div>
           <h1 className="mt-4 max-w-4xl font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
@@ -183,7 +214,7 @@ export default function DashboardPage() {
           </p>
           <div className="mt-4 inline-flex max-w-3xl items-start gap-2 rounded-lg border border-amber-200/20 bg-amber-200/5 px-3 py-2 text-[10px] leading-relaxed text-amber-100">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" />
-            Seeded events are illustrative demo scenarios, not official live alerts. Check local government and national agency channels for emergency instructions.
+            Seeded events are illustrative scenarios, not official live alerts. Check local government and national agency channels for emergency instructions.
           </div>
 
           <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -194,14 +225,14 @@ export default function DashboardPage() {
               { label: "Open Relief Campaigns", value: openCampaigns, note: "Verified, response, or recovery", icon: CalendarClock, tone: "text-verified-700 bg-verified-500/10" },
               { label: "Verified Updates", value: disasters.filter((report) => report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery").length, note: "Verified reports and response entries", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
             ].map((item) => (
-              <article key={item.label} className="rounded-xl border border-white/10 bg-[#111B2B] p-4 shadow-sm">
+              <article key={item.label} className="rounded-xl border border-white/10 bg-[#111B2B] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-200/20 hover:shadow-[0_12px_30px_rgba(154,52,18,0.12)]">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.label}</p>
                     <p className="mt-1 font-mono text-3xl font-bold text-white">{formatNumber(item.value)}</p>
                     <p className="mt-1 text-[10px] text-slate-400">{item.note}</p>
                   </div>
-                  <span className={`rounded-lg p-2 ${item.tone}`}><item.icon className="h-4 w-4" /></span>
+                  <span className={`rounded-lg p-2 ${item.tone}`}><item.icon className={`h-4 w-4 ${item.label === "Active Disasters" || item.label === "Areas Under State of Calamity" ? "animate-pulse-dot" : ""}`} /></span>
                 </div>
               </article>
             ))}
@@ -210,7 +241,12 @@ export default function DashboardPage() {
       </header>
 
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
-        <section aria-label="Disaster search and filters" className="rounded-2xl border border-white/10 bg-[#111B2B] p-4">
+        <AgencyCoordinationPanel
+          disasters={disasters}
+          selectedAgency={agencyFilter}
+          onSelectAgency={selectAgency}
+        />
+        <section aria-label="Disaster search and filters" className="rounded-2xl border border-white/10 bg-[#111B2B] p-4 shadow-sm transition-shadow duration-200 hover:shadow-[0_12px_30px_rgba(154,52,18,0.08)]">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label className="relative block sm:col-span-2 xl:col-span-1">
               <span className="sr-only">Search disasters and locations</span>
@@ -266,15 +302,20 @@ export default function DashboardPage() {
         <section>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-orange-200">Participating LGU reports</span>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-orange-200">{agencyFilter ? `Reports involving ${agencyFilter}` : "Participating agency reports"}</span>
               <h2 className="mt-1 font-display text-2xl font-bold text-white">Verified Updates Feed</h2>
-              <p className="mt-1 text-xs text-slate-400">Reports remain visible through verification, active response, and recovery. Seed records are labelled demo scenarios.</p>
+              <p className="mt-1 text-xs text-slate-400">Reports remain visible through verification, active response, and recovery. Seed records are clearly labelled as illustrative.</p>
             </div>
-            <Link to="/admin" className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#0B121E]">LGU report access</Link>
+            <Link to="/admin" className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#0B121E]">Agency report access</Link>
           </div>
 
           {filteredDisasters.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-white/20 bg-[#111B2B] px-5 py-10 text-center text-sm text-slate-400">No reports match the current search and filters.</div>
+            <div className="mt-5 rounded-2xl border border-dashed border-white/20 bg-[#111B2B] px-5 py-10 text-center">
+              <Search className="mx-auto h-6 w-6 text-slate-400" />
+              <p className="mt-3 text-sm font-semibold text-slate-100">No reports match the current filters</p>
+              <p className="mt-1 text-xs text-slate-400">Try another location, date range, disaster type, or status.</p>
+              <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500"><RotateCcw className="h-3.5 w-3.5" /> Reset filters</button>
+            </div>
           ) : (
             <div className="mt-5 grid gap-4 lg:grid-cols-2">
               {filteredDisasters.map((report) => {
@@ -286,7 +327,7 @@ export default function DashboardPage() {
                     key={report.id}
                     to={`/disaster/${encodeURIComponent(report.id)}`}
                     onClick={() => selectDisaster(report)}
-                    className={`block rounded-xl border bg-[#111B2B] p-4 text-left transition-shadow hover:shadow-md ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-white/10"}`}
+                    className={`block rounded-xl border bg-[#111B2B] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(154,52,18,0.14)] ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-white/10 hover:border-orange-200/20"}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -295,16 +336,23 @@ export default function DashboardPage() {
                         <p className="mt-1 text-xs text-slate-300">{report.cityMunicipality}, {report.province} · {report.region}</p>
                       </div>
                       <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[9px] font-semibold text-slate-200">
-                        {report.status === "Pending" ? "Pending verification" : report.status === "Rejected" ? "Rejected" : "LGU verified"}
+                        {report.status === "Pending" ? "Pending verification" : report.status === "Rejected" ? "Rejected" : "Verified"}
                       </span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold ${SEVERITY_TONE[report.severity]}`}>{report.severity}</span>
-                      <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold ${STATUS_TONE[report.status]}`}>{report.status}</span>
-                      {report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && <span className="rounded-full border border-alert-500/30 bg-alert-500/10 px-2.5 py-1 text-[9px] font-semibold text-alert-700">State of Calamity</span>}
+                      <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[9px] font-semibold ${STATUS_TONE[report.status]}`}>
+                        {report.status === "Active Response" && <Radio aria-hidden="true" className="h-3 w-3 animate-pulse-dot" />}
+                        {report.status}
+                      </span>
+                      {report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && <span className="inline-flex items-center gap-1 rounded-full border border-alert-500/30 bg-alert-500/10 px-2.5 py-1 text-[9px] font-semibold text-alert-700"><Siren aria-hidden="true" className="h-3 w-3 animate-pulse-dot" />State of Calamity</span>}
                       {report.stateOfCalamity && report.status === "Pending" && <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-1 text-[9px] font-semibold text-signal-700">Declaration pending verification</span>}
-                      {report.isSeedData && <span className="rounded-full bg-paper-200 px-2.5 py-1 text-[9px] font-semibold text-khaki-600">Demo scenario</span>}
+                      {report.isSeedData && <span className="rounded-full bg-paper-200 px-2.5 py-1 text-[9px] font-semibold text-khaki-600">Illustrative scenario</span>}
                     </div>
+                    <p className="mt-2 text-[10px] text-slate-400">
+                      Reported by {report.reportedByAgency ?? "LGU"}
+                      {report.verifiedByAgencies?.length ? ` · Co-verified by ${report.verifiedByAgencies.join(", ")}` : ""}
+                    </p>
                     <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-300">{latestSituationUpdate?.summary ?? report.impactSummary}</p>
                     <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-white/10 pt-3 text-[10px] text-slate-400">
                       <span><strong className="text-white">{report.barangaysAffected.length}</strong> barangays · {report.affectedFamiliesCount.toLocaleString("en-PH")} affected families</span>
@@ -320,7 +368,7 @@ export default function DashboardPage() {
 
         <details className="group rounded-xl border border-white/10 bg-[#111B2B]">
           <summary className="cursor-pointer list-none p-4 font-display text-base font-bold text-white marker:hidden">
-            <span className="inline-flex items-center gap-2"><span className="rounded-full bg-white px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-[#0B121E]">Local demo</span> Open the local relief operations dashboard</span>
+            <span className="inline-flex items-center gap-2"><span className="rounded-full border border-orange-300/30 bg-orange-500/15 px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-orange-100">Operations</span> Open the retained relief operations dashboard</span>
             <span className="mt-1 block text-[10px] font-normal text-slate-400">Preserves the sample fund, needs inventory, response pulse, and Stellar wallet summaries.</span>
           </summary>
           <div className="border-t border-paper-200">

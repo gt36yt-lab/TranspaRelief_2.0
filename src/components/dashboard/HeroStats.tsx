@@ -81,7 +81,7 @@ export function HeroStats() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
         {/* Status strip */}
         <div className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <span className="inline-flex -rotate-1 items-center gap-2 rounded-full bg-alert-500 px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white shadow-lg shadow-alert-600/30">
+          <span className="inline-flex -rotate-1 items-center gap-2 rounded-full bg-alert-500 px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-ink-1000 shadow-lg shadow-alert-600/30">
             <Radio className="h-3.5 w-3.5 animate-pulse-dot" />
             Signal No. {calamitySummary.signalLevel} · Active Response
           </span>
@@ -102,7 +102,7 @@ export function HeroStats() {
           </span>
         </div>
 
-        <h1 className="max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-paper-50 sm:text-5xl">
+        <h1 className="max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl">
           {calamitySummary.calamityName}: every peso, tracked from wallet to
           warehouse to household.
         </h1>
@@ -117,14 +117,14 @@ export function HeroStats() {
             className="h-full"
             panelTitle="What the LGU fund has covered"
             trigger={
-              <div className="h-full rounded-xl border-2 border-ink-700 bg-ink-900 p-5 transition-colors hover:border-verified-500/60">
+              <div className="h-full rounded-xl border border-white/10 bg-ink-900 p-5 transition-colors hover:border-verified-500/60">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-paper-300">
                     LGU Calamity Fund
                   </span>
                   <span className="font-mono text-[10px] text-paper-400/70">hover ↓</span>
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-paper-50 sm:text-4xl">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-white sm:text-4xl">
                   {formatPhp(lguAllocated)}
                 </div>
                 <ProgressBar
@@ -163,7 +163,7 @@ export function HeroStats() {
                 className="relative h-full overflow-hidden rounded-xl border-2 border-alert-400/40 p-5 shadow-lg shadow-alert-600/20 transition-shadow hover:shadow-alert-600/30"
                 style={{
                   backgroundImage:
-                    "linear-gradient(135deg, var(--color-alert-600), var(--color-signal-600))",
+                    "linear-gradient(135deg, #E85D1A 0%, #B83A14 100%)",
                 }}
               >
                 <div className="flex items-center justify-between">
@@ -175,7 +175,7 @@ export function HeroStats() {
                 <div className="mt-2 font-mono-num text-3xl font-bold text-white sm:text-4xl">
                   {formatPhp(shortfall)}
                 </div>
-                <div className="mt-4 flex items-center gap-1.5 rounded-md bg-black/15 px-2.5 py-1.5 text-[11px] font-semibold text-white">
+                <div className="mt-4 flex items-center gap-1.5 rounded-md bg-slate-900/35 px-2.5 py-1.5 text-[11px] font-semibold text-orange-50">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   shortfall beyond the LGU fund
                 </div>
@@ -183,8 +183,7 @@ export function HeroStats() {
             }
           >
             <p className="mb-3.5 text-sm leading-relaxed text-paper-200">
-              This total is still tangible goods, itemized below. Fund a whole
-              category or a single family on the Family Registry.
+              This total reflects the tangible goods itemized below. Contributions go to approved needs categories; donors cannot select an individual household.
             </p>
             <ul className="space-y-2.5 border-t border-ink-800 pt-3">
               {items.map((it) => (
@@ -208,14 +207,14 @@ export function HeroStats() {
           className="mt-4 block"
           panelTitle="Overall needs breakdown"
           trigger={
-            <div className="rounded-xl border-2 border-ink-700 bg-ink-900/80 p-5 transition-colors hover:border-signal-500/50">
+            <div className="rounded-xl border border-white/10 bg-ink-900 p-5 transition-colors hover:border-signal-500/50">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-[10px] uppercase tracking-widest text-paper-300">
                   Overall Needs — met &amp; to meet
                 </span>
-                <span className="font-mono-num text-sm font-semibold text-paper-50">
-                  {formatPhp(metSoFar, { compact: true })} met of{" "}
-                  {formatPhp(totalNeeded, { compact: true })}
+                <span className="font-mono-num text-sm font-semibold">
+                  <span className="text-white">{formatPhp(metSoFar, { compact: true })}</span>
+                  <span className="text-paper-300"> / {formatPhp(totalNeeded, { compact: true })}</span>
                 </span>
               </div>
               <ProgressBar percent={fundedRatio * 100} tone="signal" className="mt-3" />
@@ -297,7 +296,7 @@ export function HeroStats() {
             )}
             {balances === null && (
               <span className="text-xs text-paper-400">
-                No live balance yet on this demo account — showing cached
+                No live balance yet on this sample account — showing cached
                 figures above.
               </span>
             )}

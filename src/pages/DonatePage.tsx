@@ -4,9 +4,11 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Download,
   Droplet,
   ExternalLink,
   Loader2,
+  Printer,
   Smartphone,
   CreditCard,
   Banknote,
@@ -22,6 +24,8 @@ import { DonorContributionUpdates } from "../components/donations/DonorContribut
 import { assetRates } from "../data/mockData";
 import { formatAsset, formatPhp, phpToAsset, truncateAddress } from "../lib/format";
 import { formatPhilippineLocation } from "../data/philippineLocations";
+import { notifyToast } from "../lib/toast";
+import { RELIEF_POOL_CATEGORIES, type ReliefPoolCategory } from "../types";
 import {
   CONTRACT_ID,
   EXPLORER_BASE,
@@ -36,7 +40,18 @@ import {
 
 type Asset = "XLM" | "USDC" | "PHPC";
 type PaymentMethod = "stellar" | "gcash" | "maya" | "paypal";
-const ASSETS: Asset[] = ["XLM", "USDC", "PHPC"];
+interface DonationReceipt {
+  reference: string;
+  amountPhp: number;
+  asset: Asset;
+  assetAmount: number;
+  target: string;
+  paymentMethod: PaymentMethod;
+  network: string;
+  recordedAt: string;
+  onChain: boolean;
+}
+const ASSETS: Asset[] = ["XLM"];
 const PRESETS_PHP = [500, 1500, 5000, 15000];
 const PAYMENT_METHODS: { id: PaymentMethod; label: string; description: string; icon: typeof Wallet }[] = [
   { id: "stellar", label: "Stellar", description: "On-chain XLM via Freighter", icon: Wallet },
@@ -55,6 +70,8 @@ function isOpenCampaign(status: string): boolean {
 export default function DonatePage() {
   const [params] = useSearchParams();
   const disasterId = params.get("disaster");
+  const [poolSelection, setPoolSelection] = useState<{ disasterId: string | null; pool: ReliefPoolCategory } | null>(null);
+  const selectedPool = poolSelection?.disasterId === disasterId ? poolSelection.pool : null;
   const { families } = useFamilyRegistry();
   const { disasters } = useDisasters();
 
@@ -62,6 +79,11 @@ export default function DonatePage() {
     () => disasters.find((report) => report.id === disasterId && isOpenCampaign(report.status)) ?? null,
     [disasterId, disasters],
   );
+  const activeCampaign = selectedPool ? null : disasterCampaign;
+
+  function selectReliefPool(pool: ReliefPoolCategory | null) {
+    setPoolSelection(pool ? { disasterId, pool } : null);
+  }
   const { address, status, balances, network, connect } = useWallet();
   const { donations, addDonation } = useDonations();
   const { user, setDisplayNamePublic } = useAuth();
@@ -76,7 +98,7 @@ export default function DonatePage() {
 
   const [friendbotState, setFriendbotState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [sendState, setSendState] = useState<"idle" | "signing" | "submitting" | "done" | "error">("idle");
-  const [txHash, setTxHash] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<DonationReceipt | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [allocationError, setAllocationError] = useState<string | null>(null);
   /** Whether the last successful tx went through the Soroban contract. */
@@ -85,21 +107,23 @@ export default function DonatePage() {
   const rate = assetRates.find((r) => r.asset === asset)?.phpRate ?? 1;
   const assetAmount = phpToAsset(phpAmount, rate);
 
-  const memoText = disasterCampaign ? `${disasterCampaign.id} relief` : "TranspaRelief donation";
+  const memoText = activeCampaign
+    ? `${activeCampaign.id} relief`
+    : selectedPool ? `${selectedPool} relief pool` : "TranspaRelief donation";
 
   const openCampaigns = disasters.filter((report) => isOpenCampaign(report.status));
-  const campaignFamilyFunding = disasterCampaign
+  const campaignFamilyFunding = activeCampaign
     ? families
-      .filter((record) => record.disasterName.trim().toLowerCase() === disasterCampaign.title.trim().toLowerCase())
+      .filter((record) => record.disasterName.trim().toLowerCase() === activeCampaign.title.trim().toLowerCase())
       .reduce((sum, record) => sum + record.amountFundedPhp, 0)
     : 0;
-  const campaignDonationFunding = disasterCampaign
-    ? donations.filter((donation) => donation.disasterId === disasterCampaign.id)
+  const campaignDonationFunding = activeCampaign
+    ? donations.filter((donation) => donation.disasterId === activeCampaign.id)
       .reduce((sum, donation) => sum + donation.phpEquivalent, 0)
     : 0;
   const campaignFunding = campaignFamilyFunding + campaignDonationFunding;
-  const campaignProgress = disasterCampaign && disasterCampaign.estimatedImpactPhp > 0
-    ? Math.min(100, (campaignFunding / disasterCampaign.estimatedImpactPhp) * 100)
+  const campaignProgress = activeCampaign && activeCampaign.estimatedImpactPhp > 0
+    ? Math.min(100, (campaignFunding / activeCampaign.estimatedImpactPhp) * 100)
     : 0;
 
   async function handleFriendbot() {
@@ -111,19 +135,23 @@ export default function DonatePage() {
 
   async function handleSend() {
     setAllocationError(null);
-    if (!disasterCampaign) {
+    setReceipt(null);
+    if (!activeCampaign && !selectedPool) {
       setSendState("error");
-      setErrorMsg("Choose an open disaster campaign before donating.");
+      setErrorMsg("Choose an open disaster campaign or needs category before donating.");
+      return;
+    }
+    if (!Number.isFinite(phpAmount) || phpAmount < 1) {
+      setSendState("error");
+      setErrorMsg("Enter a valid donation amount of at least ₱1.");
       return;
     }
     if (paymentMethod !== "stellar") {
       setSendState("submitting");
       setErrorMsg(null);
-      setTxHash(null);
       setUsedContract(false);
       await new Promise((resolve) => window.setTimeout(resolve, 900));
       const reference = `${paymentMethod.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
-      setTxHash(reference);
       setSendState("done");
       recordDonation(reference, "PHPC");
       return;
@@ -132,7 +160,6 @@ export default function DonatePage() {
     if (!address) return;
     setSendState("signing");
     setErrorMsg(null);
-    setTxHash(null);
     setUsedContract(false);
 
     const expectedNetwork = NETWORK === "testnet" ? "TESTNET" : "PUBLIC";
@@ -177,7 +204,6 @@ export default function DonatePage() {
       // While we were waiting the state may still be "signing"; flip to submitting
       // to show the polling banner, then done when the hash comes back.
       setSendState("submitting");
-      setTxHash(result.hash);
       setSendState("done");
       setUsedContract(true);
       recordDonation(result.hash);
@@ -196,19 +222,20 @@ export default function DonatePage() {
       setErrorMsg(result.error);
       return;
     }
-    setTxHash(result.hash);
     setSendState("done");
     recordDonation(result.hash);
   }
 
   function recordDonation(hash: string, donationAsset: Asset = asset) {
     if (!address && paymentMethod === "stellar") return;
-    const campaign = disasterCampaign;
-    if (!campaign) {
-      setAllocationError("The payment completed but no campaign was selected for its local tracking record.");
+    const campaign = activeCampaign;
+    if (!campaign && !selectedPool) {
+      setAllocationError("The payment completed but no funding target was selected for its local tracking record.");
       return;
     }
     const walletAlias = address ? `Freighter Wallet ••••${address.slice(-4)}` : "Community Donor";
+    const recordedAt = new Date().toISOString();
+    const contributionTarget = campaign?.title ?? `${selectedPool} needs category pool`;
     const donation = {
       id: `live-${hash}`,
       type: "inflow",
@@ -217,17 +244,19 @@ export default function DonatePage() {
       asset: donationAsset,
       assetAmount: donationAsset === asset ? assetAmount : phpAmount,
       phpEquivalent: phpAmount,
-      destination: campaign.id,
-      timestamp: new Date().toISOString(),
+      destination: campaign?.id ?? `relief-pool:${selectedPool}`,
+      timestamp: recordedAt,
       donorPublic: displayNamePublic,
       ...(user?.role === "donor" ? { donorUserId: user.id } : {}),
       ...(user?.email ? { donorEmail: user.email } : {}),
       ...(address ? { donorWalletAddress: address } : {}),
       ...(publicDonorName.trim() ? { donorIdentityName: publicDonorName.trim() } : {}),
-      disasterId: campaign.id,
+      ...(campaign ? { disasterId: campaign.id } : {}),
+      ...(selectedPool ? { reliefPool: selectedPool } : {}),
     } as const;
     try {
       addDonation(donation);
+      notifyToast("Contribution recorded for the selected campaign or needs pool.");
     } catch (donationSaveError) {
       setAllocationError(
         donationSaveError instanceof Error
@@ -235,14 +264,38 @@ export default function DonatePage() {
           : "Donation completed, but its local status update could not be saved.",
       );
     }
-
+    setReceipt({
+      reference: hash,
+      amountPhp: phpAmount,
+      asset: donationAsset,
+      assetAmount: donationAsset === asset ? assetAmount : phpAmount,
+      target: contributionTarget,
+      paymentMethod,
+      network: paymentMethod === "stellar" ? NETWORK : "Local simulation",
+      recordedAt,
+      onChain: paymentMethod === "stellar",
+    });
   }
 
-  const heading = disasterCampaign ? `Support ${disasterCampaign.title}` : "Choose a disaster campaign";
+  function downloadReceipt() {
+    if (!receipt) return;
+    const file = new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `TranspaRelief-receipt-${receipt.reference.slice(0, 12)}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notifyToast("Donation confirmation downloaded as JSON.");
+  }
 
-  const subhead = disasterCampaign
-    ? `Contributions are tagged to ${disasterCampaign.id} for campaign tracking across ${disasterCampaign.region}, Philippines.`
-    : "Choose a verified disaster campaign before contributing. Donations cannot be directed to an individual household.";
+  const heading = activeCampaign ? `Support ${activeCampaign.title}` : selectedPool ? `Support ${selectedPool}` : "Choose how to help";
+
+  const subhead = activeCampaign
+    ? `Contributions are tagged to ${activeCampaign.id} for campaign tracking across ${activeCampaign.region}, Philippines.`
+    : selectedPool
+      ? `Your contribution supports the ${selectedPool} needs category pool. Donors cannot direct funds to an individual household.`
+      : "Choose a verified disaster campaign or a needs category pool. Donors cannot direct funds to an individual household.";
 
   const isBusy = sendState === "signing" || sendState === "submitting";
   const canSend = status === "connected" && asset === "XLM" && !isBusy;
@@ -255,12 +308,12 @@ export default function DonatePage() {
       <h1 className="mt-1 font-display text-3xl font-bold text-ink-950">{heading}</h1>
       <p className="mt-2 max-w-xl text-sm text-khaki-700">{subhead}</p>
 
-      {disasterCampaign ? (
-        <section className="mt-5 rounded-xl border border-alert-500/30 bg-alert-500/5 p-4">
+      {activeCampaign ? (
+        <section className="mt-5 rounded-xl border border-alert-500/30 bg-alert-500/5 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-alert-700">{disasterCampaign.id} · {disasterCampaign.status}</span>
-              <p className="mt-1 text-xs text-khaki-700">{formatPhilippineLocation(disasterCampaign)} · {disasterCampaign.barangaysAffected.join(", ")}</p>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-alert-700">1. Selected verified campaign · {activeCampaign.id} · {activeCampaign.status}</span>
+              <p className="mt-1 text-xs text-khaki-700">{formatPhilippineLocation(activeCampaign)} · {activeCampaign.barangaysAffected.join(", ")}</p>
             </div>
             <Link to="/" className="text-xs font-semibold text-signal-700 underline underline-offset-2">View Disaster Watch</Link>
           </div>
@@ -268,10 +321,22 @@ export default function DonatePage() {
           <p className="mt-1 flex justify-between text-[10px] text-khaki-600"><span>{formatPhp(campaignFunding)} tracked in this browser</span><span>{campaignProgress.toFixed(1)}% of estimated impact</span></p>
           <p className="mt-2 text-[10px] leading-relaxed text-khaki-600">Campaign contributions are sent to the configured treasury address and tagged with this disaster ID; local browser campaign totals are tracking data, not a segregated bank account.</p>
         </section>
+      ) : selectedPool ? (
+        <section className="mt-5 rounded-xl border border-verified-500/30 bg-verified-500/5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-ink-950">1. Selected needs category · {selectedPool}</h2>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">This pooled contribution is not assigned to a named household. Relief eligibility remains needs-assessed.</p>
+            </div>
+            <button type="button" onClick={() => selectReliefPool(null)} className="min-h-11 rounded-lg border border-paper-300 px-3 py-2 text-sm font-semibold text-ink-950 hover:border-signal-500">
+              Choose a disaster campaign
+            </button>
+          </div>
+        </section>
       ) : (
-        <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4">
+        <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <div><h2 className="font-display text-base font-bold text-ink-950">Open Disaster Campaigns</h2><p className="mt-1 text-[11px] text-khaki-600">Browse verified response and recovery campaigns in all island groups.</p></div>
+            <div><h2 className="font-display text-base font-bold text-ink-950">1. Choose a verified disaster campaign</h2><p className="mt-1 text-[11px] text-khaki-600">Browse verified response and recovery campaigns in all island groups.</p></div>
             <Link to="/" className="text-[11px] font-semibold text-signal-700 underline underline-offset-2">Explore Disaster Watch</Link>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -286,7 +351,25 @@ export default function DonatePage() {
         </section>
       )}
 
-      {disasterCampaign && <>
+      <section className="mt-4 rounded-xl border border-paper-300 bg-paper-50 p-4">
+        <h2 className="font-display text-base font-bold text-ink-950">Or choose a needs category pool</h2>
+        <p className="mt-1 text-xs leading-relaxed text-khaki-700">Funds are pooled for prioritized relief. Individual household donations are not available.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {RELIEF_POOL_CATEGORIES.map((pool) => (
+            <button
+              key={pool}
+              type="button"
+              onClick={() => { selectReliefPool(pool); setSendState("idle"); setErrorMsg(null); }}
+              aria-pressed={selectedPool === pool}
+              className={`min-h-11 rounded-lg border p-3 text-left text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 ${selectedPool === pool ? "border-verified-400 bg-verified-500/10 text-ink-950 ring-1 ring-verified-400/40" : "border-paper-300 bg-paper-100 text-ink-950 hover:border-verified-500"}`}
+            >
+              {pool}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {(activeCampaign || selectedPool) && <>
       {/* Contract status pill */}
       <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-paper-300 bg-paper-50 px-3 py-1 text-[11px] font-mono text-khaki-600">
         <Zap className={`h-3 w-3 ${CONTRACT_READY ? "text-verified-500" : "text-khaki-400"}`} />
@@ -308,11 +391,11 @@ export default function DonatePage() {
         )}
       </div>
 
-      {/* ── Step 1: Connect ── */}
-      <section className="mt-8 rounded-xl border border-paper-300 bg-paper-50 p-6">
+      {/* ── Step 2: Payment method ── */}
+      <section className="mt-8 rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-base font-bold text-ink-950">
-            1. Choose a payment method
+            2. Choose a payment method
           </h2>
           {paymentMethod === "stellar" && status === "connected" && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-verified-500/12 px-2.5 py-1 text-[11px] font-semibold text-verified-600">
@@ -334,7 +417,7 @@ export default function DonatePage() {
               type="button"
               onClick={connect}
               disabled={status === "connecting"}
-              className="inline-flex items-center gap-2 rounded-full bg-signal-500 px-5 py-2.5 text-sm font-semibold text-ink-950 hover:bg-signal-400 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full bg-signal-500 px-5 py-2.5 text-sm font-semibold text-ink-1000 hover:bg-signal-400 disabled:opacity-60"
             >
               <Wallet className="h-4 w-4" />
               {status === "connecting" ? "Connecting…" : "Connect Freighter"}
@@ -390,12 +473,12 @@ export default function DonatePage() {
             </div>
           </div>
         ) : (
-          <p className="mt-4 rounded-lg border border-signal-500/30 bg-signal-500/5 p-3 text-xs leading-relaxed text-khaki-700"><strong className="text-ink-950">Demo checkout mode.</strong> This simulates a provider handoff and records a local reference. Real GCash, Maya, and PayPal settlement requires a backend integration.</p>
+          <p className="mt-4 rounded-lg border border-signal-500/30 bg-signal-500/5 p-3 text-xs leading-relaxed text-khaki-700"><strong className="text-ink-950">Local checkout simulation.</strong> This simulates a provider handoff and records a local reference. GCash, Maya, and PayPal settlement requires a verified payment-provider integration.</p>
         )}
       </section>
 
       {/* ── Step 2: Amount ── */}
-      <section className="mt-4 rounded-xl border border-paper-300 bg-paper-50 p-6">
+      <section className="mt-4 rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
         <h2 className="font-display text-base font-bold text-ink-950">
           2. Choose an amount
         </h2>
@@ -443,6 +526,7 @@ export default function DonatePage() {
             </select>
           </label>
         </div>
+        <p className="mt-2 text-xs leading-relaxed text-khaki-600">The configured Stellar payment route currently supports native XLM only.</p>
 
         <div className="mt-4 rounded-lg border border-verified-500/30 bg-verified-500/5 p-3 text-sm">
           You're sending{" "}
@@ -454,16 +538,10 @@ export default function DonatePage() {
           </span>
         </div>
 
-        {asset !== "XLM" && (
-          <p className="mt-3 flex items-start gap-1.5 text-xs text-khaki-600">
-            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            The Soroban contract currently accepts native XLM only. Switch to
-            XLM to use the live contract path.
-          </p>
-        )}
       </section>
 
       <section className="mt-4 rounded-xl border border-signal-500/30 bg-signal-500/5 p-5">
+        <h2 className="mb-3 font-display text-base font-bold text-ink-950">2. Donor details</h2>
         <label className="flex items-start gap-3 text-sm font-semibold text-ink-950">
           <input
             type="checkbox"
@@ -506,7 +584,7 @@ export default function DonatePage() {
             <span>Route</span>
             <span className="font-mono">
               {paymentMethod !== "stellar"
-                ? `${PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.label} demo checkout → local ledger`
+                ? `${PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.label} simulation → local ledger`
                 : asset === "XLM" && CONTRACT_READY
                 ? "Soroban contract → configured relief treasury"
                 : "Classic Horizon payment → configured relief treasury"}
@@ -542,7 +620,7 @@ export default function DonatePage() {
           type="button"
           onClick={handleSend}
           disabled={paymentMethod === "stellar" ? !canSend : isBusy}
-          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-verified-500 px-5 py-3 text-sm font-semibold text-ink-950 hover:bg-verified-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-verified-500 px-5 py-3 text-sm font-semibold text-ink-1000 hover:bg-verified-400 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {sendState === "signing" && paymentMethod === "stellar" && (
             <>
@@ -551,7 +629,7 @@ export default function DonatePage() {
           )}
           {sendState === "submitting" && (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" /> {paymentMethod === "stellar" ? "Confirming on-chain…" : "Opening secure checkout…"}
+              <Loader2 className="h-4 w-4 animate-spin" /> {paymentMethod === "stellar" ? "Confirming on-chain…" : "Recording local checkout simulation…"}
             </>
           )}
           {(sendState === "idle" || sendState === "done" || sendState === "error") && (
@@ -563,32 +641,42 @@ export default function DonatePage() {
         </button>
 
         {/* Success receipt */}
-        {sendState === "done" && txHash && (
-          <div className="mt-4 rounded-lg border border-verified-500/30 bg-verified-500/8 p-4 text-sm text-verified-700">
+        {sendState === "done" && receipt && (
+          <div id="donation-receipt" className="mt-4 rounded-lg border border-verified-500/30 bg-verified-500/8 p-4 text-sm text-verified-700">
             <div className="flex items-center gap-1.5 font-semibold">
-              <CheckCircle2 className="h-4 w-4" />
-              {paymentMethod !== "stellar"
-                ? `${PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.label} demo payment recorded`
+              <CheckCircle2 className="h-4 w-4 spring-pop" />
+              {receipt.paymentMethod !== "stellar"
+                ? `${PAYMENT_METHODS.find((method) => method.id === receipt.paymentMethod)?.label} local simulation recorded`
                 : usedContract
-                ? "Donation recorded by Soroban contract"
-                : "Donation confirmed on Stellar"}
+                  ? "Donation recorded by Soroban contract"
+                  : "Donation confirmed on Stellar"}
             </div>
+            <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+              <div><dt className="font-semibold">Contribution</dt><dd>{formatPhp(receipt.amountPhp)} · {formatAsset(receipt.assetAmount, receipt.asset)}</dd></div>
+              <div><dt className="font-semibold">Funding target</dt><dd>{receipt.target}</dd></div>
+              <div><dt className="font-semibold">Payment route</dt><dd>{PAYMENT_METHODS.find((method) => method.id === receipt.paymentMethod)?.label} · {receipt.network}</dd></div>
+              <div><dt className="font-semibold">Reference</dt><dd className="break-all font-mono">{receipt.reference}</dd></div>
+            </dl>
             {allocationError && <p role="alert" className="mt-2 text-xs text-alert-700">{allocationError}</p>}
-            {paymentMethod !== "stellar" && <p className="mt-1 text-xs text-verified-600/80">Reference <span className="font-mono font-semibold">{txHash}</span>. This is a local demo record, not a real provider charge.</p>}
-            {usedContract && paymentMethod === "stellar" && (
+            {receipt.paymentMethod !== "stellar" && <p className="mt-2 text-xs text-verified-600/80">This is a local simulation record, not a real provider charge.</p>}
+            {usedContract && receipt.paymentMethod === "stellar" && (
               <p className="mt-1 text-xs text-verified-600/80">
                 Your XLM was sent to the configured relief treasury and your donation
                 recorded on-chain by the CalamityDonation contract.
               </p>
             )}
-            <a
-              href={`${EXPLORER_BASE}/tx/${txHash}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-flex items-center gap-1 font-mono text-xs underline"
-            >
-              {truncateAddress(txHash, 8, 6)} <ExternalLink className="h-3 w-3" />
-            </a>
+            {receipt.paymentMethod === "stellar" && <a href={`${EXPLORER_BASE}/tx/${receipt.reference}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-xs underline">
+              {truncateAddress(receipt.reference, 8, 6)} <ExternalLink className="h-3 w-3" />
+            </a>}
+            <time className="mt-2 block text-xs">{new Date(receipt.recordedAt).toLocaleString("en-PH")}</time>
+            <div className="receipt-actions mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={downloadReceipt} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-verified-500/30 px-3 py-2 text-sm font-semibold text-ink-950 hover:bg-verified-500/10">
+                <Download className="h-4 w-4" /> Download receipt
+              </button>
+              <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-verified-500/30 px-3 py-2 text-sm font-semibold text-ink-950 hover:bg-verified-500/10">
+                <Printer className="h-4 w-4" /> Print receipt
+              </button>
+            </div>
           </div>
         )}
 
