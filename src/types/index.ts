@@ -113,6 +113,11 @@ export interface NeedsAssessment {
   ratings: NeedsAssessmentRatings;
   weightedScore: number;
   priorityLevel: NeedsPriorityLevel;
+  members?: number;
+  infantsToddlers?: number;
+  seniors?: number;
+  pwds?: number;
+  femaleMenstruatingAge?: number;
   observations: string;
   assessedByAgency?: AgencyType;
   coVerifiedByAgencies?: AgencyType[];
@@ -138,7 +143,12 @@ export interface Family {
   provincePsgcCode?: string;
   cityPsgcCode?: string;
   barangayPsgcCode?: string;
+  members: number;
   householdSize: number;
+  infantsToddlers: number;
+  seniors: number;
+  pwds: number;
+  femaleMenstruatingAge: number;
   urgency: UrgencyLevel;
   needs: FamilyNeedItem[];
   amountFundedPhp: number;
@@ -166,6 +176,7 @@ export interface ReliefAllocation {
   familyAlias: string;
   barangay: string;
   items: string[];
+  itemDetails?: FamilyNeedItem[];
   allocatedAmountPhp: number;
   sourceType: ReliefAllocationSourceType;
   sourceName: string;
@@ -239,6 +250,28 @@ export interface LedgerInflow {
   disasterId?: string;
   familyId?: string;
   reliefPool?: ReliefPoolCategory;
+  wholeSystemAllocation?: WholeSystemAllocation;
+}
+
+export interface WholeSystemAllocationShare {
+  disasterId: string;
+  campaignTitle: string;
+  priority: UrgencyLevel;
+  amountPhp: number;
+}
+
+export interface WholeSystemAllocation {
+  contributionPhp: number;
+  allocations: WholeSystemAllocationShare[];
+  unallocatedPhp: number;
+}
+
+export interface LedgerSystemAutoAllocationEntry {
+  id: string;
+  type: "system_auto_allocation";
+  txHash: string;
+  timestamp: string;
+  allocation: WholeSystemAllocation;
 }
 
 export const RELIEF_POOL_CATEGORIES = [
@@ -304,7 +337,7 @@ export interface LedgerOutflow {
   timestamp: string; // ISO
 }
 
-export type LedgerEntry = LedgerInflow | LedgerOutflow;
+export type LedgerEntry = LedgerInflow | LedgerOutflow | LedgerSystemAutoAllocationEntry;
 
 export interface CalamitySummary {
   cityName: string;

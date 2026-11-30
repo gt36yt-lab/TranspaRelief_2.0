@@ -25,10 +25,12 @@ import {
   type WalletBalance,
 } from "../../lib/stellar";
 import { useDonations } from "../../context/DonationContext";
+import { getWholeSystemAllocationEntries } from "../../utils/wholeSystemAllocation";
 
 export function LedgerPanel() {
   const { donations } = useDonations();
-  const sorted = [...ledgerEntries, ...donations].sort(
+  const systemAutoAllocations = getWholeSystemAllocationEntries(donations);
+  const sorted = [...ledgerEntries, ...donations, ...systemAutoAllocations].sort(
     (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
   );
   const [copied, setCopied] = useState(false);
@@ -113,6 +115,7 @@ export function LedgerPanel() {
       <div className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
         {sorted.slice(0, 8).map((e) => {
           const isInflow = e.type === "inflow";
+          const isAutoAllocation = e.type === "system_auto_allocation";
           return (
             <div key={e.id} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 hover:bg-ink-900">
               <span
@@ -125,15 +128,17 @@ export function LedgerPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-xs font-semibold text-paper-50">
-                    {isInflow ? e.donorAlias : e.vendor}
+                    {isInflow ? e.donorAlias : isAutoAllocation ? "System Auto-Allocation (Total Inflow)" : e.vendor}
                   </span>
                   <span className="shrink-0 font-mono-num text-xs text-paper-50">
-                    {isInflow ? formatAsset(e.assetAmount, e.asset) : formatPhp(e.phpAmount, { compact: true })}
+                    {isInflow ? formatAsset(e.assetAmount, e.asset) : isAutoAllocation ? formatPhp(e.allocation.contributionPhp, { compact: true }) : formatPhp(e.phpAmount, { compact: true })}
                   </span>
                 </div>
                 <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-khaki-500">
                   <span className="truncate">
-                    {isInflow
+                    {isAutoAllocation
+                      ? `${e.allocation.allocations.length} disaster campaign${e.allocation.allocations.length === 1 ? "" : "s"} · priority distribution`
+                      : isInflow
                       ? e.destination === "general_fund"
                         ? "general fund"
                         : `→ ${e.destination}`

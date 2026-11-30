@@ -46,6 +46,7 @@ interface FamilyRegistryValue {
     familyId: string;
     amountPhp: number;
     items: string[];
+    itemDetails?: Family["needs"];
     sourceReference?: string;
     relatedDonationIds?: string[];
   }) => ReliefAllocation;
@@ -65,12 +66,21 @@ const FamilyRegistryContext = createContext<FamilyRegistryValue | null>(null);
 
 function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationStatus): Family {
   const region = normalizeRegionLabel(family.region) || LEGACY_FAMILY_LOCATION.region;
+  const members = Number.isFinite(family.members) && family.members > 0
+    ? Math.floor(family.members)
+    : Math.max(1, Math.floor(family.householdSize || 1));
   const verificationStatus = family.verificationStatus ?? defaultStatus;
   const verifiedByAgency = AGENCY_TYPES.includes(family.verifiedByAgency as AgencyType)
     ? family.verifiedByAgency as AgencyType
     : verificationStatus === "verified" ? "LGU" : undefined;
   return {
     ...family,
+    members,
+    householdSize: members,
+    infantsToddlers: Math.max(0, Math.floor(family.infantsToddlers ?? 0)),
+    seniors: Math.max(0, Math.floor(family.seniors ?? 0)),
+    pwds: Math.max(0, Math.floor(family.pwds ?? 0)),
+    femaleMenstruatingAge: Math.max(0, Math.floor(family.femaleMenstruatingAge ?? 0)),
     barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
     islandGroup: family.islandGroup ?? getIslandGroupForRegion(region) ?? LEGACY_FAMILY_LOCATION.islandGroup,
     region,
@@ -168,6 +178,14 @@ function isReliefAllocation(value: unknown): value is ReliefAllocation {
     || (allocation.sourceReference !== undefined && typeof allocation.sourceReference !== "string")
     || (allocation.relatedDonationIds !== undefined
       && (!Array.isArray(allocation.relatedDonationIds) || !allocation.relatedDonationIds.every((id) => typeof id === "string")))
+    || (allocation.itemDetails !== undefined
+      && (!Array.isArray(allocation.itemDetails) || !allocation.itemDetails.every((item) =>
+        typeof item === "object" && item !== null
+        && typeof item.id === "string"
+        && typeof item.label === "string"
+        && typeof item.quantity === "number"
+        && typeof item.unitCostPhp === "number",
+      )))
     || typeof allocation.allocatedAt !== "string"
     || (allocation.status !== "ready_for_claiming" && allocation.status !== "claimed_verified")
   ) return false;
@@ -268,7 +286,19 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     if (matchingFamily) {
       const urgency = normalizeUrgencyValue(NEEDS_PRIORITY_LABELS[savedAssessment.priorityLevel]);
       nextFamilies = families.map((family) => family.id === matchingFamily.id
-        ? { ...family, urgency, latestNeedsAssessment: savedAssessment }
+        ? {
+          ...family,
+          urgency,
+          latestNeedsAssessment: savedAssessment,
+          ...(savedAssessment.members !== undefined ? {
+            members: savedAssessment.members,
+            householdSize: savedAssessment.members,
+          } : {}),
+          ...(savedAssessment.infantsToddlers !== undefined ? { infantsToddlers: savedAssessment.infantsToddlers } : {}),
+          ...(savedAssessment.seniors !== undefined ? { seniors: savedAssessment.seniors } : {}),
+          ...(savedAssessment.pwds !== undefined ? { pwds: savedAssessment.pwds } : {}),
+          ...(savedAssessment.femaleMenstruatingAge !== undefined ? { femaleMenstruatingAge: savedAssessment.femaleMenstruatingAge } : {}),
+        }
         : family);
       writeLocalStorageJson(STORAGE_KEY, nextFamilies);
     }
@@ -325,6 +355,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     familyId: string;
     amountPhp: number;
     items: string[];
+    itemDetails?: Family["needs"];
     sourceReference?: string;
     relatedDonationIds?: string[];
   }): ReliefAllocation {
@@ -346,6 +377,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       familyAlias: family.alias,
       barangay: family.barangay,
       items,
+      ...(input.itemDetails?.length ? { itemDetails: input.itemDetails.map((item) => ({ ...item })) } : {}),
       allocatedAmountPhp: input.amountPhp,
       sourceType: "lgu_allocation",
       sourceName: user.name,

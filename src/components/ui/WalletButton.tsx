@@ -35,7 +35,7 @@ export function WalletButton() {
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="inline-flex items-center gap-2 rounded-full border border-verified-500/60 bg-verified-700/20 px-3 py-1.5 font-mono text-xs text-verified-400 transition-colors hover:bg-verified-700/30"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F59E0B] px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-[#D97706]"
         >
           <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-verified-400" />
           {truncateAddress(address)}
@@ -123,7 +123,7 @@ export function WalletButton() {
         href="https://www.freighter.app/"
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1.5 rounded-full border border-paper-300/40 px-3 py-1.5 text-xs font-medium text-paper-200 hover:border-signal-400 hover:text-signal-400"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F59E0B] px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-[#D97706]"
       >
         Install Freighter
         <ExternalLink className="h-3 w-3" />
@@ -136,7 +136,7 @@ export function WalletButton() {
       type="button"
       onClick={connect}
       disabled={status === "connecting"}
-      className="inline-flex items-center gap-1.5 rounded-full bg-signal-500 px-3.5 py-1.5 text-xs font-semibold text-ink-1000 transition-colors hover:bg-signal-400 disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F59E0B] px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-[#D97706] disabled:opacity-60"
     >
       <Wallet className="h-3.5 w-3.5" />
       {status === "connecting" ? "Connecting…" : "Connect Wallet"}

@@ -78,14 +78,14 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-ink-800 bg-ink-950 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-widest text-paper-200">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0F172A] bg-[#0F172A] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-widest text-white">
           <ShieldCheck className="h-3 w-3 text-signal-400" /> Restricted access
         </span>
         <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">
           Multi-Agency Relief Coordination
         </span>
       </div>
-      <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">Agency Portal</h1>
+      <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">LGU Portal</h1>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-khaki-700">
         Workspace for LGU, CDRRMO, and DSWD personnel to verify disaster reports, assess household needs, and coordinate relief delivery.
       </p>
@@ -103,8 +103,8 @@ export default function AdminPage() {
               onClick={() => setTab(t.id)}
               className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${
                 activeTab === t.id
-                  ? "bg-ink-950 text-paper-50"
-                  : "text-khaki-700 hover:bg-paper-100"
+                  ? "border border-[#D6CEC0] bg-[#FCF9F2] text-[#0F172A] shadow-sm"
+                  : "text-[#4A453E] hover:bg-[#F0EBE0]"
               }`}
             >
               <t.icon className="h-4 w-4" />

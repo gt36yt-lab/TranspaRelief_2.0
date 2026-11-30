@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "./components/layout/Navbar";
 import { Footer } from "./components/layout/Footer";
 import { WalletProvider } from "./context/WalletContext";
@@ -19,8 +19,20 @@ import { MessageProvider } from "./context/MessageContext";
 import { DisasterProvider } from "./context/DisasterContext";
 import DisasterDetailPage from "./pages/DisasterDetailPage";
 import { ToastViewport } from "./components/ui/ToastViewport";
+import { useAuth } from "./context/AuthContext";
+
+function RegisteredHouseholdHelpRoute() {
+  const { user } = useAuth();
+  return user?.role === "family"
+    ? <HelpPage />
+    : <Navigate to="/login" state={{ from: "/help", prompt: "registered_household" }} replace />;
+}
 
 export default function App() {
+  const location = useLocation();
+  const isNavyRoute = location.pathname === "/" || location.pathname === "/help";
+  const rootTheme = isNavyRoute ? "theme-navy-grid" : "theme-white-grid theme-operational";
+
   return (
     <WalletProvider>
       <AuthProvider>
@@ -30,7 +42,7 @@ export default function App() {
           <DonationProvider>
           <HelpRequestProvider>
           <PayoutApprovalProvider>
-        <div className="flex min-h-screen flex-col">
+        <div className={`${rootTheme} flex min-h-screen flex-col`}>
           <Navbar />
           <main className="flex-1">
             <Routes>
@@ -39,7 +51,7 @@ export default function App() {
               <Route path="/ledger" element={<LedgerPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/donate" element={<DonatePage />} />
-              <Route path="/help" element={<HelpPage />} />
+              <Route path="/help" element={<RegisteredHouseholdHelpRoute />} />
               <Route path="/disaster/:disasterId" element={<DisasterDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
               <Route path="*" element={<NotFoundPage />} />

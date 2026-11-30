@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { useDonations } from "../context/DonationContext";
+import { getDisasterDonationFunding } from "../utils/wholeSystemAllocation";
 import { formatNumber, formatPhp } from "../lib/format";
-import { formatPhilippineLocation } from "../data/philippineLocations";
+import { formatPhilippineLocation, getIslandGroupForRegion } from "../data/philippineLocations";
 import { getCityCoordinates, projectLatLngToSvg } from "../data/psgcLocations";
 import type { DisasterReport, IslandGroup, UrgencyLevel } from "../types";
 
 interface PhilippinesDisasterMapProps {
   disasters: DisasterReport[];
+  islandGroupCounts?: DisasterReport[];
   selectedDisaster: DisasterReport | null;
   selectedIslandGroup: "all" | IslandGroup;
   onSelectDisaster: (disaster: DisasterReport) => void;
@@ -28,10 +30,10 @@ const MAP_WIDTH = 800;
 const MAP_HEIGHT = 1360;
 
 const SEVERITY_PIN: Record<UrgencyLevel, string> = {
-  "Very High Priority": "bg-[#EF4444] ring-red-200",
-  "High Priority": "bg-[#F97316] ring-orange-200",
-  "Moderate Priority": "bg-[#EAB308] ring-amber-200",
-  "Low Priority": "bg-[#22C55E] ring-green-200",
+  "Very High Priority": "bg-[#DC2626] ring-red-200",
+  "High Priority": "bg-[#EA580C] ring-orange-200",
+  "Moderate Priority": "bg-[#D97706] ring-amber-200",
+  "Low Priority": "bg-[#059669] ring-emerald-200",
 };
 
 function formatTimestamp(value: string): string {
@@ -56,6 +58,7 @@ function isMappable(disaster: DisasterReport): boolean {
 
 export function PhilippinesDisasterMap({
   disasters,
+  islandGroupCounts,
   selectedDisaster,
   selectedIslandGroup,
   onSelectDisaster,
@@ -68,6 +71,7 @@ export function PhilippinesDisasterMap({
   const { families } = useFamilyRegistry();
   const { donations } = useDonations();
   const mapReports = disasters.filter(isMappable);
+  const countReports = islandGroupCounts ?? disasters;
   const relatedFamilies = selectedDisaster
     ? families.filter((family) => {
       const familyDisaster = family.disasterName.trim().toLowerCase();
@@ -83,8 +87,7 @@ export function PhilippinesDisasterMap({
     : undefined;
   const householdFunding = relatedFamilies.reduce((total, family) => total + family.amountFundedPhp, 0);
   const campaignDonations = selectedDisaster
-    ? donations.filter((donation) => donation.disasterId === selectedDisaster.id)
-      .reduce((total, donation) => total + donation.phpEquivalent, 0)
+    ? getDisasterDonationFunding(selectedDisaster, donations)
     : 0;
   const fundedPhp = householdFunding + campaignDonations;
   const progress = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
@@ -200,7 +203,7 @@ export function PhilippinesDisasterMap({
             return (
               <span
                 aria-label={`Selected coordinates ${pickedCoordinates.latitude.toFixed(5)}, ${pickedCoordinates.longitude.toFixed(5)}`}
-                className="pointer-events-none absolute z-20 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#EF4444] ring-4 ring-red-300/60"
+                className="pointer-events-none absolute z-20 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#DC2626] ring-4 ring-red-300/60"
                 style={{ left: `${(point.x / MAP_WIDTH) * 100}%`, top: `${(point.y / MAP_HEIGHT) * 100}%` }}
               />
             );
@@ -215,7 +218,11 @@ export function PhilippinesDisasterMap({
 
         <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-4 sm:p-4">
           {GROUPS.map((group) => {
-            const count = group === "all" ? disasters.length : disasters.filter((disaster) => disaster.islandGroup === group).length;
+            const count = group === "all"
+              ? countReports.length
+              : countReports.filter((disaster) =>
+                disaster.islandGroup === group || getIslandGroupForRegion(disaster.region) === group,
+              ).length;
             const label = group === "all" ? "All Philippines" : group;
             return (
               <button

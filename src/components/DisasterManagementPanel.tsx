@@ -31,10 +31,10 @@ const STATUS_TONE: Record<DisasterStatus, string> = {
 };
 
 const SEVERITY_TONE: Record<UrgencyLevel, string> = {
-  "Very High Priority": "border-alert-500/30 bg-alert-500/10 text-alert-700",
-  "High Priority": "border-signal-500/30 bg-signal-500/10 text-signal-700",
-  "Moderate Priority": "border-yellow-500/30 bg-yellow-500/10 text-yellow-800",
-  "Low Priority": "border-verified-500/30 bg-verified-500/10 text-verified-700",
+  "Very High Priority": "border-red-600/30 bg-red-50 text-red-700",
+  "High Priority": "border-orange-200 bg-orange-50 text-orange-700",
+  "Moderate Priority": "border-amber-300/50 bg-amber-50 text-amber-700",
+  "Low Priority": "border-emerald-200 bg-emerald-50 text-emerald-700",
 };
 
 function availableTransitions(status: DisasterStatus): DisasterStatus[] {

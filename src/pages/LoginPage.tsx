@@ -9,6 +9,8 @@ import { compressEvidenceImage } from "../lib/imageStorage";
 import { notifyToast } from "../lib/toast";
 import { AGENCY_TYPES, type AgencyType, type ImpactLocation, type StoredEvidenceImage } from "../types";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
+import { HouseholdCompositionFields } from "../components/families/HouseholdCompositionFields";
+import { DEFAULT_HOUSEHOLD_COMPOSITION, type HouseholdComposition } from "../components/families/householdComposition";
 
 type RegistrationRole = Exclude<UserRole, "super_admin">;
 type ViewMode = "sign_in" | "register";
@@ -22,7 +24,7 @@ type CompletePsgcLocation = PsgcLocationSelection & {
 const ROLE_COPY: Record<UserRole, { label: string; description: string }> = {
   donor: { label: "Donor", description: "Contributes to verified disaster funds and tracks how every peso is spent." },
   family: { label: "Registered Household", description: "Requests assistance, messages agency officers, and confirms relief receipt." },
-  lgu: { label: "Agency Officer", description: "Apply for LGU, CDRRMO, or DSWD response access in your region." },
+  lgu: { label: "Authorized Agencies", description: "Apply for joint LGU, CDRRMO, or DSWD field operations access in your region." },
   super_admin: { label: "System Administrator", description: "Manages nationwide disaster map pinpoints, agency approvals, and system settings." },
 };
 
@@ -89,7 +91,7 @@ export default function LoginPage() {
     ...LEGACY_FAMILY_LOCATION,
     barangay: "Poblacion",
   });
-  const [householdSize, setHouseholdSize] = useState(4);
+  const [householdComposition, setHouseholdComposition] = useState<HouseholdComposition>(DEFAULT_HOUSEHOLD_COMPOSITION);
   const [urgentNeeds, setUrgentNeeds] = useState("");
   const [disasterName, setDisasterName] = useState("");
   const [impactProofImage, setImpactProofImage] = useState<StoredEvidenceImage | null>(null);
@@ -106,6 +108,7 @@ export default function LoginPage() {
   const selectedDisasterName = disasterName || activeDisasters[0]?.title || "Unspecified incident";
   const navigate = useNavigate();
   const location = useLocation();
+  const householdSignInPrompt = (location.state as { prompt?: string } | null)?.prompt === "registered_household";
 
   function chooseRole(nextRole: RegistrationRole) {
     setRole(nextRole);
@@ -135,11 +138,14 @@ export default function LoginPage() {
       return;
     }
     const requestedDestination = (location.state as { from?: string } | null)?.from;
+    const isStaff = result.user.role === "lgu" || result.user.role === "super_admin";
     const destination = result.user.role === "family"
       ? requestedDestination && !requestedDestination.startsWith("/admin") ? requestedDestination : "/help"
-      : result.user.role === "lgu" || result.user.role === "super_admin"
-        ? requestedDestination ?? "/admin"
-        : requestedDestination && !requestedDestination.startsWith("/admin") ? requestedDestination : "/";
+      : requestedDestination === "/help"
+        ? isStaff ? "/admin" : "/"
+        : isStaff
+          ? requestedDestination ?? "/admin"
+          : requestedDestination && !requestedDestination.startsWith("/admin") ? requestedDestination : "/";
     navigate(destination, { replace: true });
   }
 
@@ -193,7 +199,7 @@ export default function LoginPage() {
           provincePsgcCode: selectedLocation.provincePsgcCode,
           cityPsgcCode: selectedLocation.cityPsgcCode,
           barangayPsgcCode: selectedLocation.barangayPsgcCode,
-          householdSize,
+          ...householdComposition,
           urgency: "Moderate Priority",
           needs: needLabels.map((label, index) => ({
             id: `${linkedFamilyId}-need-${index + 1}`,
@@ -241,9 +247,7 @@ export default function LoginPage() {
   const registerRoles: RegistrationRole[] = ["donor", "family", "lgu"];
   const previewAccounts: { role: UserRole; label: string; description: string; agency?: AgencyType }[] = [
     { role: "super_admin", label: "System Administrator", description: ROLE_COPY.super_admin.description },
-    { role: "lgu", label: "LGU Officer", description: "Local Government Unit: Conducts household assessments and local relief distribution.", agency: "LGU" },
-    { role: "lgu", label: "CDRRMO Officer", description: "City Disaster Risk Reduction & Management Office: Posts hazard alerts and disaster updates.", agency: "CDRRMO" },
-    { role: "lgu", label: "DSWD Officer", description: "Department of Social Welfare & Development: Verifies household eligibility and allocates relief packs.", agency: "DSWD" },
+    { role: "lgu", label: "Authorized Agencies", description: "Joint LGU, CDRRMO, and DSWD field operations access.", agency: "LGU" },
     { role: "family", label: "Registered Household", description: ROLE_COPY.family.description },
     { role: "donor", label: "Donor", description: ROLE_COPY.donor.description },
   ];
@@ -251,7 +255,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1fr_440px] md:items-center">
       <div>
-        <span className="font-mono text-[11px] tracking-wide text-khaki-600">Philippine Disaster Watch &amp; Relief Tracker</span>
+        <span className="font-mono text-[11px] tracking-wide text-khaki-600">TranspaRelief</span>
         <h1 className="mt-2 max-w-xl font-display text-4xl font-bold text-ink-950">Take part in the response.</h1>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">LGUs, CDRRMO, and DSWD personnel can apply for verified access. Affected families from across the Philippines can register for inspection, and donors can support disaster campaigns.</p>
         <div className="mt-6 rounded-xl border border-signal-500/30 bg-signal-500/5 p-4">
@@ -271,7 +275,7 @@ export default function LoginPage() {
       <section className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm">
         <div className="grid grid-cols-2 rounded-full border border-paper-300 bg-paper-100 p-1">
           {(["sign_in", "register"] as ViewMode[]).map((item) => (
-            <button key={item} type="button" onClick={() => { setMode(item); setErrorMessage(null); setNotice(null); }} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${mode === item ? "bg-ink-950 text-paper-50" : "text-khaki-700"}`}>
+            <button key={item} type="button" onClick={() => { setMode(item); setErrorMessage(null); setNotice(null); }} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${mode === item ? "border border-[#D6CEC0] bg-[#FCF9F2] text-[#0F172A]" : "text-[#4A453E] hover:bg-[#F0EBE0]"}`}>
               {item === "sign_in" ? "Sign in" : "Create account"}
             </button>
           ))}
@@ -279,6 +283,7 @@ export default function LoginPage() {
 
         {mode === "sign_in" ? (
           <form onSubmit={handleSignIn} className="mt-5">
+            {householdSignInPrompt && <p className="mb-3 rounded-lg border border-signal-500/30 bg-signal-500/5 p-3 text-xs text-ink-950">Sign in as a Registered Household to open the Family Support Desk.</p>}
             <h2 className="text-sm font-semibold text-ink-950">Sign in to a local account</h2>
             <label className="mt-4 block text-xs font-medium text-ink-950">Email, employee ID, family ID, or display name
               <span className="relative mt-1.5 block"><UserRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input required value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span>
@@ -350,9 +355,7 @@ export default function LoginPage() {
                     {activeDisasters.map((disaster) => <option key={disaster.id} value={disaster.title}>{disaster.title} · {disaster.region}</option>)}
                   </select>
                 </label>
-                <label className="block text-xs font-medium text-ink-950">Household size
-                  <input type="number" min={1} max={30} required value={householdSize} onChange={(event) => setHouseholdSize(Number(event.target.value))} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
-                </label>
+                <HouseholdCompositionFields value={householdComposition} onChange={setHouseholdComposition} />
                 <label className="block text-xs font-medium text-ink-950">Urgent needs <span className="font-normal text-khaki-600">(optional; separate needs with commas)</span>
                   <textarea value={urgentNeeds} onChange={(event) => setUrgentNeeds(event.target.value)} placeholder="e.g. drinking water, infant formula, medicine, temporary shelter" rows={3} className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
                 </label>

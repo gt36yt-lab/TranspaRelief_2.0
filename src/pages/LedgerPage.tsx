@@ -11,6 +11,7 @@ import { useDisasters } from "../context/DisasterContext";
 import { Link, useSearchParams } from "react-router-dom";
 import { getReliefSourceLabel } from "../lib/agencies";
 import { AGENCY_TYPES, type AgencyType } from "../types";
+import { getDisasterTrackedFunding, getWholeSystemAllocationEntries } from "../utils/wholeSystemAllocation";
 
 type Filter = "all" | "inflow" | "outflow";
 
@@ -31,16 +32,17 @@ export default function LedgerPage() {
     ),
     [donations],
   );
+  const systemAutoAllocations = useMemo(() => getWholeSystemAllocationEntries(donations), [donations]);
   const sorted = useMemo(
     () =>
-      [...ledgerEntries, ...publicDonations].sort(
+      [...ledgerEntries, ...publicDonations, ...systemAutoAllocations].sort(
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
       ),
-    [publicDonations],
+    [publicDonations, systemAutoAllocations],
   );
 
   const filtered = sorted.filter((e) =>
-    (filter === "all" || e.type === filter)
+    (filter === "all" || (filter === "inflow" ? e.type !== "outflow" : e.type === filter))
     && (agencyFilter === "all" || (e.type === "outflow" && (e.fulfillingAgency ?? "LGU") === agencyFilter)),
   );
   const claimedAllocations = reliefAllocations
@@ -48,7 +50,7 @@ export default function LedgerPage() {
       && (agencyFilter === "all" || allocation.sourceAgency === agencyFilter))
     .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime());
   const visibleClaims = filter === "inflow" ? [] : claimedAllocations;
-  const allEntries = [...ledgerEntries, ...publicDonations];
+  const allEntries = [...ledgerEntries, ...publicDonations, ...systemAutoAllocations];
 
   const totalInflow = allEntries
     .filter((e) => e.type === "inflow")
@@ -80,16 +82,16 @@ export default function LedgerPage() {
       <p className="mt-2 text-[10px] text-khaki-600">Included supplier and transaction-hash examples are illustrative sample records. New household and disaster campaign entries show their Philippine location when recorded.</p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-verified-500/30 bg-verified-500/5 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-          <div className="font-mono text-[10px] uppercase tracking-widest text-verified-600">
+        <div className="rounded-xl border-2 border-emerald-700 bg-emerald-50/80 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+          <div className="font-mono text-[10px] uppercase tracking-widest text-emerald-900">
             Total inflow
           </div>
           <div className="mt-1 font-mono-num text-2xl font-semibold text-ink-950">
             {formatPhp(totalInflow)}
           </div>
         </div>
-        <div className="rounded-xl border border-signal-500/30 bg-signal-500/5 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-          <div className="font-mono text-[10px] uppercase tracking-widest text-signal-600">
+        <div className="rounded-xl border-2 border-amber-700 bg-amber-50/80 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+          <div className="font-mono text-[10px] uppercase tracking-widest text-amber-900">
             Total outflow
           </div>
           <div className="mt-1 font-mono-num text-2xl font-semibold text-ink-950">
@@ -98,24 +100,19 @@ export default function LedgerPage() {
         </div>
       </div>
 
-      <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
+      <section className="mt-5 rounded-xl border border-[#0F172A] bg-white p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div><h2 className="font-display text-base font-bold text-ink-950">Disaster campaign coverage</h2><p className="mt-1 text-[10px] text-khaki-600">Regional and provincial campaign tags across Luzon, Visayas, and Mindanao.</p></div>
           <Link to="/donate" className="text-[10px] font-semibold text-signal-700 underline underline-offset-2">Support a campaign</Link>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {openCampaigns.map((report) => {
-            const familyFunding = families
-              .filter((family) => family.disasterName.trim().toLowerCase() === report.title.trim().toLowerCase())
-              .reduce((sum, family) => sum + family.amountFundedPhp, 0);
-            const campaignDonations = donations
-              .filter((donation) => donation.disasterId === report.id)
-              .reduce((sum, donation) => sum + donation.phpEquivalent, 0);
-            return <Link key={report.id} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 hover:border-signal-500">
+            const campaignFunding = getDisasterTrackedFunding(report, donations, families);
+            return <Link key={report.id} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-[#0F172A] bg-white p-3 hover:border-signal-500">
               <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
               <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
               <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.barangaysAffected.join(", ")}</span>
-              <span className="mt-2 block font-mono-num text-[10px] font-semibold text-verified-700">{formatPhp(familyFunding + campaignDonations)} tracked</span>
+              <span className="mt-2 block font-mono-num text-[10px] font-semibold text-verified-700">{formatPhp(campaignFunding)} tracked</span>
             </Link>;
           })}
           {openCampaigns.length === 0 && <p className="text-xs text-khaki-600">No open disaster campaigns.</p>}

@@ -4,13 +4,13 @@ import { truncateAddress } from "../../lib/format";
 
 export function Footer() {
   return (
-    <footer className="border-t border-paper-300 bg-ink-950 text-paper-200">
+    <footer className="border-t border-slate-700 bg-[#111827] text-slate-200">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="grid gap-8 md:grid-cols-3">
           <div>
             <div className="flex items-center gap-2 text-paper-50">
               <Compass className="h-4 w-4 text-signal-400" />
-              <span className="font-display text-sm font-bold">TranspaRelief</span>
+              <span className="font-display text-sm font-bold">TranspaRelief — Philippine Disaster Watch &amp; Tracker</span>
             </div>
             <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-signal-400">
               Republic of the Philippines · Nationwide Relief Watch

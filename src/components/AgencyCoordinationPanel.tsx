@@ -6,28 +6,36 @@ const FRONTLINE_AGENCIES: {
   label: string;
   role: string;
   icon: typeof Landmark;
-  tone: string;
+  cardClass: string;
+  titleClass: string;
+  pillClass: string;
 }[] = [
   {
     id: "LGU",
     label: "LGUs",
     role: "Barangay and municipal rapid response, household verification, and on-site relief distribution.",
     icon: Landmark,
-    tone: "border-amber-300/30 bg-amber-300/10 text-amber-100",
+    cardClass: "border-orange-500/40 hover:border-orange-400",
+    titleClass: "text-orange-400",
+    pillClass: "bg-orange-500/15 border border-orange-500/40 text-orange-300",
   },
   {
     id: "CDRRMO",
     label: "CDRRMO",
     role: "Hazard telemetry, signal alerts, evacuation, and emergency operations.",
     icon: Radio,
-    tone: "border-sky-300/30 bg-sky-300/10 text-sky-100",
+    cardClass: "border-blue-500/40 hover:border-blue-400",
+    titleClass: "text-blue-400",
+    pillClass: "bg-blue-500/15 border border-blue-500/40 text-blue-300",
   },
   {
     id: "DSWD",
     label: "DSWD",
     role: "Social welfare validation, Family Food Packs (FFPs), AICS, and DROMIC alignment.",
     icon: HeartHandshake,
-    tone: "border-emerald-300/30 bg-emerald-300/10 text-emerald-100",
+    cardClass: "border-emerald-500/40 hover:border-emerald-400",
+    titleClass: "text-emerald-400",
+    pillClass: "bg-emerald-500/15 border border-emerald-500/40 text-emerald-300",
   },
 ];
 
@@ -53,7 +61,7 @@ export function AgencyCoordinationPanel({
   onSelectAgency,
 }: AgencyCoordinationPanelProps) {
   return (
-    <section aria-labelledby="agency-coordination-heading" className="rounded-2xl border border-white/10 bg-[#111B2B] p-4 shadow-lg sm:p-5">
+    <section aria-labelledby="agency-coordination-heading" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-orange-200">Frontline interagency collaboration</p>
@@ -75,14 +83,14 @@ export function AgencyCoordinationPanel({
               type="button"
               aria-pressed={active}
               onClick={() => onSelectAgency(active ? null : agency.id)}
-              className={`agency-card group min-h-32 rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-200/40 ${agency.tone} ${active ? "ring-2 ring-orange-300/60" : ""}`}
+              className={`agency-card group min-h-32 rounded-xl border bg-[#161E2E] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1C2538] ${agency.cardClass} ${active ? "ring-2 ring-orange-300/60" : ""}`}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 font-display text-base font-bold">
+                <span className={`inline-flex items-center gap-2 font-display text-base font-semibold ${agency.titleClass}`}>
                   <Icon aria-hidden="true" className="agency-card-icon h-4 w-4" />
                   {agency.label}
                 </span>
-                <span className="rounded-full border border-current/20 bg-black/15 px-2 py-1 font-mono text-[10px] font-bold tabular-nums">
+                <span className={`rounded-full px-2 py-1 font-mono text-[10px] font-bold tabular-nums ${agency.pillClass}`}>
                   {operationCount} open {operationCount === 1 ? "operation" : "operations"}
                 </span>
               </span>

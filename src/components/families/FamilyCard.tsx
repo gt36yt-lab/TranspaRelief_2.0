@@ -10,6 +10,8 @@ import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
 import { formatUrgencyLabel, normalizeUrgencyValue } from "../../lib/urgency";
 import { formatPhilippineLocation, LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
+import { getFamilyReliefAllocation } from "../../utils/reliefAllocation";
+import { ReliefPlanSummary } from "./ReliefPlanSummary";
 
 const URGENCY_TONE: Record<UrgencyLevel, "alert" | "signal" | "moderate" | "verified"> = {
   "Very High Priority": "alert",
@@ -30,6 +32,7 @@ export function FamilyCard({ family }: { family: Family }) {
   const totalCost = getFamilyTotalCostPhp(family);
   const pct = totalCost > 0 ? (family.amountFundedPhp / totalCost) * 100 : 0;
   const urgency = normalizeUrgencyValue(family.urgency);
+  const reliefPlan = getFamilyReliefAllocation(family);
   const location = formatPhilippineLocation({
     islandGroup: family.islandGroup ?? LEGACY_FAMILY_LOCATION.islandGroup,
     region: family.region ?? LEGACY_FAMILY_LOCATION.region,
@@ -65,7 +68,7 @@ export function FamilyCard({ family }: { family: Family }) {
             </div>
             <div className="flex items-center gap-1">
               <Users className="h-3 w-3" />
-              {family.householdSize} members
+              {family.members} members
             </div>
             {family.verificationStatus === "verified" && family.verifiedByAgency && (
               <div className="text-[9px] font-medium text-verified-700">
@@ -86,7 +89,7 @@ export function FamilyCard({ family }: { family: Family }) {
         </div>
       </div>
 
-      <div className="mt-3 rounded-lg bg-alert-500/8 px-3 py-2 text-xs text-alert-700">
+      <div className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
         Affected by <span className="font-semibold">{family.disasterName}</span>
       </div>
 
@@ -106,8 +109,8 @@ export function FamilyCard({ family }: { family: Family }) {
               ["V", "Vulnerability · 20%", family.latestNeedsAssessment.ratings.householdVulnerability],
               ["L", "Livelihood · 10%", family.latestNeedsAssessment.ratings.livelihoodLoss],
             ] as const).map(([label, factorLabel, score]) => (
-              <div key={label} className="min-w-0 rounded-md bg-ink-950/60 p-2" title={`${factorLabel}: ${score} of 5`}>
-                <span className="mb-1 flex items-center justify-between gap-1 text-[10px] text-paper-100">
+              <div key={label} className="min-w-0 rounded-md border border-slate-200 bg-white p-2" title={`${factorLabel}: ${score} of 5`}>
+                <span className="mb-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-[#334155]">
                   <span>{factorLabel}</span>
                   <span className="shrink-0 font-mono tabular-nums">{score}/5</span>
                 </span>
@@ -130,21 +133,25 @@ export function FamilyCard({ family }: { family: Family }) {
 
       <ul className="mt-4 space-y-1.5 border-t border-paper-200 pt-3">
         {family.needs.map((n) => (
-          <li key={n.id} className="flex justify-between text-xs text-ink-950/80">
-            <span>
-              {n.quantity} {n.label}
+          <li key={n.id} className="flex justify-between text-xs">
+            <span className="font-semibold text-[#0F172A]">
+              {n.quantity} × {n.label}
             </span>
-            <span className="font-mono-num text-khaki-600">
-              @ {formatPhp(n.unitCostPhp)}
+            <span className="font-mono-num text-[#334155]">
+              {n.unitCostPhp > 0 ? `${formatPhp(n.unitCostPhp)} / unit` : "₱TBD / unit"}
             </span>
           </li>
         ))}
       </ul>
 
+      <div className="mt-4 rounded-lg border border-paper-200 bg-white/70 p-3">
+        <ReliefPlanSummary plan={reliefPlan} contentsLabel="View Kit Contents" />
+      </div>
+
       <div className="mt-4">
         <div className="flex justify-between text-[11px] text-khaki-600">
           <span>{formatPhp(family.amountFundedPhp, { compact: true })} funded</span>
-          <span>{formatPhp(totalCost, { compact: true })} total</span>
+          <span>{totalCost > 0 ? `${formatPhp(totalCost, { compact: true })} total` : "Total value TBD"}</span>
         </div>
         <ProgressBar percent={pct} tone="signal" size="sm" className="mt-1.5" />
       </div>

@@ -13,6 +13,8 @@ import { getReliefSourceLabel } from "../../lib/agencies";
 export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
   const [copyFeedback, setCopyFeedback] = useState<"copied" | "error" | null>(null);
   const isInflow = entry.type === "inflow";
+  const isAutoAllocation = entry.type === "system_auto_allocation";
+  const isOutflow = entry.type === "outflow";
   const { families } = useFamilyRegistry();
   const { disasters } = useDisasters();
   const linkedFamilyId = isInflow
@@ -35,7 +37,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
         : isInflow
           ? `earmarked for ${entry.destination}`
           : "";
-  const outflowLocation = !isInflow ? formatPhilippineLocation({
+  const outflowLocation = isOutflow ? formatPhilippineLocation({
     islandGroup: entry.islandGroup ?? LEGACY_FAMILY_LOCATION.islandGroup,
     region: entry.region ?? LEGACY_FAMILY_LOCATION.region,
     province: entry.province ?? LEGACY_FAMILY_LOCATION.province,
@@ -57,7 +59,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
   }
 
   return (
-    <div className="rounded-2xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-400/30 hover:shadow-lg sm:p-5">
+    <div className="rounded-2xl border border-[#0F172A] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-400/70 hover:shadow-lg sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span
@@ -74,7 +76,13 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
             )}
           </span>
           <div>
-            {isInflow ? (
+            {isAutoAllocation ? (
+              <>
+                <div className="text-sm font-semibold text-ink-950">System Auto-Allocation (Total Inflow)</div>
+                <div className="mt-0.5 text-xs text-khaki-600">Priority-weighted distribution to verified disaster campaigns</div>
+                <div className="mt-1 text-[10px] text-khaki-500">Informational allocation record · original contribution counted once in Total Inflow</div>
+              </>
+            ) : isInflow ? (
               <>
                 <div className="text-sm font-semibold text-ink-950">
                   {entry.donorAlias}
@@ -101,17 +109,39 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
 
         <div className="text-right">
           <div className="font-mono-num text-sm font-semibold text-ink-950">
-            {isInflow ? formatAsset(entry.assetAmount, entry.asset) : formatPhp(entry.phpAmount)}
+            {isInflow ? formatAsset(entry.assetAmount, entry.asset) : isAutoAllocation ? formatPhp(entry.allocation.contributionPhp) : formatPhp(entry.phpAmount)}
           </div>
           {isInflow && (
             <div className="font-mono-num text-[11px] text-khaki-600">
               ≈ {formatPhp(entry.phpEquivalent)}
             </div>
           )}
+          {isAutoAllocation && <div className="font-mono-num text-[11px] text-khaki-600">allocated by system</div>}
         </div>
       </div>
 
-      {!isInflow && (
+      {isAutoAllocation && (
+        <div className="mt-3 border-t border-paper-200 pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-950">Campaign allocation breakdown</p>
+          {entry.allocation.allocations.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+              {entry.allocation.allocations.map((share) => (
+                <li key={share.disasterId} className="flex flex-wrap justify-between gap-2 text-xs text-khaki-700">
+                  <span>{share.campaignTitle} · {share.priority}</span>
+                  <span className="font-semibold text-ink-950">{formatPhp(share.amountPhp)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-xs text-khaki-600">No active verified campaign had an eligible funding gap.</p>
+          )}
+          {entry.allocation.unallocatedPhp > 0 && (
+            <p className="mt-2 text-xs text-khaki-700">Held in whole-system reserve: <strong className="text-ink-950">{formatPhp(entry.allocation.unallocatedPhp)}</strong></p>
+          )}
+        </div>
+      )}
+
+      {isOutflow && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-paper-200 pt-3 text-[11px] text-khaki-600">
           <span className="inline-flex items-center gap-1">
             <Receipt className="h-3 w-3" /> {entry.receiptImageNote}

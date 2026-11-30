@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { AGENCY_TYPES, type AgencyType, type AppUser, type FamilyVerificationStatus, type LguVerificationStatus, type StoredEvidenceImage, type UserRole } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
 
@@ -87,7 +88,7 @@ function previewUser(role: UserRole, agency: AgencyType = "LGU"): AppUser {
     return {
       id: `demo-${agencyIdentity}`,
       role,
-      name: `${agency} Officer Preview`,
+      name: `Authorized Agencies Preview`,
       position: `${agency} Field Officer`,
       agency,
       officeName: `${agency} Participating Office`,
@@ -126,6 +127,7 @@ function makeUserId(role: UserRole): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   const [registeredUsers, setRegisteredUsers] = useState<AppUser[]>(readRegisteredUsers);
   const [user, setUser] = useState<AppUser | null>(() => readCurrentUser(readRegisteredUsers()));
 
@@ -280,6 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function signOut() {
     setUser(null);
+    navigate("/", { replace: true });
   }
 
   return (

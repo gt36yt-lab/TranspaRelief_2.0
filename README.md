@@ -1,4 +1,4 @@
-# TranspaRelief
+# TranspaRelief — Philippine Disaster Watch & Tracker
 
 A nationwide Philippine disaster-response coordination prototype for participating
 Local Government Units across Luzon, Visayas, and Mindanao. It combines
@@ -61,7 +61,7 @@ reads will gracefully fall back to the cached sample figures.
   real-time emergency alerts; consult local government and national agencies
   for current instructions. The PSGC location catalog currently includes
   Negros Island Region (NIR) alongside the 17 original regions. The System Administrator
-  can create reports and set map coordinates; verified LGU Personnel and the
+  can create reports and set map coordinates; verified Authorized Agencies and the
   System Administrator can review reports and post updates in `/admin`.
 - The map silhouette is a simplified [Natural Earth](https://www.naturalearthdata.com/)
   boundary. Seed pins use city-level reference coordinates from
@@ -80,12 +80,12 @@ reads will gracefully fall back to the cached sample figures.
   nationwide location details, an affected incident, optional urgent-needs
   descriptions, and an optional browser geotag. They remain ineligible for
   relief allocation until verified after an on-site inspection by verified
-  LGU Personnel or the System Administrator.
+  Authorized Agencies or the System Administrator.
 - Uploaded evidence is resized to at most 600 pixels wide and stored as JPEG
   data URLs in browser local storage, with a storage budget guard.
 - Donors can choose whether their name appears publicly. Anonymous donations
   display as “Anonymous Donor” while keeping the amount and transaction hash.
-- Verified LGU Personnel and the System Administrator can record household needs
+- Verified Authorized Agencies and the System Administrator can record household needs
   assessments using the 40/30/20/10 weighted factors. Scores and assessment
   history persist in browser local storage, update the family priority, and
   appear on the family card.

@@ -7,6 +7,11 @@ import type { NeedsAssessment, NeedsAssessmentRatings } from "../../types";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../../lib/needsAssessment";
 import { formatPhilippineLocation } from "../../data/philippineLocations";
 import { notifyToast } from "../../lib/toast";
+import { HouseholdCompositionFields } from "../families/HouseholdCompositionFields";
+import { DEFAULT_HOUSEHOLD_COMPOSITION, type HouseholdComposition } from "../families/householdComposition";
+import { ReliefPlanSummary } from "../families/ReliefPlanSummary";
+import { calculateReliefAllocation } from "../../utils/reliefAllocation";
+import { normalizeUrgencyValue } from "../../lib/urgency";
 
 type RatingInputs = { [Key in keyof NeedsAssessmentRatings]: number | null };
 
@@ -19,11 +24,11 @@ const RATING_SCALE = [
 ] as const;
 
 const RATING_TONES = [
-  { selected: "border-emerald-400 bg-emerald-500 text-ink-1000 shadow-lg shadow-emerald-950/20", idle: "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10", accent: "border-emerald-400/40 bg-emerald-500/10 text-emerald-200", caret: "border-emerald-400/40 bg-emerald-100" },
-  { selected: "border-sky-400 bg-sky-500 text-ink-1000 shadow-lg shadow-sky-950/20", idle: "border-sky-500/30 text-sky-300 hover:bg-sky-500/10", accent: "border-sky-400/40 bg-sky-500/10 text-sky-200", caret: "border-sky-400/40 bg-sky-100" },
-  { selected: "border-amber-400 bg-amber-400 text-amber-950 shadow-lg shadow-amber-950/20", idle: "border-amber-500/30 text-amber-300 hover:bg-amber-500/10", accent: "border-amber-400/50 bg-amber-400/15 text-amber-200", caret: "border-amber-400/50 bg-amber-100" },
-  { selected: "border-orange-400 bg-orange-600 text-ink-1000 shadow-lg shadow-orange-950/20", idle: "border-orange-500/30 text-orange-300 hover:bg-orange-500/10", accent: "border-orange-400/50 bg-orange-500/10 text-orange-200", caret: "border-orange-400/50 bg-orange-100" },
-  { selected: "border-rose-400 bg-rose-400 text-ink-1000 shadow-lg shadow-rose-950/20", idle: "border-rose-500/30 text-rose-300 hover:bg-rose-500/10", accent: "border-rose-400/50 bg-rose-500/10 text-rose-200", caret: "border-rose-400/50 bg-rose-100" },
+  { selected: "border-emerald-600 bg-emerald-50 text-emerald-950 shadow-lg", idle: "border-slate-300 bg-white text-[#0F172A] hover:bg-emerald-50", accent: "bg-emerald-50 border-2 border-emerald-600 text-emerald-950", caret: "border-emerald-600 bg-emerald-50" },
+  { selected: "border-sky-600 bg-sky-50 text-sky-950 shadow-lg", idle: "border-slate-300 bg-white text-[#0F172A] hover:bg-sky-50", accent: "bg-sky-50 border-2 border-sky-600 text-sky-950", caret: "border-sky-600 bg-sky-50" },
+  { selected: "border-amber-600 bg-amber-50 text-amber-950 shadow-lg", idle: "border-slate-300 bg-white text-[#0F172A] hover:bg-amber-50", accent: "bg-amber-50 border-2 border-amber-600 text-amber-950", caret: "border-amber-600 bg-amber-50" },
+  { selected: "border-orange-600 bg-orange-50 text-orange-950 shadow-lg", idle: "border-slate-300 bg-white text-[#0F172A] hover:bg-orange-50", accent: "bg-orange-50 border-2 border-orange-600 text-orange-950", caret: "border-orange-600 bg-orange-50" },
+  { selected: "border-red-600 bg-red-50 text-red-950 shadow-lg", idle: "border-slate-300 bg-white text-[#0F172A] hover:bg-red-50", accent: "bg-red-50 border-2 border-red-600 text-red-950", caret: "border-red-600 bg-red-50" },
 ] as const;
 
 const FACTORS: {
@@ -109,12 +114,13 @@ function isComplete(ratings: RatingInputs): ratings is NeedsAssessmentRatings {
 
 export function NeedsAssessmentPanel() {
   const { user } = useAuth();
-  const { families, assessments, recordNeedsAssessment } = useFamilyRegistry();
+  const { families, assessments, recordNeedsAssessment, updateFamily } = useFamilyRegistry();
   const [familySearch, setFamilySearch] = useState("");
   const [familyId, setFamilyId] = useState("");
   const [barangay, setBarangay] = useState("");
   const [ratings, setRatings] = useState<RatingInputs>(EMPTY_RATINGS);
   const [observations, setObservations] = useState("");
+  const [composition, setComposition] = useState<HouseholdComposition>(DEFAULT_HOUSEHOLD_COMPOSITION);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
 
@@ -146,6 +152,9 @@ export function NeedsAssessmentPanel() {
     ? Number((FACTORS.reduce((total, factor) => total + (ratings[factor.key] ?? 0) * (Number.parseInt(factor.weight, 10) / 100), 0) / selectedWeight).toFixed(2))
     : null);
   const previewPriority = previewScore === null ? null : getNeedsPriorityLevel(previewScore);
+  const previewPlan = weightedScore !== null && registeredSelection
+    ? calculateReliefAllocation({ score: weightedScore, ...composition })
+    : null;
   const orderedAssessments = [...assessments].sort(
     (first, second) => new Date(second.assessedAt).getTime() - new Date(first.assessedAt).getTime(),
   );
@@ -154,6 +163,14 @@ export function NeedsAssessmentPanel() {
     setFamilyId(nextFamilyId);
     const selected = families.find((family) => family.id === nextFamilyId);
     setBarangay(selected?.barangay ?? "");
+    setComposition(selected ? {
+      members: selected.members,
+      householdSize: selected.householdSize,
+      infantsToddlers: selected.infantsToddlers,
+      seniors: selected.seniors,
+      pwds: selected.pwds,
+      femaleMenstruatingAge: selected.femaleMenstruatingAge,
+    } : DEFAULT_HOUSEHOLD_COMPOSITION);
     setError(null);
     setConfirmation(null);
   }
@@ -163,6 +180,14 @@ export function NeedsAssessmentPanel() {
     setFamilyId(nextFamilyId);
     const selected = families.find((family) => family.id.toUpperCase() === nextFamilyId);
     setBarangay(selected?.barangay ?? "");
+    setComposition(selected ? {
+      members: selected.members,
+      householdSize: selected.householdSize,
+      infantsToddlers: selected.infantsToddlers,
+      seniors: selected.seniors,
+      pwds: selected.pwds,
+      femaleMenstruatingAge: selected.femaleMenstruatingAge,
+    } : DEFAULT_HOUSEHOLD_COMPOSITION);
     setError(null);
     setConfirmation(null);
   }
@@ -191,6 +216,7 @@ export function NeedsAssessmentPanel() {
       ratings: completeRatings,
       weightedScore: weightedScoreForAssessment,
       priorityLevel: getNeedsPriorityLevel(weightedScoreForAssessment),
+      ...composition,
       observations: observations.trim() || "N/A",
       assessedByAgency: user.agency ?? (user.role === "super_admin" ? "NDRRMC / OCD" : "LGU"),
     };
@@ -272,9 +298,10 @@ export function NeedsAssessmentPanel() {
               />
             </label>
           </div>
+          <HouseholdCompositionFields value={composition} onChange={setComposition} />
           <div className="rounded-lg border border-verified-500/20 bg-verified-500/5 px-3 py-2 text-xs text-khaki-700">
-            <span className="font-semibold text-ink-950">Assessing LGU Personnel:</span> {user.name}
-            <span className="ml-1">({assessorRole === "lgu" ? "Verified LGU Personnel" : "System Administrator"})</span>
+            <span className="font-semibold text-ink-950">Assessing Authorized Agencies:</span> {user.name}
+            <span className="ml-1">({assessorRole === "lgu" ? "Verified Authorized Agencies" : "System Administrator"})</span>
           </div>
         </section>
 
@@ -307,7 +334,7 @@ export function NeedsAssessmentPanel() {
                     }`}
                   >
                     <span className="block text-base font-bold">{scale.value}</span>
-                    <span className="mt-0.5 block text-[9px] leading-tight">{scale.value === 1 ? "Minimal" : scale.value === 5 ? "Critical" : scale.value === 4 ? "High" : scale.value === 3 ? "Moderate" : "Low"}</span>
+                    <span className={`mt-0.5 block text-[9px] font-semibold leading-tight ${ratings[factor.key] === scale.value ? "" : "text-[#334155]"}`}>{scale.value === 1 ? "Minimal" : scale.value === 5 ? "Critical" : scale.value === 4 ? "High" : scale.value === 3 ? "Moderate" : "Low"}</span>
                   </button>
                 ))}
               </div>
@@ -323,13 +350,13 @@ export function NeedsAssessmentPanel() {
                     style={{ left: `${(ratings[factor.key]! - 0.5) * 20}%` }}
                   />
                   <div className="flex items-start gap-3">
-                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-sm font-bold">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold">
                       {ratings[factor.key]}
                     </span>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">Classification</p>
-                      <h4 className="mt-0.5 text-sm font-bold">{factor.rubric[ratings[factor.key]! - 1].classification}</h4>
-                      <p className="mt-1 text-xs leading-relaxed">{factor.rubric[ratings[factor.key]! - 1].criteria}</p>
+                      <p className={`text-[10px] font-bold uppercase tracking-wider ${ratings[factor.key] === 1 ? "text-emerald-800" : ratings[factor.key] === 2 ? "text-sky-800" : ratings[factor.key] === 3 ? "text-amber-800" : ratings[factor.key] === 4 ? "text-orange-800" : "text-red-800"}`}>Classification</p>
+                      <h4 className="mt-0.5 text-sm font-bold font-medium">{factor.rubric[ratings[factor.key]! - 1].classification}</h4>
+                      <p className="mt-1 text-xs font-medium leading-relaxed">{factor.rubric[ratings[factor.key]! - 1].criteria}</p>
                     </div>
                   </div>
                 </div>
@@ -379,6 +406,27 @@ export function NeedsAssessmentPanel() {
               return <span key={level}>{ranges[index]} · {NEEDS_PRIORITY_LABELS[level]}</span>;
             })}
           </div>
+          {previewPlan && registeredSelection && (
+            <section className="space-y-3 rounded-xl border border-verified-500/30 bg-white p-4">
+              <ReliefPlanSummary plan={previewPlan} />
+              <button
+                type="button"
+                onClick={() => {
+                  updateFamily({
+                    ...registeredSelection,
+                    ...composition,
+                    urgency: normalizeUrgencyValue(previewPlan.priorityLabel),
+                    needs: previewPlan.items,
+                  });
+                  setConfirmation(`Standard ${previewPlan.waveLabel} allocation saved for ${registeredSelection.id}.`);
+                  notifyToast(`Standard tier allocation saved for ${registeredSelection.id}.`);
+                }}
+                className="rounded-full border border-verified-500/40 px-3 py-1.5 text-xs font-semibold text-verified-700 hover:bg-verified-500/10"
+              >
+                Auto-Fill Standard Tier Allocation
+              </button>
+            </section>
+          )}
           <label className="block text-xs font-medium text-ink-950">
             Observations / Concerns / Supporting Evidence
             <textarea
@@ -422,7 +470,7 @@ export function NeedsAssessmentPanel() {
                   <div>
                     <h4 className="text-sm font-semibold text-ink-950">{assessment.familyId} · {location}</h4>
                     <p className="mt-1 text-[11px] text-khaki-600">
-                      Assessed by {assessment.assessorName} ({assessment.assessorRole === "lgu" ? "LGU Personnel" : "System Administrator"}) · {new Date(assessment.assessedAt).toLocaleString()}
+                      Assessed by {assessment.assessorName} ({assessment.assessorRole === "lgu" ? "Authorized Agencies" : "System Administrator"}) · {new Date(assessment.assessedAt).toLocaleString()}
                     </p>
                   </div>
                   <NeedsPriorityBadge score={assessment.weightedScore} level={assessment.priorityLevel} />

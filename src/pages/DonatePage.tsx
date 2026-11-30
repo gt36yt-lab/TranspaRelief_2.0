@@ -25,7 +25,8 @@ import { assetRates } from "../data/mockData";
 import { formatAsset, formatPhp, phpToAsset, truncateAddress } from "../lib/format";
 import { formatPhilippineLocation } from "../data/philippineLocations";
 import { notifyToast } from "../lib/toast";
-import { RELIEF_POOL_CATEGORIES, type ReliefPoolCategory } from "../types";
+import { RELIEF_POOL_CATEGORIES, type ReliefPoolCategory, type WholeSystemAllocation } from "../types";
+import { calculateWholeSystemAllocation, getDisasterTrackedFunding } from "../utils/wholeSystemAllocation";
 import {
   CONTRACT_ID,
   EXPLORER_BASE,
@@ -50,6 +51,7 @@ interface DonationReceipt {
   network: string;
   recordedAt: string;
   onChain: boolean;
+  wholeSystemAllocation?: WholeSystemAllocation;
 }
 const ASSETS: Asset[] = ["XLM"];
 const PRESETS_PHP = [500, 1500, 5000, 15000];
@@ -59,6 +61,37 @@ const PAYMENT_METHODS: { id: PaymentMethod; label: string; description: string; 
   { id: "maya", label: "Maya", description: "Wallet checkout", icon: Banknote },
   { id: "paypal", label: "PayPal", description: "Card or PayPal balance", icon: CreditCard },
 ];
+
+function makeLocalPaymentReference(method: PaymentMethod): string {
+  return `${method.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+}
+
+function WholeSystemAllocationPreview({ allocation }: { allocation: WholeSystemAllocation }) {
+  return (
+    <div className="rounded-lg border border-verified-500/25 bg-white/80 p-3" aria-live="polite">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-950">
+        Instant allocation preview · {formatPhp(allocation.contributionPhp)} Total Inflow
+      </p>
+      {allocation.allocations.length > 0 ? (
+        <ul className="mt-2 space-y-1">
+          {allocation.allocations.map((share) => (
+            <li key={share.disasterId} className="flex flex-wrap justify-between gap-x-3 text-xs text-[#334155]">
+              <span>{share.campaignTitle} · {share.priority}</span>
+              <span className="font-semibold text-[#0F172A]">{formatPhp(share.amountPhp)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-[#334155]">No verified open disaster campaigns currently have a funding gap.</p>
+      )}
+      {allocation.unallocatedPhp > 0 && (
+        <p className="mt-2 border-t border-paper-200 pt-2 text-xs text-[#334155]">
+          Whole-system reserve (no remaining eligible funding gap): <strong className="text-[#0F172A]">{formatPhp(allocation.unallocatedPhp)}</strong>
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** True when a live contract ID has been configured. */
 const CONTRACT_READY = CONTRACT_ID.length > 0;
@@ -71,6 +104,7 @@ export default function DonatePage() {
   const [params] = useSearchParams();
   const disasterId = params.get("disaster");
   const [poolSelection, setPoolSelection] = useState<{ disasterId: string | null; pool: ReliefPoolCategory } | null>(null);
+  const [wholeSystemSelected, setWholeSystemSelected] = useState(false);
   const selectedPool = poolSelection?.disasterId === disasterId ? poolSelection.pool : null;
   const { families } = useFamilyRegistry();
   const { disasters } = useDisasters();
@@ -79,9 +113,10 @@ export default function DonatePage() {
     () => disasters.find((report) => report.id === disasterId && isOpenCampaign(report.status)) ?? null,
     [disasterId, disasters],
   );
-  const activeCampaign = selectedPool ? null : disasterCampaign;
+  const activeCampaign = selectedPool || wholeSystemSelected ? null : disasterCampaign;
 
   function selectReliefPool(pool: ReliefPoolCategory | null) {
+    setWholeSystemSelected(false);
     setPoolSelection(pool ? { disasterId, pool } : null);
   }
   const { address, status, balances, network, connect } = useWallet();
@@ -109,19 +144,12 @@ export default function DonatePage() {
 
   const memoText = activeCampaign
     ? `${activeCampaign.id} relief`
-    : selectedPool ? `${selectedPool} relief pool` : "TranspaRelief donation";
+    : selectedPool ? `${selectedPool} relief pool` : wholeSystemSelected ? "TranspaRelief whole-system relief pool" : "TranspaRelief donation";
 
   const openCampaigns = disasters.filter((report) => isOpenCampaign(report.status));
-  const campaignFamilyFunding = activeCampaign
-    ? families
-      .filter((record) => record.disasterName.trim().toLowerCase() === activeCampaign.title.trim().toLowerCase())
-      .reduce((sum, record) => sum + record.amountFundedPhp, 0)
+  const campaignFunding = activeCampaign
+    ? getDisasterTrackedFunding(activeCampaign, donations, families)
     : 0;
-  const campaignDonationFunding = activeCampaign
-    ? donations.filter((donation) => donation.disasterId === activeCampaign.id)
-      .reduce((sum, donation) => sum + donation.phpEquivalent, 0)
-    : 0;
-  const campaignFunding = campaignFamilyFunding + campaignDonationFunding;
   const campaignProgress = activeCampaign && activeCampaign.estimatedImpactPhp > 0
     ? Math.min(100, (campaignFunding / activeCampaign.estimatedImpactPhp) * 100)
     : 0;
@@ -136,9 +164,9 @@ export default function DonatePage() {
   async function handleSend() {
     setAllocationError(null);
     setReceipt(null);
-    if (!activeCampaign && !selectedPool) {
+    if (!activeCampaign && !selectedPool && !wholeSystemSelected) {
       setSendState("error");
-      setErrorMsg("Choose an open disaster campaign or needs category before donating.");
+      setErrorMsg("Choose the whole-system relief pool, an open disaster campaign, or a needs category before donating.");
       return;
     }
     if (!Number.isFinite(phpAmount) || phpAmount < 1) {
@@ -151,7 +179,7 @@ export default function DonatePage() {
       setErrorMsg(null);
       setUsedContract(false);
       await new Promise((resolve) => window.setTimeout(resolve, 900));
-      const reference = `${paymentMethod.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+      const reference = makeLocalPaymentReference(paymentMethod);
       setSendState("done");
       recordDonation(reference, "PHPC");
       return;
@@ -229,13 +257,17 @@ export default function DonatePage() {
   function recordDonation(hash: string, donationAsset: Asset = asset) {
     if (!address && paymentMethod === "stellar") return;
     const campaign = activeCampaign;
-    if (!campaign && !selectedPool) {
+    if (!campaign && !selectedPool && !wholeSystemSelected) {
       setAllocationError("The payment completed but no funding target was selected for its local tracking record.");
       return;
     }
+    const wholeSystemAllocation = wholeSystemSelected
+      ? calculateWholeSystemAllocation(phpAmount, openCampaigns, donations, families)
+      : undefined;
     const walletAlias = address ? `Freighter Wallet ••••${address.slice(-4)}` : "Community Donor";
     const recordedAt = new Date().toISOString();
-    const contributionTarget = campaign?.title ?? `${selectedPool} needs category pool`;
+    const contributionTarget = campaign?.title
+      ?? (selectedPool ? `${selectedPool} needs category pool` : "Whole-System Relief Pool (Total Inflow)");
     const donation = {
       id: `live-${hash}`,
       type: "inflow",
@@ -244,7 +276,7 @@ export default function DonatePage() {
       asset: donationAsset,
       assetAmount: donationAsset === asset ? assetAmount : phpAmount,
       phpEquivalent: phpAmount,
-      destination: campaign?.id ?? `relief-pool:${selectedPool}`,
+      destination: campaign?.id ?? (selectedPool ? `relief-pool:${selectedPool}` : "general_fund"),
       timestamp: recordedAt,
       donorPublic: displayNamePublic,
       ...(user?.role === "donor" ? { donorUserId: user.id } : {}),
@@ -253,10 +285,13 @@ export default function DonatePage() {
       ...(publicDonorName.trim() ? { donorIdentityName: publicDonorName.trim() } : {}),
       ...(campaign ? { disasterId: campaign.id } : {}),
       ...(selectedPool ? { reliefPool: selectedPool } : {}),
+      ...(wholeSystemAllocation ? { wholeSystemAllocation } : {}),
     } as const;
     try {
       addDonation(donation);
-      notifyToast("Contribution recorded for the selected campaign or needs pool.");
+      notifyToast(wholeSystemAllocation
+        ? "Whole-system contribution recorded and distributed by campaign priority."
+        : "Contribution recorded for the selected campaign or needs pool.");
     } catch (donationSaveError) {
       setAllocationError(
         donationSaveError instanceof Error
@@ -274,6 +309,7 @@ export default function DonatePage() {
       network: paymentMethod === "stellar" ? NETWORK : "Local simulation",
       recordedAt,
       onChain: paymentMethod === "stellar",
+      ...(wholeSystemAllocation ? { wholeSystemAllocation } : {}),
     });
   }
 
@@ -289,16 +325,21 @@ export default function DonatePage() {
     notifyToast("Donation confirmation downloaded as JSON.");
   }
 
-  const heading = activeCampaign ? `Support ${activeCampaign.title}` : selectedPool ? `Support ${selectedPool}` : "Choose how to help";
+  const heading = activeCampaign ? `Support ${activeCampaign.title}` : selectedPool ? `Support ${selectedPool}` : wholeSystemSelected ? "Whole-System Relief Pool" : "Choose how to help";
 
   const subhead = activeCampaign
     ? `Contributions are tagged to ${activeCampaign.id} for campaign tracking across ${activeCampaign.region}, Philippines.`
     : selectedPool
       ? `Your contribution supports the ${selectedPool} needs category pool. Donors cannot direct funds to an individual household.`
+      : wholeSystemSelected
+        ? "Contributions go directly into TranspaRelief's Total Inflow and are automatically allocated across active verified disasters based on Priority Tier (Wave 1 Very High Priority first) and current funding shortfall."
       : "Choose a verified disaster campaign or a needs category pool. Donors cannot direct funds to an individual household.";
 
   const isBusy = sendState === "signing" || sendState === "submitting";
   const canSend = status === "connected" && asset === "XLM" && !isBusy;
+  const wholeSystemPreview = Number.isFinite(phpAmount) && phpAmount > 0
+    ? calculateWholeSystemAllocation(phpAmount, openCampaigns, donations, families)
+    : null;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -312,10 +353,13 @@ export default function DonatePage() {
         <section className="mt-5 rounded-xl border border-alert-500/30 bg-alert-500/5 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-alert-700">1. Selected verified campaign · {activeCampaign.id} · {activeCampaign.status}</span>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-alert-700">Option 2 · Selected verified campaign · {activeCampaign.id} · {activeCampaign.status}</span>
               <p className="mt-1 text-xs text-khaki-700">{formatPhilippineLocation(activeCampaign)} · {activeCampaign.barangaysAffected.join(", ")}</p>
             </div>
-            <Link to="/" className="text-xs font-semibold text-signal-700 underline underline-offset-2">View Disaster Watch</Link>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={() => setWholeSystemSelected(true)} className="text-xs font-semibold text-verified-700 underline underline-offset-2">Use whole-system pool</button>
+              <Link to="/" className="text-xs font-semibold text-signal-700 underline underline-offset-2">View Disaster Watch</Link>
+            </div>
           </div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-200"><div className="h-full rounded-full bg-verified-500" style={{ width: `${campaignProgress}%` }} /></div>
           <p className="mt-1 flex justify-between text-[10px] text-khaki-600"><span>{formatPhp(campaignFunding)} tracked in this browser</span><span>{campaignProgress.toFixed(1)}% of estimated impact</span></p>
@@ -325,22 +369,59 @@ export default function DonatePage() {
         <section className="mt-5 rounded-xl border border-verified-500/30 bg-verified-500/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-ink-950">1. Selected needs category · {selectedPool}</h2>
+              <h2 className="font-display text-base font-bold text-ink-950">Option 3 · Selected needs category · {selectedPool}</h2>
               <p className="mt-1 text-xs leading-relaxed text-khaki-700">This pooled contribution is not assigned to a named household. Relief eligibility remains needs-assessed.</p>
             </div>
-            <button type="button" onClick={() => selectReliefPool(null)} className="min-h-11 rounded-lg border border-paper-300 px-3 py-2 text-sm font-semibold text-ink-950 hover:border-signal-500">
-              Choose a disaster campaign
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => selectReliefPool(null)} className="min-h-11 rounded-lg border border-paper-300 px-3 py-2 text-sm font-semibold text-ink-950 hover:border-signal-500">
+                Choose another giving option
+              </button>
+              <button type="button" onClick={() => { setPoolSelection(null); setWholeSystemSelected(true); }} className="min-h-11 rounded-lg border border-verified-500/40 px-3 py-2 text-sm font-semibold text-verified-700 hover:bg-verified-500/10">
+                Choose whole-system pool
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : wholeSystemSelected ? (
+        <section className="mt-5 space-y-3 rounded-xl border-2 border-verified-500/50 bg-verified-500/5 p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-ink-950">Option 1 · Whole-System Relief Pool (Total Inflow — Auto-Allocated)</h2>
+              <span className="mt-2 inline-flex rounded-full border border-verified-500/40 bg-verified-500/10 px-2.5 py-1 font-mono text-[9px] font-bold tracking-widest text-verified-700">AUTOMATIC PRIORITY DISTRIBUTION</span>
+              <p className="mt-2 max-w-2xl text-xs leading-relaxed text-khaki-700">Contributions go directly into TranspaRelief&apos;s Total Inflow and are automatically allocated by the system across active verified disasters based on Priority Tier (Wave 1 Very High Priority first) and current funding shortfall.</p>
+            </div>
+            <button type="button" onClick={() => setWholeSystemSelected(false)} className="min-h-11 rounded-lg border border-paper-300 px-3 py-2 text-sm font-semibold text-ink-950 hover:border-signal-500">
+              Choose another giving option
             </button>
           </div>
+          {wholeSystemPreview && <WholeSystemAllocationPreview allocation={wholeSystemPreview} />}
         </section>
       ) : (
         <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
+          <div className="rounded-xl border-2 border-verified-500/40 bg-verified-500/5 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold text-ink-950">Option 1 · Whole-System Relief Pool (Total Inflow — Auto-Allocated)</h2>
+                <span className="mt-2 inline-flex rounded-full border border-verified-500/40 bg-verified-500/10 px-2.5 py-1 font-mono text-[9px] font-bold tracking-widest text-verified-700">AUTOMATIC PRIORITY DISTRIBUTION</span>
+                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-khaki-700">Contributions go directly into TranspaRelief&apos;s Total Inflow and are automatically allocated by the system across active verified disasters based on Priority Tier (Wave 1 Very High Priority first) and current funding shortfall.</p>
+              </div>
+              <button type="button" onClick={() => {
+                setPoolSelection(null);
+                setWholeSystemSelected(true);
+                setSendState("idle");
+                setErrorMsg(null);
+              }} className="min-h-11 rounded-full bg-verified-500 px-4 py-2 text-sm font-semibold text-ink-1000 hover:bg-verified-400">
+                Donate to whole system
+              </button>
+            </div>
+            {wholeSystemPreview && <div className="mt-3"><WholeSystemAllocationPreview allocation={wholeSystemPreview} /></div>}
+          </div>
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <div><h2 className="font-display text-base font-bold text-ink-950">1. Choose a verified disaster campaign</h2><p className="mt-1 text-[11px] text-khaki-600">Browse verified response and recovery campaigns in all island groups.</p></div>
+            <div><h2 className="font-display text-base font-bold text-ink-950">Option 2 · Choose a verified disaster campaign</h2><p className="mt-1 text-[11px] text-khaki-600">Browse verified response and recovery campaigns in all island groups.</p></div>
             <Link to="/" className="text-[11px] font-semibold text-signal-700 underline underline-offset-2">Explore Disaster Watch</Link>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {openCampaigns.map((report) => <Link key={report.id} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 transition-colors hover:border-signal-500">
+            {openCampaigns.map((report) => <Link key={report.id} onClick={() => { setWholeSystemSelected(false); setPoolSelection(null); }} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 transition-colors hover:border-signal-500">
               <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
               <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
               <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.status}</span>
@@ -352,7 +433,7 @@ export default function DonatePage() {
       )}
 
       <section className="mt-4 rounded-xl border border-paper-300 bg-paper-50 p-4">
-        <h2 className="font-display text-base font-bold text-ink-950">Or choose a needs category pool</h2>
+        <h2 className="font-display text-base font-bold text-ink-950">Option 3 · Choose a needs category pool</h2>
         <p className="mt-1 text-xs leading-relaxed text-khaki-700">Funds are pooled for prioritized relief. Individual household donations are not available.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {RELIEF_POOL_CATEGORIES.map((pool) => (
@@ -369,7 +450,7 @@ export default function DonatePage() {
         </div>
       </section>
 
-      {(activeCampaign || selectedPool) && <>
+      {(activeCampaign || selectedPool || wholeSystemSelected) && <>
       {/* Contract status pill */}
       <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-paper-300 bg-paper-50 px-3 py-1 text-[11px] font-mono text-khaki-600">
         <Zap className={`h-3 w-3 ${CONTRACT_READY ? "text-verified-500" : "text-khaki-400"}`} />
@@ -491,8 +572,8 @@ export default function DonatePage() {
               onClick={() => setPhpAmount(p)}
               className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 phpAmount === p
-                  ? "border-ink-950 bg-ink-950 text-paper-50"
-                  : "border-paper-300 text-khaki-700 hover:border-ink-800"
+                  ? "border-[#D6CEC0] bg-[#FCF9F2] text-[#0F172A] shadow-sm"
+                  : "border-[#D6CEC0] bg-[#F0EBE0] text-[#4A453E] hover:border-[#C2410C]"
               }`}
             >
               {formatPhp(p, { compact: true })}
@@ -657,6 +738,11 @@ export default function DonatePage() {
               <div><dt className="font-semibold">Payment route</dt><dd>{PAYMENT_METHODS.find((method) => method.id === receipt.paymentMethod)?.label} · {receipt.network}</dd></div>
               <div><dt className="font-semibold">Reference</dt><dd className="break-all font-mono">{receipt.reference}</dd></div>
             </dl>
+            {receipt.wholeSystemAllocation && (
+              <div className="mt-3">
+                <WholeSystemAllocationPreview allocation={receipt.wholeSystemAllocation} />
+              </div>
+            )}
             {allocationError && <p role="alert" className="mt-2 text-xs text-alert-700">{allocationError}</p>}
             {receipt.paymentMethod !== "stellar" && <p className="mt-2 text-xs text-verified-600/80">This is a local simulation record, not a real provider charge.</p>}
             {usedContract && receipt.paymentMethod === "stellar" && (

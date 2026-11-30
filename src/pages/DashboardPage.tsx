@@ -11,7 +11,7 @@ import { ResponsePulse } from "../components/dashboard/ResponsePulse";
 import { useDisasters } from "../context/DisasterContext";
 import { formatNumber } from "../lib/format";
 import { URGENCY_LEVELS } from "../lib/urgency";
-import { normalizeRegionLabel } from "../data/philippineLocations";
+import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippineLocations";
 import { AGENCY_TYPES, type AgencyType, type DisasterReport, type DisasterStatus, type DisasterType, type IslandGroup, type UrgencyLevel } from "../types";
 
 type StatusFilter = "all" | DisasterStatus | "State of Calamity";
@@ -43,10 +43,10 @@ const STATUS_TONE: Record<DisasterStatus, string> = {
   Closed: "border-white/10 bg-white/5 text-slate-400",
 };
 const SEVERITY_TONE: Record<UrgencyLevel, string> = {
-  "Very High Priority": "border-red-300/30 bg-red-300/10 text-red-200",
-  "High Priority": "border-orange-300/30 bg-orange-300/10 text-orange-200",
-  "Moderate Priority": "border-yellow-300/30 bg-yellow-300/10 text-yellow-100",
-  "Low Priority": "border-emerald-300/30 bg-emerald-300/10 text-emerald-200",
+  "Very High Priority": "border-red-600/30 bg-red-50 text-red-700",
+  "High Priority": "border-orange-200 bg-orange-50 text-orange-700",
+  "Moderate Priority": "border-amber-300/50 bg-amber-50 text-amber-700",
+  "Low Priority": "border-emerald-200 bg-emerald-50 text-emerald-700",
 };
 
 function formatTimestamp(value: string): string {
@@ -85,6 +85,10 @@ function isOpenCampaign(report: DisasterReport): boolean {
     || report.status === "Recovery";
 }
 
+function belongsToIslandGroup(report: DisasterReport, group: IslandGroup): boolean {
+  return report.islandGroup === group || getIslandGroupForRegion(report.region) === group;
+}
+
 export default function DashboardPage() {
   const { disasters } = useDisasters();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -105,12 +109,11 @@ export default function DashboardPage() {
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const filteredDisasters = useMemo(() => {
+  const filteredBeforeIslandGroup = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return disasters
       .filter((report) => {
         if (!includesSearch(report, normalizedQuery)) return false;
-        if (location.islandGroup !== "all" && report.islandGroup !== location.islandGroup) return false;
         if (location.regionPsgcCode && report.regionPsgcCode
           ? report.regionPsgcCode !== location.regionPsgcCode
           : location.region && normalizeRegionLabel(report.region) !== normalizeRegionLabel(location.region)) return false;
@@ -136,6 +139,13 @@ export default function DashboardPage() {
         new Date(second.lastUpdatedAt).getTime() - new Date(first.lastUpdatedAt).getTime(),
       );
   }, [agencyFilter, dateFilter, disasterType, disasters, location, query, status]);
+
+  const filteredDisasters = useMemo(() => {
+    const selectedIslandGroup = location.islandGroup;
+    return selectedIslandGroup === "all"
+      ? filteredBeforeIslandGroup
+      : filteredBeforeIslandGroup.filter((report) => belongsToIslandGroup(report, selectedIslandGroup));
+  }, [filteredBeforeIslandGroup, location.islandGroup]);
 
   const selectedDisaster = filteredDisasters.find((report) => report.id === selectedId)
     ?? filteredDisasters.find((report) =>
@@ -171,7 +181,7 @@ export default function DashboardPage() {
 
   function selectIslandGroup(group: "all" | IslandGroup) {
     setLocation({ islandGroup: group, region: "", province: "", cityMunicipality: "", barangay: "" });
-    const firstReport = disasters.find((report) => (group === "all" || report.islandGroup === group)
+    const firstReport = disasters.find((report) => (group === "all" || belongsToIslandGroup(report, group))
       && (report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery"));
     setSelectedId(firstReport?.id ?? null);
   }
@@ -199,12 +209,12 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#0B121E] text-white">
-      <header className="relative overflow-hidden border-b border-white/10 bg-[#0B121E]">
+      <header className="relative overflow-hidden border-b border-white/10 bg-gradient-to-br from-[#0B121E] to-[#7C2D12]" style={{ backgroundImage: "linear-gradient(135deg, #0B121E 0%, rgba(154, 52, 18, 0.22) 100%)" }}>
         <div className="contour-rings absolute inset-0 opacity-30" />
         <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-orange-300/30 bg-orange-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-orange-100">Luzon · Visayas · Mindanao</span>
-            <span className="rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-orange-200">Philippine Disaster Watch</span>
+            <span className="rounded-full border border-[#D94832]/60 bg-[#D94832] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-white">TranspaRelief — Philippine Disaster Watch &amp; Tracker</span>
           </div>
           <h1 className="mt-4 max-w-4xl font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
             A clearer view of emergencies across the archipelago.
@@ -240,40 +250,40 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      <div className="dashboard-content mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         <AgencyCoordinationPanel
           disasters={disasters}
           selectedAgency={agencyFilter}
           onSelectAgency={selectAgency}
         />
-        <section aria-label="Disaster search and filters" className="rounded-2xl border border-white/10 bg-[#111B2B] p-4 shadow-sm transition-shadow duration-200 hover:shadow-[0_12px_30px_rgba(154,52,18,0.08)]">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section aria-label="Disaster search and filters" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)]">
+          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label className="relative block sm:col-span-2 xl:col-span-1">
               <span className="sr-only">Search disasters and locations</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, province, barangay…" className="w-full rounded-lg border border-white/15 bg-[#0B121E] py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-orange-300" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, province, barangay…" className="w-full rounded-lg border border-white/25 bg-[#0B121E] py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-400 focus:border-orange-300" />
             </label>
             <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
               Disaster type
-              <select value={disasterType} onChange={(event) => setDisasterType(event.target.value as "all" | DisasterType)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
-                <option value="all">All types</option>
-                {DISASTER_TYPES.map((type) => <option key={type}>{type}</option>)}
+              <select value={disasterType} onChange={(event) => setDisasterType(event.target.value as "all" | DisasterType)} className="mt-1 block w-full rounded-lg border border-white/25 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
+                <option className="bg-[#0B121E] text-white" value="all">All types</option>
+                {DISASTER_TYPES.map((type) => <option className="bg-[#0B121E] text-white" key={type}>{type}</option>)}
               </select>
             </label>
             <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
               Status
-              <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
-                <option value="all">All</option>
-                {STATUS_FILTERS.map((item) => <option key={item}>{item}</option>)}
+              <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="mt-1 block w-full rounded-lg border border-white/25 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
+                <option className="bg-[#0B121E] text-white" value="all">All</option>
+                {STATUS_FILTERS.map((item) => <option className="bg-[#0B121E] text-white" key={item}>{item}</option>)}
               </select>
             </label>
             <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
               Date / recency
-              <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value as DateFilter)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
-                <option value="all">All Dates</option>
-                <option value="24h">Last 24 Hours</option>
-                <option value="7d">Last 7 Days</option>
-                <option value="30d">Last 30 Days</option>
+              <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value as DateFilter)} className="mt-1 block w-full rounded-lg border border-white/25 bg-[#0B121E] px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-white">
+                <option className="bg-[#0B121E] text-white" value="all">All Dates</option>
+                <option className="bg-[#0B121E] text-white" value="24h">Last 24 Hours</option>
+                <option className="bg-[#0B121E] text-white" value="7d">Last 7 Days</option>
+                <option className="bg-[#0B121E] text-white" value="30d">Last 30 Days</option>
               </select>
             </label>
           </div>
@@ -293,6 +303,7 @@ export default function DashboardPage() {
 
         <PhilippinesDisasterMap
           disasters={filteredDisasters}
+          islandGroupCounts={filteredBeforeIslandGroup}
           selectedDisaster={selectedDisaster}
           selectedIslandGroup={location.islandGroup}
           onSelectDisaster={selectDisaster}
@@ -310,7 +321,7 @@ export default function DashboardPage() {
           </div>
 
           {filteredDisasters.length === 0 ? (
-            <div className="mt-5 rounded-2xl border border-dashed border-white/20 bg-[#111B2B] px-5 py-10 text-center">
+            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
               <Search className="mx-auto h-6 w-6 text-slate-400" />
               <p className="mt-3 text-sm font-semibold text-slate-100">No reports match the current filters</p>
               <p className="mt-1 text-xs text-slate-400">Try another location, date range, disaster type, or status.</p>
@@ -327,7 +338,7 @@ export default function DashboardPage() {
                     key={report.id}
                     to={`/disaster/${encodeURIComponent(report.id)}`}
                     onClick={() => selectDisaster(report)}
-                    className={`block rounded-xl border bg-[#111B2B] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(154,52,18,0.14)] ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-white/10 hover:border-orange-200/20"}`}
+                    className={`block rounded-xl border bg-white p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,0.10)] ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-slate-200 hover:border-orange-300/60"}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">

@@ -14,6 +14,8 @@ import { BeneficiaryClaimPanel } from "../components/relief/BeneficiaryClaimPane
 import { FamilyMessageThread } from "../components/messages/FamilyMessageThread";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 import { notifyToast } from "../lib/toast";
+import { getFamilyReliefAllocation } from "../utils/reliefAllocation";
+import { ReliefPlanSummary } from "../components/families/ReliefPlanSummary";
 
 const REQUEST_REASONS = Object.keys(HELP_REQUEST_REASONS) as HelpRequestReason[];
 
@@ -199,7 +201,10 @@ export default function HelpPage() {
                 </section>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Registered needs</span><span className="mt-1 block text-sm font-semibold text-ink-950">{familyRecord.needs.length} items</span></div>
-                  <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Assistance value</span><span className="mt-1 block font-mono text-sm font-semibold text-ink-950">{formatPhp(getFamilyTotalCostPhp(familyRecord))}</span></div>
+                  <div className="rounded-lg bg-paper-50 p-3"><span className="block text-[10px] uppercase tracking-widest text-khaki-600">Assistance value</span><span className="mt-1 block font-mono text-sm font-semibold text-ink-950">{getFamilyTotalCostPhp(familyRecord) > 0 ? formatPhp(getFamilyTotalCostPhp(familyRecord)) : "TBD"}</span></div>
+                </div>
+                <div className="mt-4 rounded-lg border border-paper-300 bg-white p-3">
+                  <ReliefPlanSummary plan={getFamilyReliefAllocation(familyRecord)} contentsLabel="View Kit Contents" />
                 </div>
               </div>}
             </section>
@@ -256,7 +261,7 @@ export default function HelpPage() {
                 <span className="mt-1.5 block text-xs font-normal leading-relaxed text-khaki-600">{HELP_REQUEST_REASONS[requestType].description}</span>
               </label>
               <label className="block text-xs font-medium text-ink-950">Message<span className="mt-1.5 block"><textarea required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened and where you are staying..." rows={5} className="w-full resize-none rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" /></span></label>
-              <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Submit request <ArrowRight className="h-4 w-4" /></button>
+              <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C]">Submit request <ArrowRight className="h-4 w-4" /></button>
             </form>
           )}
           <div className="mt-6 border-t border-paper-200 pt-4">

@@ -1,26 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { formatPhp } from "../../lib/format";
 import { notifyToast } from "../../lib/toast";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { useDisasters } from "../../context/DisasterContext";
 import { LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
-import type { Family, IslandGroup } from "../../types";
+import type { Family, FamilyNeedItem, IslandGroup } from "../../types";
 import { verifyHouseholdIdentity } from "../../lib/identity";
 import { normalizeUrgencyValue, URGENCY_LEVELS } from "../../lib/urgency";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../PsgcLocationPicker";
+import { HouseholdCompositionFields } from "../families/HouseholdCompositionFields";
+import { DEFAULT_HOUSEHOLD_COMPOSITION, type HouseholdComposition } from "../families/householdComposition";
+import { SpecificNeedsEditor } from "./SpecificNeedsEditor";
+import { calculateReliefAllocation } from "../../utils/reliefAllocation";
+import { ReliefPlanSummary } from "../families/ReliefPlanSummary";
 
-interface DraftNeed {
-  id: string;
-  label: string;
-  quantity: number;
-  unitCostPhp: number;
-}
-
-let draftIdCounter = 0;
-function nextDraftId() {
-  draftIdCounter += 1;
-  return `draft-${draftIdCounter}`;
+function makeFamilyId() {
+  return `FAM-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 export function FamilyForm() {
@@ -29,10 +25,10 @@ export function FamilyForm() {
     barangay: "Poblacion",
   });
   const [disasterName, setDisasterName] = useState("Typhoon Salakot");
-  const [householdSize, setHouseholdSize] = useState(4);
+  const [composition, setComposition] = useState<HouseholdComposition>(DEFAULT_HOUSEHOLD_COMPOSITION);
   const [urgency, setUrgency] = useState<Family["urgency"]>("Moderate Priority");
-  const [needs, setNeeds] = useState<DraftNeed[]>([
-    { id: nextDraftId(), label: "Emergency Food Packs", quantity: 2, unitCostPhp: 750 },
+  const [needs, setNeeds] = useState<FamilyNeedItem[]>([
+    { id: "draft-initial", label: "Emergency Food Packs", quantity: 2, unitCostPhp: 750 },
   ]);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [smsPayload, setSmsPayload] = useState<string | null>(null);
@@ -47,21 +43,7 @@ export function FamilyForm() {
   );
 
   const total = needs.reduce((s, n) => s + n.quantity * n.unitCostPhp, 0);
-
-  function updateNeed(id: string, patch: Partial<DraftNeed>) {
-    setNeeds((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
-  }
-
-  function addNeed() {
-    setNeeds((prev) => [
-      ...prev,
-      { id: nextDraftId(), label: "", quantity: 1, unitCostPhp: 0 },
-    ]);
-  }
-
-  function removeNeed(id: string) {
-    setNeeds((prev) => prev.filter((n) => n.id !== id));
-  }
+  const reliefPlan = calculateReliefAllocation({ urgency, ...composition });
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -76,7 +58,7 @@ export function FamilyForm() {
       return;
     }
     setVerifying(true);
-    const nextId = `FAM-${Math.floor(1000 + Math.random() * 9000)}`;
+    const nextId = makeFamilyId();
     const verification = await verifyHouseholdIdentity(identityReference);
     setVerificationNote(verification.message);
     const family: Family = {
@@ -92,7 +74,7 @@ export function FamilyForm() {
       provincePsgcCode: locationSelection.provincePsgcCode,
       cityPsgcCode: locationSelection.cityPsgcCode,
       barangayPsgcCode: locationSelection.barangayPsgcCode,
-      householdSize,
+      ...composition,
       urgency,
       needs: needs.map((need) => ({ ...need })),
       amountFundedPhp: 0,
@@ -122,14 +104,18 @@ export function FamilyForm() {
       locationSelection.cityPsgcCode,
       locationSelection.barangay,
       locationSelection.barangayPsgcCode,
-      String(householdSize),
+      String(composition.members),
       urgency,
       encodedNeeds,
       disasterName,
+      String(composition.infantsToddlers),
+      String(composition.seniors),
+      String(composition.pwds),
+      String(composition.femaleMenstruatingAge),
     ].map((part, index) => index < 3 ? part : encodeURIComponent(part)).join("|"));
     setIdentityReference("");
-    setNeeds([{ id: nextDraftId(), label: "", quantity: 1, unitCostPhp: 0 }]);
-    setHouseholdSize(4);
+    setNeeds([{ id: "draft-after-submit", label: "", quantity: 1, unitCostPhp: 0 }]);
+    setComposition(DEFAULT_HOUSEHOLD_COMPOSITION);
     setVerifying(false);
   }
 
@@ -150,7 +136,8 @@ export function FamilyForm() {
           , , id, encodedGroup, encodedRegion, encodedRegionCode,
           encodedProvince, encodedProvinceCode, encodedCity, encodedCityCode,
           encodedBarangay, encodedBarangayCode, importedSize, encodedUrgency,
-          encodedNeeds, encodedDisaster,
+          encodedNeeds, encodedDisaster, encodedInfants = "0", encodedSeniors = "0",
+          encodedPwds = "0", encodedFemaleMenstruatingAge = "0",
         ] = parts;
         const importedGroup = decodeURIComponent(encodedGroup) as IslandGroup;
         if (!["Luzon", "Visayas", "Mindanao"].includes(importedGroup)) throw new Error("Invalid island group");
@@ -168,7 +155,12 @@ export function FamilyForm() {
           cityPsgcCode: decodeURIComponent(encodedCityCode),
           barangay: decodeURIComponent(encodedBarangay),
           barangayPsgcCode: decodeURIComponent(encodedBarangayCode),
+          members: Number(importedSize) || 1,
           householdSize: Number(importedSize) || 1,
+          infantsToddlers: Number(decodeURIComponent(encodedInfants)) || 0,
+          seniors: Number(decodeURIComponent(encodedSeniors)) || 0,
+          pwds: Number(decodeURIComponent(encodedPwds)) || 0,
+          femaleMenstruatingAge: Number(decodeURIComponent(encodedFemaleMenstruatingAge)) || 0,
           urgency: normalizeUrgencyValue(decodeURIComponent(encodedUrgency)),
           needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
             const [label, quantity] = entry.split(":");
@@ -201,7 +193,12 @@ export function FamilyForm() {
           province: decodeURIComponent(encodedProvince),
           cityMunicipality: decodeURIComponent(encodedCity),
           barangay: decodeURIComponent(encodedBarangay),
+          members: Number(importedSize) || 1,
           householdSize: Number(importedSize) || 1,
+          infantsToddlers: 0,
+          seniors: 0,
+          pwds: 0,
+          femaleMenstruatingAge: 0,
           urgency: normalizeUrgencyValue(decodeURIComponent(importedUrgency)),
           needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
             const [label, quantity] = entry.split(":");
@@ -226,7 +223,12 @@ export function FamilyForm() {
         alias: `Family #${id}`,
         disasterName: "Typhoon Salakot",
         barangay: importedBarangay,
+        members: Number(importedSize) || 1,
         householdSize: Number(importedSize) || 1,
+        infantsToddlers: 0,
+        seniors: 0,
+        pwds: 0,
+        femaleMenstruatingAge: 0,
         urgency: normalizeUrgencyValue(importedUrgency),
         needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
           const [label, quantity] = entry.split(":");
@@ -256,17 +258,8 @@ export function FamilyForm() {
       </div>
 
       <PsgcLocationPicker value={locationSelection} onChange={setLocationSelection} required />
+      <HouseholdCompositionFields value={composition} onChange={setComposition} />
       <div className="grid gap-4 sm:grid-cols-3">
-        <label className="text-xs font-medium text-ink-950">
-          Household size
-          <input
-            type="number"
-            min={1}
-            value={householdSize}
-            onChange={(e) => setHouseholdSize(Number(e.target.value))}
-            className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500"
-          />
-        </label>
         <label className="text-xs font-medium text-ink-950">
           Urgency
           <select
@@ -292,64 +285,23 @@ export function FamilyForm() {
         {verificationNote && <p className="mt-2 text-xs font-medium text-verified-700">{verificationNote}</p>}
       </div>
 
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-medium text-ink-950">Itemized needs</span>
-          <button
-            type="button"
-            onClick={addNeed}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-verified-600 hover:text-verified-700"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add item
-          </button>
-        </div>
-        <div className="space-y-2">
-          {needs.map((n) => (
-            <div key={n.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-paper-300 bg-paper-50 p-2.5">
-              <input
-                type="text"
-                placeholder="Item, e.g. CGI Roofing Sheets"
-                value={n.label}
-                onChange={(e) => updateNeed(n.id, { label: e.target.value })}
-                className="min-w-[160px] flex-1 rounded-md border border-paper-300 bg-paper-50 px-2.5 py-1.5 text-xs focus:border-signal-500"
-                required
-              />
-              <input
-                type="number"
-                min={1}
-                value={n.quantity}
-                onChange={(e) => updateNeed(n.id, { quantity: Number(e.target.value) })}
-                className="w-20 rounded-md border border-paper-300 bg-paper-50 px-2.5 py-1.5 text-xs focus:border-signal-500"
-                aria-label="Quantity"
-              />
-              <input
-                type="number"
-                min={0}
-                value={n.unitCostPhp}
-                onChange={(e) => updateNeed(n.id, { unitCostPhp: Number(e.target.value) })}
-                className="w-24 rounded-md border border-paper-300 bg-paper-50 px-2.5 py-1.5 text-xs focus:border-signal-500"
-                aria-label="Unit cost in pesos"
-              />
-              <button
-                type="button"
-                onClick={() => removeNeed(n.id)}
-                disabled={needs.length === 1}
-                className="rounded-md p-1.5 text-khaki-500 hover:bg-alert-500/10 hover:text-alert-600 disabled:opacity-30"
-                aria-label="Remove item"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
+      <div className="space-y-3">
+        <ReliefPlanSummary plan={reliefPlan} />
+        <button type="button" onClick={() => {
+          setNeeds(reliefPlan.items);
+        }} className="rounded-full border border-verified-500/40 px-3 py-1.5 text-xs font-semibold text-verified-700 hover:bg-verified-500/10">
+          Auto-Fill Standard Tier Allocation
+        </button>
+        <SpecificNeedsEditor items={needs} onChange={setNeeds} title="Specific needs / itemized allocation" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-paper-200 pt-4">
         <span className="text-sm text-khaki-700">
-          Estimated total:{" "}
+          {total > 0 && needs.some((need) => need.unitCostPhp <= 0) ? "Known-price subtotal: " : "Estimated total: "}
           <span className="font-mono-num font-semibold text-ink-950">
-            {formatPhp(total)}
+            {total > 0 ? formatPhp(total) : "TBD"}
           </span>
+          {total > 0 && needs.some((need) => need.unitCostPhp <= 0) && " · additional items TBD"}
         </span>
         <button
           type="submit"
