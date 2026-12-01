@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Save } from "lucide-react";
+import { Save, Sparkles } from "lucide-react";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { getRegionsForIslandGroup } from "../../data/philippineLocations";
 import type { Family, IslandGroup, UrgencyLevel } from "../../types";
@@ -9,30 +9,74 @@ import { HouseholdCompositionFields } from "../families/HouseholdCompositionFiel
 import { SpecificNeedsEditor } from "./SpecificNeedsEditor";
 import { calculateReliefAllocation } from "../../utils/reliefAllocation";
 import { ReliefPlanSummary } from "../families/ReliefPlanSummary";
+import { useAuth } from "../../context/AuthContext";
+import { useSystemGovernance } from "../../context/SystemGovernanceContext";
+import type { DeliveryProofOfDelivery } from "../../types";
 
 export function FamilyRegistryEditor() {
   const { families, updateFamily } = useFamilyRegistry();
+  const { user } = useAuth();
+  const { hasPermission, simulatedOffline, isOnline } = useSystemGovernance();
   const [selectedId, setSelectedId] = useState(families[0]?.id ?? "");
   const selected = families.find((family) => family.id === selectedId) ?? families[0];
   const [draft, setDraft] = useState<Family | undefined>(selected);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [proofMethod, setProofMethod] = useState<DeliveryProofOfDelivery["method"]>(
+    selected?.proofOfDelivery?.method ?? "receipt_reference",
+  );
+  const [proofReference, setProofReference] = useState(selected?.proofOfDelivery?.reference ?? "");
+  const [error, setError] = useState<string | null>(null);
   const regionOptions = getRegionsForIslandGroup(draft?.islandGroup ?? "Mindanao");
 
   function choose(id: string) {
+    const family = families.find((item) => item.id === id);
     setSelectedId(id);
-    setDraft(families.find((family) => family.id === id));
+    setDraft(family);
+    setProofMethod(family?.proofOfDelivery?.method ?? "receipt_reference");
+    setProofReference(family?.proofOfDelivery?.reference ?? "");
     setConfirmation(null);
+    setError(null);
   }
 
   function update(patch: Partial<Family>) {
     setDraft((current) => current ? { ...current, ...patch } : current);
   }
 
-  function save() {
+  async function save() {
     if (!draft) return;
-    updateFamily(draft);
-    setConfirmation(`${draft.id} updated. The public Family Registry now reflects this record.`);
-    notifyToast(`${draft.id} family record updated.`);
+    setError(null);
+    const transitionedToDelivered = selected?.deliveryStatus === "in_transit" && draft.deliveryStatus === "delivered";
+    if (transitionedToDelivered && !proofReference.trim()) {
+      setError("Attach a delivery receipt reference, QR scan code, or photo verification hash before marking this household delivered.");
+      return;
+    }
+    if (transitionedToDelivered && !hasPermission(user, "Confirm Proof-of-Delivery")) {
+      setError("Your current role is not permitted to confirm Proof-of-Delivery.");
+      return;
+    }
+    const proofOfDelivery = proofReference.trim()
+      ? {
+          method: proofMethod,
+          reference: proofReference.trim(),
+          recordedAt: new Date().toISOString(),
+          recordedBy: user?.name ?? "Authorized Agency",
+        } satisfies DeliveryProofOfDelivery
+      : draft.proofOfDelivery;
+    const savedDraft = { ...draft, ...(proofOfDelivery ? { proofOfDelivery } : {}) };
+    const offline = simulatedOffline || !isOnline;
+    try {
+      await updateFamily(savedDraft);
+      setDraft(savedDraft);
+      const message = offline
+        ? `${draft.id} update saved to the Pending Offline Queue.`
+        : `${draft.id} updated. The public Family Registry now reflects this record.`;
+      setConfirmation(message);
+      notifyToast(message);
+    } catch (saveError) {
+      const message = saveError instanceof Error ? saveError.message : "Could not save the household record.";
+      setError(message);
+      notifyToast(message, "error");
+    }
   }
 
   if (!draft) return <p className="text-sm text-khaki-600">No family records available.</p>;
@@ -63,6 +107,39 @@ export function FamilyRegistryEditor() {
       <label className="text-xs font-medium text-ink-950">Amount funded (PHP)<input type="number" min={0} value={draft.amountFundedPhp} onChange={(event) => update({ amountFundedPhp: Number(event.target.value) })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
       <label className="text-xs font-medium text-ink-950">Delivery status<select disabled={draft.deliveryStatus === "claimed_verified"} value={draft.deliveryStatus} onChange={(event) => update({ deliveryStatus: event.target.value as Family["deliveryStatus"] })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm disabled:opacity-70"><option value="pending">Pending</option><option value="in_transit">In transit</option><option value="delivered">Delivered</option><option value="claimed_verified">Claimed &amp; Verified (receipt submitted)</option></select></label>
     </div>
+    {(draft.deliveryStatus === "in_transit" || draft.deliveryStatus === "delivered") && (
+      <section className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-emerald-950">Proof-of-Delivery verification</h4>
+            <p className="mt-1 text-[11px] text-emerald-900">Required when changing an in-transit household to Delivered.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setProofMethod("photo_verification_hash");
+              setProofReference(`POD-DEMO-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/30 bg-white px-3 py-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Generate sample proof
+          </button>
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <label className="text-xs font-medium text-ink-950">Verification type
+            <select value={proofMethod} onChange={(event) => setProofMethod(event.target.value as DeliveryProofOfDelivery["method"])} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm">
+              <option value="receipt_reference">Delivery Receipt Reference</option>
+              <option value="qr_scan_code">QR Scan Code</option>
+              <option value="photo_verification_hash">Photo Verification Hash</option>
+            </select>
+          </label>
+          <label className="text-xs font-medium text-ink-950">{proofMethod === "receipt_reference" ? "Delivery Receipt Reference" : proofMethod === "qr_scan_code" ? "QR Scan Code" : "Photo Verification Hash"}
+            <input value={proofReference} onChange={(event) => setProofReference(event.target.value)} placeholder="Enter verification reference or hash" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-3 py-2 font-mono text-sm" />
+          </label>
+        </div>
+        {draft.proofOfDelivery && <p className="mt-2 break-all text-[10px] text-emerald-900">Existing proof recorded {new Date(draft.proofOfDelivery.recordedAt).toLocaleString()} · {draft.proofOfDelivery.reference}</p>}
+      </section>
+    )}
     <HouseholdCompositionFields
       value={{
         members: draft.members,
@@ -82,6 +159,7 @@ export function FamilyRegistryEditor() {
       <SpecificNeedsEditor items={draft.needs} onChange={(needs) => update({ needs })} />
     </div>
     <button type="button" onClick={save} className="inline-flex items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800"><Save className="h-4 w-4" /> Save family record</button>
+    {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">{error}</p>}
     {confirmation && <div className="rounded-lg border border-verified-500/30 bg-verified-500/8 px-4 py-3 text-xs text-verified-700">{confirmation}</div>}
   </div>;
 }

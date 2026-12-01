@@ -16,6 +16,7 @@ import { writeLocalStorageJson } from "../lib/localStorage";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../lib/needsAssessment";
 import { normalizeUrgencyValue } from "../lib/urgency";
 import { getIslandGroupForRegion, LEGACY_FAMILY_LOCATION, normalizeRegionLabel } from "../data/philippineLocations";
+import { useSystemGovernance } from "./SystemGovernanceContext";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const QUEUE_KEY = "transparelief.offline-family-queue";
@@ -32,8 +33,8 @@ interface FamilyRegistryValue {
   families: Family[];
   assessments: NeedsAssessment[];
   reliefAllocations: ReliefAllocation[];
-  updateFamily: (family: Family) => void;
-  recordNeedsAssessment: (assessment: NeedsAssessment) => void;
+  updateFamily: (family: Family) => Promise<void>;
+  recordNeedsAssessment: (assessment: NeedsAssessment) => Promise<void>;
   recordFamilyDonationAllocation: (input: {
     familyId: string;
     amountPhp: number;
@@ -58,8 +59,8 @@ interface FamilyRegistryValue {
   ) => ReliefAllocation;
   pendingFamilies: Family[];
   queueFamily: (family: Family) => void;
-  registerBeneficiary: (family: Family) => void;
-  setVerificationStatus: (familyId: string, status: FamilyVerificationStatus) => void;
+  registerBeneficiary: (family: Family) => Promise<void>;
+  setVerificationStatus: (familyId: string, status: FamilyVerificationStatus) => Promise<void>;
   syncPendingFamilies: () => void;
 }
 const FamilyRegistryContext = createContext<FamilyRegistryValue | null>(null);
@@ -214,6 +215,14 @@ function makeAllocationId(): string {
 
 export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const {
+    simulatedOffline,
+    isOnline,
+    enqueueOfflineOperation,
+    registerOfflineSyncHandler,
+    recordAudit,
+    hasPermission,
+  } = useSystemGovernance();
   const [families, setFamilies] = useState<Family[]>(readFamilies);
   const [pendingFamilies, setPendingFamilies] = useState<Family[]>(readPendingFamilies);
   const [assessments, setAssessments] = useState<NeedsAssessment[]>(readAssessments);
@@ -238,8 +247,90 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     sync();
     return () => window.removeEventListener("online", sync);
   }, [pendingFamilies]);
-  function updateFamily(family: Family) {
+  useEffect(() => registerOfflineSyncHandler(async (operations) => {
+    let nextFamilies = [...families];
+    let nextAssessments = [...assessments];
+    for (const operation of operations) {
+      if (operation.kind === "family-registration") {
+        const family = withLegacyDefaults(operation.payload, "unverified");
+        if (!nextFamilies.some((item) => item.id === family.id)) nextFamilies = [family, ...nextFamilies];
+        await recordAudit({
+          actor: operation.actor,
+          actionType: "Offline household registration synchronized",
+          targetId: family.id,
+          before: "Pending offline registration",
+          after: "Added to local household registry",
+        });
+      } else if (operation.kind === "family-update") {
+        const updated = withLegacyDefaults(operation.payload, operation.payload.verificationStatus ?? "unverified");
+        nextFamilies = nextFamilies.map((item) => item.id === updated.id ? {
+          ...updated,
+          deliveryStatus: item.deliveryStatus === "claimed_verified" ? item.deliveryStatus : updated.deliveryStatus,
+          ...(item.latestNeedsAssessment && !updated.latestNeedsAssessment
+            ? { latestNeedsAssessment: item.latestNeedsAssessment }
+            : {}),
+        } : item);
+        await recordAudit({
+          actor: operation.actor,
+          actionType: "Offline household update synchronized",
+          targetId: updated.id,
+          before: "Pending offline update",
+          after: `Household record synchronized · ${updated.deliveryStatus}`,
+        });
+      } else {
+        const assessment = operation.payload;
+        if (!nextAssessments.some((item) => item.id === assessment.id)) nextAssessments = [assessment, ...nextAssessments];
+        const matching = nextFamilies.find((item) => item.id.toUpperCase() === assessment.familyId.toUpperCase());
+        if (matching) {
+          nextFamilies = nextFamilies.map((family) => family.id === matching.id ? {
+            ...family,
+            urgency: normalizeUrgencyValue(NEEDS_PRIORITY_LABELS[assessment.priorityLevel]),
+            latestNeedsAssessment: assessment,
+          } : family);
+        }
+        await recordAudit({
+          actor: operation.actor,
+          actionType: "Offline needs assessment synchronized",
+          targetId: assessment.familyId,
+          before: "Pending offline assessment",
+          after: `${assessment.priorityLevel} · score ${assessment.weightedScore.toFixed(2)}`,
+        });
+      }
+    }
+    setFamilies(nextFamilies);
+    setAssessments(nextAssessments);
+  }), [assessments, families, recordAudit, registerOfflineSyncHandler]);
+  async function updateFamily(family: Family) {
     const normalizedFamily = withLegacyDefaults(family, family.verificationStatus ?? "unverified");
+    const existing = families.find((item) => item.id === normalizedFamily.id);
+    const offline = simulatedOffline || !isOnline;
+    const transitionedToDelivered = existing?.deliveryStatus === "in_transit" && normalizedFamily.deliveryStatus === "delivered";
+    if (transitionedToDelivered && !normalizedFamily.proofOfDelivery?.reference.trim()) {
+      throw new Error("A delivery receipt reference, QR scan code, or photo verification hash is required before confirming delivery.");
+    }
+    if (transitionedToDelivered && !hasPermission(user, "Confirm Proof-of-Delivery")) {
+      throw new Error("Your role is not permitted to confirm Proof-of-Delivery.");
+    }
+    await recordAudit({
+      actionType: offline
+        ? transitionedToDelivered ? "Proof-of-Delivery queued offline" : "Household update queued offline"
+        : transitionedToDelivered
+          ? "Proof-of-Delivery verified"
+          : "Household registry record updated",
+      targetId: normalizedFamily.id,
+      before: existing
+        ? `${existing.urgency} · ${existing.deliveryStatus}${existing.proofOfDelivery ? ` · ${existing.proofOfDelivery.reference}` : ""}`
+        : "No existing registry record",
+      after: `${normalizedFamily.urgency} · ${normalizedFamily.deliveryStatus}${normalizedFamily.proofOfDelivery ? ` · ${normalizedFamily.proofOfDelivery.reference}` : ""}`,
+    });
+    if (simulatedOffline || !isOnline) {
+      enqueueOfflineOperation({
+        kind: "family-update",
+        payload: normalizedFamily,
+        actor: user?.name ?? "Authorized Agency",
+      });
+      return;
+    }
     setFamilies((current) => current.map((item) => {
       if (item.id !== normalizedFamily.id) return item;
       const currentAssessment = item.latestNeedsAssessment;
@@ -256,8 +347,11 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       };
     }));
   }
-  function recordNeedsAssessment(assessment: NeedsAssessment) {
+  async function recordNeedsAssessment(assessment: NeedsAssessment) {
     const ratings: NeedsAssessmentRatings = assessment.ratings;
+    if (!hasPermission(user, "Draft Household Assessments")) {
+      throw new Error("Your role is not permitted to draft household assessments.");
+    }
     if (
       !assessment.familyId.trim()
       || !assessment.assessorName.trim()
@@ -268,6 +362,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     }
 
     const weightedScore = calculateWeightedNeedsScore(ratings);
+    const matchingFamily = families.find((family) => family.id.toUpperCase() === assessment.familyId.trim().toUpperCase());
     const savedAssessment: NeedsAssessment = {
       ...assessment,
       familyId: assessment.familyId.trim().toUpperCase(),
@@ -279,8 +374,27 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
       observations: assessment.observations.trim() || "N/A",
       assessedByAgency: assessment.assessedByAgency ?? user?.agency ?? (user?.role === "super_admin" ? "NDRRMC / OCD" : "LGU"),
     };
+    if (simulatedOffline || !isOnline) {
+      await recordAudit({
+        actionType: "Needs assessment queued offline",
+        targetId: savedAssessment.familyId,
+        before: "No queued assessment",
+        after: `${savedAssessment.priorityLevel} · score ${savedAssessment.weightedScore.toFixed(2)}`,
+      });
+      enqueueOfflineOperation({
+        kind: "needs-assessment",
+        payload: savedAssessment,
+        actor: user?.name ?? "Authorized Agency",
+      });
+      return;
+    }
+    await recordAudit({
+      actionType: "Household needs assessment recorded",
+      targetId: savedAssessment.familyId,
+      before: matchingFamily?.urgency ?? "No priority recorded",
+      after: `${savedAssessment.priorityLevel} · score ${savedAssessment.weightedScore.toFixed(2)}`,
+    });
     const nextAssessments = [savedAssessment, ...assessments];
-    const matchingFamily = families.find((family) => family.id.toUpperCase() === savedAssessment.familyId);
     let nextFamilies: Family[] | undefined;
 
     if (matchingFamily) {
@@ -443,28 +557,65 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   }
   function queueFamily(family: Family) {
     const pendingFamily = withLegacyDefaults(family, "unverified");
+    if (simulatedOffline || !isOnline) {
+      enqueueOfflineOperation({
+        kind: "family-registration",
+        payload: pendingFamily,
+        actor: user?.name ?? "Authorized Agency",
+      });
+      return;
+    }
     setPendingFamilies((current) => [...current, pendingFamily]);
     if (navigator.onLine) {
       setFamilies((current) => [...current, pendingFamily]);
       setPendingFamilies((current) => current.filter((item) => item.id !== pendingFamily.id));
     }
   }
-  function registerBeneficiary(family: Family) {
+  async function registerBeneficiary(family: Family) {
     if (families.some((item) => item.id === family.id)) {
       throw new Error("That family ID is already registered.");
     }
     const newFamily = { ...withLegacyDefaults(family, "unverified"), verificationStatus: "unverified" as const };
+    if (simulatedOffline || !isOnline) {
+      await recordAudit({
+        actor: user?.name ?? family.householdHeadName ?? "Household registrant",
+        actionType: "Household registration queued offline",
+        targetId: newFamily.id,
+        before: "Not registered",
+        after: `${newFamily.barangay} · ${newFamily.members} household members · pending sync`,
+      });
+      enqueueOfflineOperation({
+        kind: "family-registration",
+        payload: newFamily,
+        actor: user?.name ?? "Authorized Agency",
+      });
+      return;
+    }
+    await recordAudit({
+      actor: user?.name ?? family.householdHeadName ?? "Household registrant",
+      actionType: "Household registered",
+      targetId: newFamily.id,
+      before: "Not registered",
+      after: `${newFamily.barangay} · ${newFamily.members} household members`,
+    });
     const nextFamilies = [newFamily, ...families];
     writeLocalStorageJson(STORAGE_KEY, nextFamilies);
     setFamilies(nextFamilies);
   }
-  function setVerificationStatus(familyId: string, status: FamilyVerificationStatus) {
+  async function setVerificationStatus(familyId: string, status: FamilyVerificationStatus) {
     if (
       user?.role !== "super_admin"
       && !(user?.role === "lgu" && user.verificationStatus === "verified")
     ) throw new Error("Only authorized, verified personnel can review household eligibility.");
+    if (!hasPermission(user, "Approve Relief Eligibility")) throw new Error("Your role is not permitted to approve relief eligibility.");
     const family = families.find((item) => item.id === familyId);
     if (!family || family.verificationStatus !== "unverified") return;
+    await recordAudit({
+      actionType: `Household eligibility ${status}`,
+      targetId: familyId,
+      before: family.verificationStatus,
+      after: status,
+    });
     const nextFamilies = families.map((item) => item.id === familyId ? {
       ...item,
       verificationStatus: status,

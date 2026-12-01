@@ -19,6 +19,7 @@ export function Navbar() {
       ? "Donor account"
       : user?.name;
   const canAccessPortal = user?.role === "lgu" || user?.role === "super_admin";
+  const canAccessSystemAdmin = user?.role === "super_admin";
   const roleLabel = user?.role === "super_admin"
     ? "System Administrator"
     : user?.role === "lgu"
@@ -82,6 +83,11 @@ export function Navbar() {
               className={({ isActive }) => linkClass(isActive)}
             >
               Agency Portal
+            </NavLink>
+          )}
+          {canAccessSystemAdmin && (
+            <NavLink to="/system-admin" className={({ isActive }) => linkClass(isActive)}>
+              System Admin
             </NavLink>
           )}
         </nav>
@@ -187,6 +193,21 @@ export function Navbar() {
                 }
               >
                 Agency Portal
+              </NavLink>
+            )}
+            {canAccessSystemAdmin && (
+              <NavLink
+                to="/system-admin"
+                onClick={closeMobileMenu}
+                className={({ isActive }) =>
+                  `min-h-11 rounded-md px-3 py-2 text-sm font-medium ${
+                    isActive
+                      ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
+                      : "text-paper-200/80 hover:bg-ink-800"
+                  }`
+                }
+              >
+                System Admin
               </NavLink>
             )}
           </nav>

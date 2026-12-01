@@ -1,6 +1,7 @@
 import { MapPin, Minus, Plus, ShieldCheck, Siren } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from "react";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { useDonations } from "../context/DonationContext";
 import { getDisasterDonationFunding } from "../utils/wholeSystemAllocation";
@@ -68,6 +69,15 @@ export function PhilippinesDisasterMap({
   pickMode = false,
 }: PhilippinesDisasterMapProps) {
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    initialPan: { x: number; y: number };
+    moved: boolean;
+  } | null>(null);
+  const suppressClickUntilRef = useRef(0);
   const { families } = useFamilyRegistry();
   const { donations } = useDonations();
   const mapReports = disasters.filter(isMappable);
@@ -110,7 +120,68 @@ export function PhilippinesDisasterMap({
 
   function selectIslandGroup(group: "all" | IslandGroup) {
     setZoom(group === "all" ? 1 : 1.35);
+    setPan({ x: 0, y: 0 });
     onSelectIslandGroup(group);
+  }
+
+  function beginDrag(clientX: number, clientY: number, target: EventTarget | null) {
+    if (target instanceof Element && target.closest("[data-map-control]")) return;
+    dragRef.current = {
+      startX: clientX,
+      startY: clientY,
+      initialPan: pan,
+      moved: false,
+    };
+  }
+
+  function moveDrag(clientX: number, clientY: number) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = clientX - drag.startX;
+    const dy = clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) <= 5) return;
+    drag.moved = true;
+    setIsDragging(true);
+    setPan({ x: drag.initialPan.x + dx, y: drag.initialPan.y + dy });
+  }
+
+  function finishDrag() {
+    if (!dragRef.current) return;
+    if (dragRef.current.moved) suppressClickUntilRef.current = Date.now() + 150;
+    dragRef.current = null;
+    setIsDragging(false);
+  }
+
+  function handleMapClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
+    if (Date.now() > suppressClickUntilRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClickUntilRef.current = 0;
+  }
+
+  function handleMouseDown(event: ReactMouseEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    beginDrag(event.clientX, event.clientY, event.target);
+  }
+
+  function handleMouseMove(event: ReactMouseEvent<HTMLDivElement>) {
+    moveDrag(event.clientX, event.clientY);
+  }
+
+  function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0];
+    if (touch) beginDrag(touch.clientX, touch.clientY, event.target);
+  }
+
+  function handleTouchMove(event: ReactTouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0];
+    if (!touch) return;
+    moveDrag(touch.clientX, touch.clientY);
+    if (dragRef.current?.moved) event.preventDefault();
+  }
+
+  function handleTouchEnd() {
+    finishDrag();
   }
 
   function zoomOrigin() {
@@ -133,15 +204,15 @@ export function PhilippinesDisasterMap({
 
   return (
     <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]" aria-label="Interactive disaster map">
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B121E] text-white shadow-xl">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-5">
+      <div className={`overflow-hidden rounded-2xl border shadow-xl ${pickMode ? "border-[#E5DEC9] bg-[#FAF6EE] text-[#0F172A]" : "border-white/10 bg-[#0B121E] text-white"}`}>
+        <div className={`flex flex-wrap items-start justify-between gap-3 border-b px-4 py-4 sm:px-5 ${pickMode ? "border-[#E5DEC9]" : "border-white/10"}`}>
           <div>
-            <h2 className="font-display text-lg font-bold text-white">Philippine Disaster Map</h2>
-            <p className="mt-1 text-[10px] text-slate-300">
+            <h2 className={`font-display text-lg font-bold ${pickMode ? "text-[#0F172A]" : "text-white"}`}>Philippine Disaster Map</h2>
+            <p className={`mt-1 text-[10px] ${pickMode ? "text-[#475569]" : "text-slate-300"}`}>
               Geographic locations projected from recorded coordinates · Natural Earth boundary
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 text-[9px] text-slate-200">
+          <div className={`flex flex-wrap gap-2 text-[9px] ${pickMode ? "font-medium text-[#334155]" : "text-slate-200"}`}>
             {(["Very High Priority", "High Priority", "Moderate Priority", "Low Priority"] as UrgencyLevel[]).map((level) => (
               <span key={level} className="inline-flex items-center gap-1">
                 <i className={`h-2 w-2 rounded-full ${SEVERITY_PIN[level].split(" ")[0]}`} />
@@ -151,9 +222,21 @@ export function PhilippinesDisasterMap({
           </div>
         </div>
 
-        <div className="relative mx-auto aspect-[10/17] min-h-[420px] w-full max-w-[423px] overflow-hidden bg-[#0B121E]">
+        <div
+          className={`relative mx-auto aspect-[10/17] min-h-[420px] w-full max-w-[423px] overflow-hidden select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"} ${pickMode ? "bg-[#EFECE4]" : "bg-[#0B121E]"}`}
+          style={{ touchAction: "none" }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={finishDrag}
+          onMouseLeave={finishDrag}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          onClickCapture={handleMapClickCapture}
+        >
           {!pickMode && (
-            <div className="absolute right-3 top-3 z-30 inline-flex items-center gap-1 rounded-xl border border-white/15 bg-[#131C2E]/90 p-1 shadow-xl backdrop-blur">
+            <div data-map-control className="absolute right-3 top-3 z-30 inline-flex items-center gap-1 rounded-xl border border-white/15 bg-[#131C2E]/90 p-1 shadow-xl backdrop-blur">
               <button type="button" onClick={() => setZoom((current) => Math.max(1, Number((current - 0.15).toFixed(2))))} aria-label="Zoom out on disaster map" className="grid h-9 w-9 place-items-center rounded-lg text-slate-200 transition-colors hover:bg-white/10 disabled:opacity-40" disabled={zoom <= 1}>
                 <Minus className="h-4 w-4" />
               </button>
@@ -161,20 +244,36 @@ export function PhilippinesDisasterMap({
               <button type="button" onClick={() => setZoom((current) => Math.min(1.75, Number((current + 0.15).toFixed(2))))} aria-label="Zoom in on disaster map" className="grid h-9 w-9 place-items-center rounded-lg text-slate-200 transition-colors hover:bg-white/10 disabled:opacity-40" disabled={zoom >= 1.75}>
                 <Plus className="h-4 w-4" />
               </button>
+              {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setZoom(1);
+                    setPan({ x: 0, y: 0 });
+                  }}
+                  className="rounded-lg px-2.5 py-2 text-[10px] font-semibold text-slate-200 transition-colors hover:bg-white/10"
+                >
+                  Reset
+                </button>
+              )}
             </div>
           )}
-          <div className="absolute inset-0 transition-transform duration-500 ease-out" style={{ transform: `scale(${pickMode ? 1 : zoom})`, transformOrigin: zoomOrigin() }}>
+          <div
+            className={`absolute inset-0 ${isDragging ? "" : "transition-transform duration-500 ease-out"}`}
+            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${pickMode ? 1 : zoom})`, transformOrigin: zoomOrigin() }}
+          >
             <img
               src="/philippines-silhouette.svg"
               alt="Silhouette map of the Philippine archipelago"
               className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+              style={pickMode ? { filter: "brightness(1.3)" } : undefined}
             />
           {pickMode && onPickCoordinates && (
             <button
               type="button"
               onClick={pickMapCoordinates}
               aria-label="Choose disaster coordinates on the Philippine map"
-              className="absolute inset-0 z-10 cursor-crosshair bg-transparent"
+              className={`absolute inset-0 z-10 bg-transparent ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
             />
           )}
           {!pickMode && mapReports.map((disaster) => {
@@ -190,33 +289,33 @@ export function PhilippinesDisasterMap({
                 onClick={() => onSelectDisaster(disaster)}
                 aria-label={`Open ${disaster.title}, ${disaster.severity}, ${disaster.cityMunicipality}`}
                 title={title}
-                className={`absolute z-20 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white shadow-lg transition-transform hover:scale-125 focus-visible:outline-white ${SEVERITY_PIN[disaster.severity]} ${disaster.stateOfCalamity ? "calamity-pin ring-2 ring-red-300/70" : "ring-2"} ${selected ? "disaster-pin-selected scale-125" : ""}`}
+                className={`absolute z-20 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white shadow-lg transition-transform hover:scale-125 focus-visible:outline-white ${isDragging ? "cursor-grabbing" : "cursor-grab"} ${SEVERITY_PIN[disaster.severity]} ${disaster.stateOfCalamity ? "calamity-pin ring-2 ring-red-300/70" : "ring-2"} ${selected ? "disaster-pin-selected scale-125" : ""}`}
                 style={{ left: `${(point.x / MAP_WIDTH) * 100}%`, top: `${(point.y / MAP_HEIGHT) * 100}%` }}
               >
                 <MapPin className="h-4 w-4 text-white" />
               </Link>
             );
           })}
+            {pickMode && pickedCoordinates && (() => {
+              const point = projectLatLngToSvg(pickedCoordinates.latitude, pickedCoordinates.longitude, MAP_WIDTH, MAP_HEIGHT);
+              return (
+                <span
+                  aria-label={`Selected coordinates ${pickedCoordinates.latitude.toFixed(5)}, ${pickedCoordinates.longitude.toFixed(5)}`}
+                  className="pointer-events-none absolute z-20 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#DC2626] ring-4 ring-red-300/60"
+                  style={{ left: `${(point.x / MAP_WIDTH) * 100}%`, top: `${(point.y / MAP_HEIGHT) * 100}%` }}
+                />
+              );
+            })()}
           </div>
-          {pickMode && pickedCoordinates && (() => {
-            const point = projectLatLngToSvg(pickedCoordinates.latitude, pickedCoordinates.longitude, MAP_WIDTH, MAP_HEIGHT);
-            return (
-              <span
-                aria-label={`Selected coordinates ${pickedCoordinates.latitude.toFixed(5)}, ${pickedCoordinates.longitude.toFixed(5)}`}
-                className="pointer-events-none absolute z-20 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#DC2626] ring-4 ring-red-300/60"
-                style={{ left: `${(point.x / MAP_WIDTH) * 100}%`, top: `${(point.y / MAP_HEIGHT) * 100}%` }}
-              />
-            );
-          })()}
         </div>
 
         {pickMode && (
-          <p className="border-t border-white/10 px-4 py-3 text-xs text-slate-200">
+            <p className="border-t border-[#E5DEC9] px-4 py-3 text-xs text-[#475569]">
             Select a point on the map to set the report coordinates. Confirm the location before saving.
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-4 sm:p-4">
+        <div className={`grid grid-cols-2 gap-2 border-t p-3 sm:grid-cols-4 sm:p-4 ${pickMode ? "border-[#E5DEC9]" : "border-white/10"}`}>
           {GROUPS.map((group) => {
             const count = group === "all"
               ? countReports.length
@@ -230,7 +329,13 @@ export function PhilippinesDisasterMap({
                 type="button"
                 onClick={() => selectIslandGroup(group)}
                 aria-pressed={selectedIslandGroup === group}
-                className={`min-h-11 rounded-lg border px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 ${selectedIslandGroup === group ? "border-orange-300 bg-orange-500/15 text-orange-100 shadow-[0_0_20px_rgba(249,115,22,0.12)]" : "border-white/20 bg-white/5 text-white hover:border-orange-200/30 hover:bg-white/10"}`}
+                className={`min-h-11 rounded-lg border px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 ${pickMode
+                  ? selectedIslandGroup === group
+                    ? "border-[#B83A14]/50 bg-[#B83A14]/10 text-[#7C2D12]"
+                    : "border-[#CBD5E1] bg-white/70 text-[#334155] hover:border-[#B83A14]/40 hover:bg-white"
+                  : selectedIslandGroup === group
+                    ? "border-orange-300 bg-orange-500/15 text-orange-100 shadow-[0_0_20px_rgba(249,115,22,0.12)]"
+                    : "border-white/20 bg-white/5 text-white hover:border-orange-200/30 hover:bg-white/10"}`}
               >
                 <span className="block text-xs font-semibold">{label}</span>
                 <span className={`mt-0.5 block text-[9px] ${selectedIslandGroup === group ? "text-orange-100/80" : "text-slate-300"}`}>
@@ -242,7 +347,7 @@ export function PhilippinesDisasterMap({
         </div>
       </div>
 
-      <aside className="rounded-2xl border border-white/10 bg-[#111B2B] p-5 text-white shadow-xl">
+      <aside className={`rounded-2xl border p-5 shadow-xl ${pickMode ? "border-[#E5DEC9] bg-[#FAF6EE] text-[#0F172A]" : "border-white/10 bg-[#111B2B] text-white"}`}>
         {selectedDisaster ? (
           <>
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -320,9 +425,9 @@ export function PhilippinesDisasterMap({
           </>
         ) : (
           <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
-            <MapPin className="h-7 w-7 text-slate-400" />
-            <h3 className="mt-3 font-display text-lg font-bold text-white">{pickMode ? "Choose a map location" : "Select a disaster pin"}</h3>
-            <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-300">
+            <MapPin className={`h-7 w-7 ${pickMode ? "text-[#B83A14]" : "text-slate-400"}`} />
+            <h3 className={`mt-3 font-display text-lg font-bold ${pickMode ? "text-[#0F172A]" : "text-white"}`}>{pickMode ? "Choose a map location" : "Select a disaster pin"}</h3>
+            <p className={`mt-1 max-w-xs text-xs leading-relaxed ${pickMode ? "text-[#475569]" : "text-slate-300"}`}>
               {pickMode ? "Click the map to set exact coordinates for the report." : "Pins open the corresponding disaster command view. Reports without coordinates remain in the updates feed."}
             </p>
           </div>

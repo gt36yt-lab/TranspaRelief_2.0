@@ -130,6 +130,13 @@ export interface FamilyNeedItem {
   unitCostPhp: number;
 }
 
+export interface DeliveryProofOfDelivery {
+  method: "receipt_reference" | "qr_scan_code" | "photo_verification_hash";
+  reference: string;
+  recordedAt: string;
+  recordedBy: string;
+}
+
 export interface Family {
   id: string; // e.g. FAM-0422
   alias: string; // privacy-friendly display alias
@@ -164,6 +171,7 @@ export interface Family {
   impactProofImage?: StoredEvidenceImage;
   impactLocation?: ImpactLocation;
   latestNeedsAssessment?: NeedsAssessment;
+  proofOfDelivery?: DeliveryProofOfDelivery;
 }
 
 export type ReliefAllocationStatus = "ready_for_claiming" | "claimed_verified";

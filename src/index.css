@@ -460,6 +460,33 @@ html, body, #root {
   color: #0F172A !important;
 }
 
+.theme-operational main.disaster-detail-page {
+  color: #F8FAFC;
+}
+
+.theme-operational main.disaster-detail-page [class~="bg-[#111B2B]"] [class~="text-slate-100"],
+.theme-operational main.disaster-detail-page [class~="bg-[#0B121E]"] [class~="text-slate-100"] {
+  color: #F1F5F9 !important;
+}
+
+.theme-operational main.disaster-detail-page [class~="bg-[#111B2B]"] [class~="text-slate-200"],
+.theme-operational main.disaster-detail-page [class~="bg-[#0B121E]"] [class~="text-slate-200"] {
+  color: #E2E8F0 !important;
+}
+
+.theme-operational main.disaster-detail-page [class~="bg-[#111B2B]"] [class~="text-slate-300"],
+.theme-operational main.disaster-detail-page [class~="bg-[#0B121E]"] [class~="text-slate-300"] {
+  color: #CBD5E1 !important;
+}
+
+.theme-operational main.disaster-detail-page [class~="bg-[#111B2B]"] [class~="text-slate-400"],
+.theme-operational main.disaster-detail-page [class~="bg-[#0B121E]"] [class~="text-slate-400"] {
+  color: #94A3B8 !important;
+}
+
+.theme-operational main .agency-card .agency-card-description {
+  color: #E2E8F0 !important;
+}
 
 @media print {
   body * {

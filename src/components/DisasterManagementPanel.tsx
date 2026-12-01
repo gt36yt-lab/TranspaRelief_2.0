@@ -135,7 +135,7 @@ export function DisasterManagementPanel() {
     setSupportingDocuments([]);
   }
 
-  function submitReport(event: FormEvent<HTMLFormElement>) {
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setFeedback(null);
@@ -144,7 +144,7 @@ export function DisasterManagementPanel() {
       const affectedBarangays = [location.barangay, ...barangays.split(",")]
         .map((barangay) => barangay.trim())
         .filter((barangay, index, list) => Boolean(barangay) && list.indexOf(barangay) === index);
-      submitDisasterReport({
+      await submitDisasterReport({
         title,
         disasterType,
         reportedByAgency,
@@ -177,12 +177,12 @@ export function DisasterManagementPanel() {
     }
   }
 
-  function changeStatus(disaster: DisasterReport, status: DisasterStatus) {
+  async function changeStatus(disaster: DisasterReport, status: DisasterStatus) {
     setError(null);
     setFeedback(null);
     setBusyReportId(disaster.id);
     try {
-      transitionDisaster(disaster.id, status);
+      await transitionDisaster(disaster.id, status);
       setFeedback(`${disaster.id} moved to ${status}.`);
       notifyToast(`${disaster.id} status updated to ${status}.`);
     } catch (transitionError) {
@@ -192,12 +192,12 @@ export function DisasterManagementPanel() {
     }
   }
 
-  function addSituationUpdate(disasterId: string) {
+  async function addSituationUpdate(disasterId: string) {
     setError(null);
     setFeedback(null);
     setBusyReportId(disasterId);
     try {
-      appendSituationUpdate(disasterId, updates[disasterId] ?? "");
+      await appendSituationUpdate(disasterId, updates[disasterId] ?? "");
       setUpdates((current) => ({ ...current, [disasterId]: "" }));
       setFeedback(`${disasterId} situation update added.`);
       notifyToast(`${disasterId} situation update added.`);
@@ -281,7 +281,7 @@ export function DisasterManagementPanel() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-ink-950">Exact incident coordinates</p>
-            <p className="font-mono text-[10px] text-khaki-600">
+            <p className={`font-mono text-[10px] ${coordinates ? "text-[#0F172A]" : "text-[#475569]"}`}>
               {coordinates ? `${coordinates.latitude.toFixed(5)}, ${coordinates.longitude.toFixed(5)}` : "Choose a map location"}
             </p>
           </div>
@@ -398,7 +398,7 @@ export function DisasterManagementPanel() {
               {transitions.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-paper-200 pt-3">
                   {transitions.map((status) => (
-                    <button key={status} type="button" disabled={isBusy} onClick={() => changeStatus(disaster, status)} className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${status === "Rejected" ? "border border-alert-500/30 text-alert-700 hover:bg-alert-500/5" : "bg-verified-600 text-white hover:bg-verified-700"}`}>
+                    <button key={status} type="button" disabled={isBusy} onClick={() => void changeStatus(disaster, status)} className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${status === "Rejected" ? "border border-alert-500/30 text-alert-700 hover:bg-alert-500/5" : "bg-verified-600 text-white hover:bg-verified-700"}`}>
                       {status === "Rejected" ? <X className="h-3 w-3" /> : <Check className="h-3 w-3" />}
                       {status === "Verified" ? "Verify report" : status === "Rejected" ? "Reject report" : status === "Active Response" ? "Begin active response" : status === "Recovery" ? "Move to recovery" : "Close report"}
                     </button>
@@ -411,7 +411,7 @@ export function DisasterManagementPanel() {
                   <label className="block text-[10px] font-semibold uppercase tracking-wide text-khaki-600">Append situation update
                     <textarea rows={2} value={updates[disaster.id] ?? ""} onChange={(event) => setUpdates((current) => ({ ...current, [disaster.id]: event.target.value }))} placeholder="New verified information, response activity, or recovery progress…" className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-xs font-normal normal-case tracking-normal text-ink-950" />
                   </label>
-                  <button type="button" disabled={isBusy || !(updates[disaster.id] ?? "").trim()} onClick={() => addSituationUpdate(disaster.id)} className="mt-2 inline-flex items-center gap-1 rounded-full border border-ink-900 px-3 py-1.5 text-[10px] font-semibold text-ink-950 hover:bg-paper-100 disabled:opacity-40">
+                  <button type="button" disabled={isBusy || !(updates[disaster.id] ?? "").trim()} onClick={() => void addSituationUpdate(disaster.id)} className="mt-2 inline-flex items-center gap-1 rounded-full border border-ink-900 px-3 py-1.5 text-[10px] font-semibold text-ink-950 hover:bg-paper-100 disabled:opacity-40">
                     <Send className="h-3 w-3" /> Add update
                   </button>
                 </div>

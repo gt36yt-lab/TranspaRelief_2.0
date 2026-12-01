@@ -50,6 +50,10 @@ export default function LedgerPage() {
       && (agencyFilter === "all" || allocation.sourceAgency === agencyFilter))
     .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime());
   const visibleClaims = filter === "inflow" ? [] : claimedAllocations;
+  const verifiedDeliveries = filter === "inflow" ? [] : families
+    .filter((family) => family.deliveryStatus === "delivered" && family.proofOfDelivery)
+    .filter((family) => agencyFilter === "all" || family.verifiedByAgency === agencyFilter)
+    .sort((first, second) => new Date(second.proofOfDelivery?.recordedAt ?? "").getTime() - new Date(first.proofOfDelivery?.recordedAt ?? "").getTime());
   const allEntries = [...ledgerEntries, ...publicDonations, ...systemAutoAllocations];
 
   const totalInflow = allEntries
@@ -154,6 +158,31 @@ export default function LedgerPage() {
       </div>
 
       <div className="mt-5 space-y-3">
+        {verifiedDeliveries.map((family) => {
+          const proof = family.proofOfDelivery;
+          if (!proof) return null;
+          const method = proof.method === "receipt_reference"
+            ? "Delivery receipt"
+            : proof.method === "qr_scan_code" ? "QR scan" : "Photo verification";
+          return (
+            <article key={`pod-${family.id}`} className="rounded-2xl border border-emerald-500/30 bg-emerald-50/60 p-4 shadow-sm sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/30 bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-900">
+                    <span aria-hidden="true">✓</span> Verified Proof-of-Delivery (PoD)
+                  </span>
+                  <h2 className="mt-2 text-sm font-bold text-slate-950">Relief delivery confirmed for {family.alias}</h2>
+                  <p className="mt-1 text-xs text-slate-700">{family.id} · {formatPhilippineLocation({ ...family, barangay: family.barangay })} · {method} · {formatDate(proof.recordedAt)}</p>
+                </div>
+              </div>
+              <div className="mt-3 rounded-lg border border-emerald-200 bg-white p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wide text-emerald-900">Inspectable receipt reference / verification hash</p>
+                <code className="mt-1 block break-all font-mono text-xs text-slate-900">{proof.reference}</code>
+                <p className="mt-1 text-[10px] text-slate-600">Recorded by {proof.recordedBy}. This browser-local record is intended for public inspection.</p>
+              </div>
+            </article>
+          );
+        })}
         {visibleClaims.map((allocation) => {
           const family = families.find((record) => record.id.toUpperCase() === allocation.familyId.toUpperCase());
           const location = family

@@ -12,6 +12,7 @@ import { DEFAULT_HOUSEHOLD_COMPOSITION, type HouseholdComposition } from "../fam
 import { ReliefPlanSummary } from "../families/ReliefPlanSummary";
 import { calculateReliefAllocation } from "../../utils/reliefAllocation";
 import { normalizeUrgencyValue } from "../../lib/urgency";
+import { useSystemGovernance } from "../../context/SystemGovernanceContext";
 
 type RatingInputs = { [Key in keyof NeedsAssessmentRatings]: number | null };
 
@@ -114,6 +115,7 @@ function isComplete(ratings: RatingInputs): ratings is NeedsAssessmentRatings {
 
 export function NeedsAssessmentPanel() {
   const { user } = useAuth();
+  const { simulatedOffline, isOnline } = useSystemGovernance();
   const { families, assessments, recordNeedsAssessment, updateFamily } = useFamilyRegistry();
   const [familySearch, setFamilySearch] = useState("");
   const [familyId, setFamilyId] = useState("");
@@ -192,7 +194,7 @@ export function NeedsAssessmentPanel() {
     setConfirmation(null);
   }
 
-  function submitAssessment(event: FormEvent<HTMLFormElement>) {
+  async function submitAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setConfirmation(null);
@@ -222,9 +224,12 @@ export function NeedsAssessmentPanel() {
     };
 
     try {
-      recordNeedsAssessment(assessment);
-      setConfirmation(`Assessment saved for ${assessment.familyId}.`);
-      notifyToast(`Needs assessment saved for ${assessment.familyId}.`);
+      await recordNeedsAssessment(assessment);
+      const message = simulatedOffline || !isOnline
+        ? `Assessment for ${assessment.familyId} added to the Pending Offline Queue.`
+        : `Assessment saved for ${assessment.familyId}.`;
+      setConfirmation(message);
+      notifyToast(message);
       setRatings(EMPTY_RATINGS);
       setObservations("");
     } catch (saveError) {
@@ -411,15 +416,21 @@ export function NeedsAssessmentPanel() {
               <ReliefPlanSummary plan={previewPlan} />
               <button
                 type="button"
-                onClick={() => {
-                  updateFamily({
+                onClick={async () => {
+                  try {
+                    await updateFamily({
                     ...registeredSelection,
                     ...composition,
                     urgency: normalizeUrgencyValue(previewPlan.priorityLabel),
                     needs: previewPlan.items,
-                  });
-                  setConfirmation(`Standard ${previewPlan.waveLabel} allocation saved for ${registeredSelection.id}.`);
-                  notifyToast(`Standard tier allocation saved for ${registeredSelection.id}.`);
+                    });
+                    setConfirmation(`Standard ${previewPlan.waveLabel} allocation saved for ${registeredSelection.id}.`);
+                    notifyToast(`Standard tier allocation saved for ${registeredSelection.id}.`);
+                  } catch (saveError) {
+                    const message = saveError instanceof Error ? saveError.message : "The allocation could not be saved.";
+                    setError(message);
+                    notifyToast(message, "error");
+                  }
                 }}
                 className="rounded-full border border-verified-500/40 px-3 py-1.5 text-xs font-semibold text-verified-700 hover:bg-verified-500/10"
               >

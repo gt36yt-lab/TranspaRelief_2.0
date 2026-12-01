@@ -65,7 +65,7 @@ export default function DisasterDetailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0B121E] text-white">
+    <main className="disaster-detail-page min-h-screen bg-[#0B121E] text-white">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
         <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to Disaster Watch
@@ -77,17 +77,17 @@ export default function DisasterDetailPage() {
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-orange-200">
                 {report.id} · {report.islandGroup} · {report.disasterType}
               </p>
-              <h1 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-5xl">{report.title}</h1>
-              <p className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+              <h1 className="mt-3 font-display text-3xl font-bold leading-tight text-white sm:text-5xl">{report.title}</h1>
+              <p className="mt-3 flex items-center gap-2 text-sm text-slate-200">
                 <MapPin className="h-4 w-4 shrink-0 text-orange-300" /> {formatPhilippineLocation(report)}
               </p>
-              <p className="mt-2 text-xs text-slate-400">
+              <p className="mt-2 text-xs text-slate-300">
                 Reported by {report.reportedByAgency ?? "LGU"}
                 {report.verifiedByAgencies?.length ? ` · Co-verified by ${report.verifiedByAgencies.join(", ")}` : ""}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-100">
                 {report.status === "Active Response" && <Radio aria-hidden="true" className="h-3.5 w-3.5 animate-pulse-dot" />}
                 {report.status}
               </span>
@@ -97,9 +97,9 @@ export default function DisasterDetailPage() {
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
             {active && <Link to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-full bg-orange-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-orange-300">Support this campaign</Link>}
-            <Link to="/ledger" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Open public ledger <ExternalLink className="h-3.5 w-3.5" /></Link>
-            <button type="button" onClick={() => exportSituationLog(report)} className="rounded-full border border-white/20 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Export updates CSV</button>
-            <button type="button" onClick={shareReport} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2.5 text-sm font-semibold hover:bg-white/10"><Share2 className="h-3.5 w-3.5" />Share report</button>
+            <Link to="/ledger" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5">Open public ledger <ExternalLink className="h-3.5 w-3.5" /></Link>
+            <button type="button" onClick={() => exportSituationLog(report)} className="rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5">Export updates CSV</button>
+            <button type="button" onClick={shareReport} className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5"><Share2 className="h-3.5 w-3.5" />Share report</button>
           </div>
           {shareMessage && <p role="status" className="mt-3 text-xs text-emerald-200">{shareMessage}</p>}
           {report.isSeedData && <p className="mt-5 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-xs leading-relaxed text-amber-100">Illustrative scenario, not an official live alert. Confirm emergency instructions with local government and national agencies.</p>}
@@ -135,7 +135,7 @@ export default function DisasterDetailPage() {
             ["Last updated", formatTimestamp(report.lastUpdatedAt)],
           ].map(([label, value]) => (
             <article key={label} className="rounded-2xl border border-white/10 bg-[#111B2B] p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">{label}</p>
               <p className="mt-2 font-mono text-lg font-bold text-white">{value}</p>
             </article>
           ))}

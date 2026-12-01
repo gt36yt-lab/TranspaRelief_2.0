@@ -9,6 +9,7 @@ import { SummaryColumns } from "../components/dashboard/SummaryColumns";
 import { NeedsInventory } from "../components/dashboard/NeedsInventory";
 import { ResponsePulse } from "../components/dashboard/ResponsePulse";
 import { useDisasters } from "../context/DisasterContext";
+import { useSystemGovernance } from "../context/SystemGovernanceContext";
 import { formatNumber } from "../lib/format";
 import { URGENCY_LEVELS } from "../lib/urgency";
 import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippineLocations";
@@ -91,6 +92,7 @@ function belongsToIslandGroup(report: DisasterReport, group: IslandGroup): boole
 
 export default function DashboardPage() {
   const { disasters } = useDisasters();
+  const { inventory } = useSystemGovernance();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialAgency = searchParams.get("agency");
   const [query, setQuery] = useState("");
@@ -256,6 +258,34 @@ export default function DashboardPage() {
           selectedAgency={agencyFilter}
           onSelectAgency={selectAgency}
         />
+        <section aria-label="Public evacuation and warehouse summary" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#B83A14]">Field operations · public summary</p>
+              <h2 className="mt-1 font-display text-lg font-bold text-slate-950">Evacuation Centers &amp; Relief Stock</h2>
+              <p className="mt-1 text-xs text-slate-600">Read-only browser prototype snapshot. Confirm current availability with local authorities.</p>
+            </div>
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-semibold text-emerald-900">{inventory.centers.filter((center) => center.open).length} open centers</span>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {inventory.centers.map((center) => {
+                const occupancy = center.capacity > 0 ? Math.min(100, Math.round(center.evacuees / center.capacity * 100)) : 0;
+                return <article key={center.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex items-start justify-between gap-2"><h3 className="text-xs font-semibold text-slate-900">{center.name}</h3><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${center.open ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-700"}`}>{center.open ? "Open" : "Closed"}</span></div>
+                  <p className="mt-1 text-[10px] text-slate-600">Brgy. {center.barangay} · {center.evacuees} / {center.capacity} evacuees</p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${occupancy}%` }} /></div>
+                </article>;
+              })}
+            </div>
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50">
+              {inventory.stock.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <span className="text-[11px] text-slate-700">{item.name}</span>
+                <span className="shrink-0 font-mono text-xs font-bold text-slate-950">{item.quantity.toLocaleString()} {item.unit}</span>
+              </div>)}
+            </div>
+          </div>
+        </section>
         <section aria-label="Disaster search and filters" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)]">
           <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label className="relative block sm:col-span-2 xl:col-span-1">

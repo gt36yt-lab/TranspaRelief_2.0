@@ -4,10 +4,12 @@ import { useAuth, AUTHORIZED_LGU_CAP } from "../../context/AuthContext";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { formatPhilippineLocation } from "../../data/philippineLocations";
 import { notifyToast } from "../../lib/toast";
+import { useSystemGovernance } from "../../context/SystemGovernanceContext";
 
 export function VerificationApprovalsPanel() {
   const { user, registeredUsers, approveLgu, rejectLgu, updateFamilyAccountVerification } = useAuth();
   const { families, setVerificationStatus } = useFamilyRegistry();
+  const { recordAudit } = useSystemGovernance();
   const [feedback, setFeedback] = useState<string | null>(null);
   const isSuperAdmin = user?.role === "super_admin";
   const pendingLgu = registeredUsers.filter((candidate) =>
@@ -18,24 +20,60 @@ export function VerificationApprovalsPanel() {
   ).length;
   const pendingFamilies = families.filter((family) => family.verificationStatus === "unverified");
 
-  function handleApproveLgu(userId: string) {
+  async function handleApproveLgu(userId: string) {
     const result = approveLgu(userId);
     setFeedback(result.ok ? "LGU personnel approved." : result.error);
+    if (!result.ok) return;
+    const applicant = registeredUsers.find((candidate) => candidate.id === userId);
+    try {
+      await recordAudit({
+        actionType: "Agency personnel access approved",
+        targetId: userId,
+        before: "Pending verification",
+        after: `${applicant?.name ?? "Agency user"} · Authorized`,
+      });
+    } catch (error) {
+      notifyToast(error instanceof Error ? error.message : "The approval audit entry could not be recorded.", "error");
+    }
   }
 
-  function handleFamilyVerification(familyId: string) {
-    setVerificationStatus(familyId, "verified");
-    updateFamilyAccountVerification(familyId, "verified");
-    const agency = user?.agency ?? (user?.role === "super_admin" ? "NDRRMC / OCD" : "LGU");
-    setFeedback(`${familyId} verified by ${agency} after on-site inspection.`);
-    notifyToast(`${familyId} eligibility verified by ${agency}.`);
+  async function handleRejectLgu(userId: string) {
+    const applicant = registeredUsers.find((candidate) => candidate.id === userId);
+    rejectLgu(userId);
+    setFeedback("LGU application rejected.");
+    try {
+      await recordAudit({
+        actionType: "Agency personnel access rejected",
+        targetId: userId,
+        before: "Pending verification",
+        after: `${applicant?.name ?? "Agency user"} · Rejected`,
+      });
+    } catch (error) {
+      notifyToast(error instanceof Error ? error.message : "The rejection audit entry could not be recorded.", "error");
+    }
   }
 
-  function handleFamilyRejection(familyId: string) {
-    setVerificationStatus(familyId, "rejected");
-    updateFamilyAccountVerification(familyId, "rejected");
-    setFeedback(`${familyId} marked as rejected after inspection.`);
-    notifyToast(`${familyId} inspection result recorded.`);
+  async function handleFamilyVerification(familyId: string) {
+    try {
+      await setVerificationStatus(familyId, "verified");
+      updateFamilyAccountVerification(familyId, "verified");
+      const agency = user?.agency ?? (user?.role === "super_admin" ? "NDRRMC / OCD" : "LGU");
+      setFeedback(`${familyId} verified by ${agency} after on-site inspection.`);
+      notifyToast(`${familyId} eligibility verified by ${agency}.`);
+    } catch (error) {
+      notifyToast(error instanceof Error ? error.message : "The family verification could not be saved.", "error");
+    }
+  }
+
+  async function handleFamilyRejection(familyId: string) {
+    try {
+      await setVerificationStatus(familyId, "rejected");
+      updateFamilyAccountVerification(familyId, "rejected");
+      setFeedback(`${familyId} marked as rejected after inspection.`);
+      notifyToast(`${familyId} inspection result recorded.`);
+    } catch (error) {
+      notifyToast(error instanceof Error ? error.message : "The family inspection result could not be saved.", "error");
+    }
   }
 
   return (
@@ -69,8 +107,8 @@ export function VerificationApprovalsPanel() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     {isSuperAdmin ? (
                       <>
-                        <button type="button" onClick={() => handleApproveLgu(applicant.id)} disabled={verifiedLguCount >= AUTHORIZED_LGU_CAP} className="inline-flex items-center gap-1.5 rounded-full bg-verified-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-verified-700 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>
-                        <button type="button" onClick={() => { rejectLgu(applicant.id); setFeedback("LGU application rejected."); }} className="inline-flex items-center gap-1.5 rounded-full border border-alert-500/40 px-3 py-1.5 text-xs font-semibold text-alert-700 hover:bg-alert-500/5"><XCircle className="h-3.5 w-3.5" /> Reject</button>
+                        <button type="button" onClick={() => void handleApproveLgu(applicant.id)} disabled={verifiedLguCount >= AUTHORIZED_LGU_CAP} className="inline-flex items-center gap-1.5 rounded-full bg-verified-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-verified-700 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>
+                        <button type="button" onClick={() => void handleRejectLgu(applicant.id)} className="inline-flex items-center gap-1.5 rounded-full border border-alert-500/40 px-3 py-1.5 text-xs font-semibold text-alert-700 hover:bg-alert-500/5"><XCircle className="h-3.5 w-3.5" /> Reject</button>
                       </>
                     ) : <span className="text-xs font-medium text-khaki-600">System Administrator approval required</span>}
                   </div>
@@ -111,8 +149,8 @@ export function VerificationApprovalsPanel() {
                         : `Unavailable (${location?.status ?? "not captured"})`}
                     </p>
                     {location && <p className="mt-1 text-[10px] text-khaki-600">Location check: {new Date(location.capturedAt).toLocaleString()}</p>}
-                    <button type="button" onClick={() => handleFamilyVerification(family.id)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-verified-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-verified-700"><UserCheck className="h-3.5 w-3.5" /> Confirm On-Site Inspection &amp; Verify</button>
-                    <button type="button" onClick={() => handleFamilyRejection(family.id)} className="ml-2 mt-3 inline-flex items-center gap-1.5 rounded-full border border-alert-500/40 px-3 py-1.5 text-xs font-semibold text-alert-700 hover:bg-alert-500/5"><XCircle className="h-3.5 w-3.5" /> Reject</button>
+                    <button type="button" onClick={() => void handleFamilyVerification(family.id)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-verified-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-verified-700"><UserCheck className="h-3.5 w-3.5" /> Confirm On-Site Inspection &amp; Verify</button>
+                    <button type="button" onClick={() => void handleFamilyRejection(family.id)} className="ml-2 mt-3 inline-flex items-center gap-1.5 rounded-full border border-alert-500/40 px-3 py-1.5 text-xs font-semibold text-alert-700 hover:bg-alert-500/5"><XCircle className="h-3.5 w-3.5" /> Reject</button>
                   </div>
                   <div>
                     {family.impactProofImage?.dataUrl ? (

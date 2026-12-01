@@ -206,7 +206,7 @@ export default function LoginPage() {
         const needLabels = urgentNeeds.split(/[,;\n]/).map((need) => need.trim()).filter(Boolean);
         if (needLabels.length > 20) throw new Error("List up to 20 urgent needs so the response team can review them.");
         const impactLocation = await captureLocation();
-        registerBeneficiary({
+        await registerBeneficiary({
           id: linkedFamilyId,
           alias: `Family #${linkedFamilyId}`,
           disasterName: selectedDisasterName,

@@ -14,6 +14,7 @@ import type {
 } from "../types";
 import { AGENCY_TYPES } from "../types";
 import { useAuth } from "./AuthContext";
+import { useSystemGovernance } from "./SystemGovernanceContext";
 
 const STORAGE_KEY = "transparelief.disaster-watch";
 const DISASTER_TYPES: DisasterType[] = [
@@ -42,9 +43,9 @@ export type NewDisasterReport = Omit<
 
 interface DisasterContextValue {
   disasters: DisasterReport[];
-  submitDisasterReport: (input: NewDisasterReport) => void;
-  transitionDisaster: (disasterId: string, status: DisasterStatus) => void;
-  appendSituationUpdate: (disasterId: string, summary: string) => void;
+  submitDisasterReport: (input: NewDisasterReport) => Promise<void>;
+  transitionDisaster: (disasterId: string, status: DisasterStatus) => Promise<void>;
+  appendSituationUpdate: (disasterId: string, summary: string) => Promise<void>;
 }
 
 const DisasterContext = createContext<DisasterContextValue | null>(null);
@@ -152,6 +153,7 @@ function makeDisasterId(existing: DisasterReport[]): string {
 
 export function DisasterProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { recordAudit, hasPermission } = useSystemGovernance();
   const [disasters, setDisasters] = useState<DisasterReport[]>(readDisasters);
   const disastersRef = useRef(disasters);
 
@@ -172,9 +174,12 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
     setDisasters(next);
   }, []);
 
-  function submitDisasterReport(input: NewDisasterReport) {
+  async function submitDisasterReport(input: NewDisasterReport) {
     if (user?.role !== "super_admin") {
       throw new Error("Only the System Administrator can create a disaster report or set its map coordinates.");
+    }
+    if (input.stateOfCalamity && !hasPermission(user, "Modify Calamity Declarations")) {
+      throw new Error("Your RBAC role is not permitted to modify calamity declarations.");
     }
     const barangaysAffected = input.barangaysAffected.map((barangay) => barangay.trim()).filter(Boolean);
     if (
@@ -229,10 +234,16 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
         now,
       )],
     };
+    await recordAudit({
+      actionType: input.stateOfCalamity ? "Calamity declaration submitted" : "Disaster report submitted",
+      targetId: report.id,
+      before: "No report",
+      after: `${report.status} · ${report.title}${report.stateOfCalamity ? " · State of Calamity" : ""}`,
+    });
     persist([report, ...disastersRef.current]);
   }
 
-  function transitionDisaster(disasterId: string, status: DisasterStatus) {
+  async function transitionDisaster(disasterId: string, status: DisasterStatus) {
     if (!user || !canManageDisasters(user)) {
       throw new Error("Only verified coordinating agency personnel or the System Administrator can review disaster reports.");
     }
@@ -265,10 +276,16 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
         makeLogEntry(`Status changed from ${current.status} to ${status}.`, user.name, ["status"], now),
       ],
     };
+    await recordAudit({
+      actionType: "Disaster report status changed",
+      targetId: disasterId,
+      before: current.status,
+      after: status,
+    });
     persist(disastersRef.current.map((disaster) => disaster.id === disasterId ? updated : disaster));
   }
 
-  function appendSituationUpdate(disasterId: string, summary: string) {
+  async function appendSituationUpdate(disasterId: string, summary: string) {
     if (!user || !canManageDisasters(user)) {
       throw new Error("Only verified coordinating agency personnel or the System Administrator can add situation updates.");
     }
@@ -289,6 +306,12 @@ export function DisasterProvider({ children }: { children: ReactNode }) {
         makeLogEntry(note, user.name, ["situation update"], now),
       ],
     };
+    await recordAudit({
+      actionType: "Disaster situation update added",
+      targetId: disasterId,
+      before: "No current update",
+      after: note,
+    });
     persist(disastersRef.current.map((disaster) => disaster.id === disasterId ? updated : disaster));
   }
 

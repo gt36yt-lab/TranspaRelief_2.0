@@ -21,12 +21,20 @@ import DisasterDetailPage from "./pages/DisasterDetailPage";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { useAuth } from "./context/AuthContext";
 import { SupportChatbotWidget } from "./components/SupportChatbotWidget";
+import { SystemGovernanceProvider } from "./context/SystemGovernanceContext";
+import SystemAdminPage from "./pages/SystemAdminPage";
 
 function RegisteredHouseholdHelpRoute() {
   const { user } = useAuth();
   if (user?.role === "family") return <HelpPage />;
   if (user?.role === "public") return <Navigate to="/" replace />;
   return <Navigate to="/login" state={{ from: "/help", prompt: "registered_household" }} replace />;
+}
+
+function SystemAdminRoute() {
+  const { user } = useAuth();
+  if (user?.role === "super_admin") return <SystemAdminPage />;
+  return <Navigate to={user ? "/" : "/login"} replace />;
 }
 
 export default function App() {
@@ -37,6 +45,7 @@ export default function App() {
   return (
     <WalletProvider>
       <AuthProvider>
+        <SystemGovernanceProvider>
         <FamilyRegistryProvider>
           <DisasterProvider>
           <MessageProvider>
@@ -51,6 +60,7 @@ export default function App() {
               <Route path="/families" element={<FamiliesPage />} />
               <Route path="/ledger" element={<LedgerPage />} />
               <Route path="/admin" element={<AdminPage />} />
+              <Route path="/system-admin" element={<SystemAdminRoute />} />
               <Route path="/donate" element={<DonatePage />} />
               <Route path="/help" element={<RegisteredHouseholdHelpRoute />} />
               <Route path="/disaster/:disasterId" element={<DisasterDetailPage />} />
@@ -68,6 +78,7 @@ export default function App() {
           </MessageProvider>
           </DisasterProvider>
         </FamilyRegistryProvider>
+        </SystemGovernanceProvider>
       </AuthProvider>
     </WalletProvider>
   );
