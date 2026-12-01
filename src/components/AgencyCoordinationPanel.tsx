@@ -9,33 +9,37 @@ const FRONTLINE_AGENCIES: {
   cardClass: string;
   titleClass: string;
   pillClass: string;
+  activeRingClass: string;
 }[] = [
   {
     id: "LGU",
     label: "LGUs",
     role: "Barangay and municipal rapid response, household verification, and on-site relief distribution.",
     icon: Landmark,
-    cardClass: "border-[#E6C7B8] bg-[#FFFDF9] hover:border-[#D94832]",
-    titleClass: "font-bold text-[#B83A14]",
-    pillClass: "border border-[#E6C7B8] bg-[#FDF2EC] text-[#9A3412]",
+    cardClass: "border-amber-500/35 bg-[#162033] hover:border-amber-400",
+    titleClass: "font-bold text-amber-300",
+    pillClass: "border border-amber-400/30 bg-amber-500/15 text-amber-200",
+    activeRingClass: "ring-2 ring-amber-400/70",
   },
   {
     id: "CDRRMO",
     label: "CDRRMO",
     role: "Hazard telemetry, signal alerts, evacuation, and emergency operations.",
     icon: Radio,
-    cardClass: "border-blue-200 bg-[#F8FAFF] hover:border-blue-500",
-    titleClass: "font-bold text-blue-700",
-    pillClass: "border border-blue-200 bg-blue-50 text-blue-800",
+    cardClass: "border-sky-500/35 bg-[#162033] hover:border-sky-400",
+    titleClass: "font-bold text-sky-300",
+    pillClass: "border border-sky-400/30 bg-sky-500/15 text-sky-200",
+    activeRingClass: "ring-2 ring-sky-400/70",
   },
   {
     id: "DSWD",
     label: "DSWD",
     role: "Social welfare validation, Family Food Packs (FFPs), AICS, and DROMIC alignment.",
     icon: HeartHandshake,
-    cardClass: "border-emerald-200 bg-[#F7FCF9] hover:border-emerald-500",
-    titleClass: "font-bold text-emerald-700",
-    pillClass: "border border-emerald-200 bg-emerald-50 text-emerald-800",
+    cardClass: "border-emerald-500/35 bg-[#162033] hover:border-emerald-400",
+    titleClass: "font-bold text-emerald-300",
+    pillClass: "border border-emerald-400/30 bg-emerald-500/15 text-emerald-200",
+    activeRingClass: "ring-2 ring-emerald-400/70",
   },
 ];
 
@@ -61,13 +65,13 @@ export function AgencyCoordinationPanel({
   onSelectAgency,
 }: AgencyCoordinationPanelProps) {
   return (
-    <section aria-labelledby="agency-coordination-heading" className="rounded-2xl border border-[#E5DEC9] bg-[#FAF6EE] p-4 shadow-sm sm:p-5">
+    <section aria-labelledby="agency-coordination-heading" className="rounded-2xl border border-white/15 bg-[#0E1624] p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#B83A14]">Frontline interagency collaboration</p>
-          <h2 id="agency-coordination-heading" className="mt-1 font-display text-xl font-bold text-[#0F172A]">Coordinating Agencies</h2>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-300">Frontline interagency collaboration</p>
+          <h2 id="agency-coordination-heading" className="mt-1 font-display text-xl font-bold text-white">Coordinating Agencies</h2>
         </div>
-        <p className="text-[10px] text-[#475569]">Select an agency to filter attributed disaster reports.</p>
+        <p className="text-[10px] text-slate-300">Select an agency to filter attributed disaster reports.</p>
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -83,7 +87,7 @@ export function AgencyCoordinationPanel({
               type="button"
               aria-pressed={active}
               onClick={() => onSelectAgency(active ? null : agency.id)}
-              className={`agency-card group min-h-32 rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${agency.cardClass} ${active ? "ring-2 ring-[#D94832]/40" : ""}`}
+              className={`agency-card group min-h-32 rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${agency.cardClass} ${active ? agency.activeRingClass : ""}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <span className={`inline-flex items-center gap-2 font-display text-base font-semibold ${agency.titleClass}`}>
@@ -94,21 +98,21 @@ export function AgencyCoordinationPanel({
                   {operationCount} open {operationCount === 1 ? "operation" : "operations"}
                 </span>
               </span>
-              <span className="agency-card-description mt-3 block text-xs leading-relaxed text-[#334155]">{agency.role}</span>
+              <span className="agency-card-description mt-3 block text-xs leading-relaxed text-slate-200">{agency.role}</span>
             </button>
           );
         })}
       </div>
 
-      <details className="mt-4 border-t border-[#E5DEC9] pt-3">
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[#334155]">
-          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-[#B83A14]" />
+      <details className="mt-4 border-t border-white/10 pt-3">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-[10px] font-medium uppercase tracking-wide text-slate-300">
+          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-amber-300" />
           Coordinating System Participants
         </summary>
         <div className="mt-3 flex flex-wrap gap-2">
           {["Provincial DRRMO", "Municipal DRRMO", "NDRRMC", "OCD (Office of Civil Defense)"].map((participant) => (
-            <span key={participant} className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DEC9] bg-white/70 px-3 py-1.5 text-[10px] font-medium text-[#334155]">
-              <Building2 aria-hidden="true" className="h-3 w-3 text-[#475569]" />
+            <span key={participant} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#162033] px-3 py-1.5 text-[10px] font-medium text-slate-300">
+              <Building2 aria-hidden="true" className="h-3 w-3 text-slate-400" />
               {participant}
             </span>
           ))}

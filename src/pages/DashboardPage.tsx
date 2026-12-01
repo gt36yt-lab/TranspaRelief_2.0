@@ -258,30 +258,30 @@ export default function DashboardPage() {
           selectedAgency={agencyFilter}
           onSelectAgency={selectAgency}
         />
-        <section aria-label="Public evacuation and warehouse summary" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section aria-label="Public evacuation and warehouse summary" className="rounded-2xl border border-white/15 bg-[#0E1624] p-5 shadow-sm">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#B83A14]">Field operations · public summary</p>
-              <h2 className="mt-1 font-display text-lg font-bold text-slate-950">Evacuation Centers &amp; Relief Stock</h2>
-              <p className="mt-1 text-xs text-slate-600">Read-only browser prototype snapshot. Confirm current availability with local authorities.</p>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">Field operations · public summary</p>
+              <h2 className="mt-1 font-display text-lg font-bold text-white">Evacuation Centers &amp; Relief Stock</h2>
+              <p className="mt-1 text-xs text-slate-300">Read-only browser prototype snapshot. Confirm current availability with local authorities.</p>
             </div>
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-semibold text-emerald-900">{inventory.centers.filter((center) => center.open).length} open centers</span>
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[10px] font-semibold text-emerald-200">{inventory.centers.filter((center) => center.open).length} open centers</span>
           </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
             <div className="grid gap-2 sm:grid-cols-2">
               {inventory.centers.map((center) => {
                 const occupancy = center.capacity > 0 ? Math.min(100, Math.round(center.evacuees / center.capacity * 100)) : 0;
-                return <article key={center.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <div className="flex items-start justify-between gap-2"><h3 className="text-xs font-semibold text-slate-900">{center.name}</h3><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${center.open ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-700"}`}>{center.open ? "Open" : "Closed"}</span></div>
-                  <p className="mt-1 text-[10px] text-slate-600">Brgy. {center.barangay} · {center.evacuees} / {center.capacity} evacuees</p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${occupancy}%` }} /></div>
+                return <article key={center.id} className="rounded-xl border border-white/10 bg-[#162033] p-3">
+                  <div className="flex items-start justify-between gap-2"><h3 className="text-xs font-semibold text-white">{center.name}</h3><span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${center.open ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200" : "border-slate-400/30 bg-slate-500/15 text-slate-300"}`}>{center.open ? "Open" : "Closed"}</span></div>
+                  <p className="mt-1 text-[10px] text-slate-300">Brgy. {center.barangay} · {center.evacuees} / {center.capacity} evacuees</p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${occupancy}%` }} /></div>
                 </article>;
               })}
             </div>
-            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50">
+            <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-[#162033]">
               {inventory.stock.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <span className="text-[11px] text-slate-700">{item.name}</span>
-                <span className="shrink-0 font-mono text-xs font-bold text-slate-950">{item.quantity.toLocaleString()} {item.unit}</span>
+                <span className="text-[11px] text-slate-200">{item.name}</span>
+                <span className="shrink-0 font-mono text-xs font-bold text-white">{item.quantity.toLocaleString()} {item.unit}</span>
               </div>)}
             </div>
           </div>
