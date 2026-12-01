@@ -27,7 +27,9 @@ export function Navbar() {
         ? "Registered Household"
         : user?.role === "donor"
           ? "Donor"
-          : null;
+          : user?.role === "public"
+            ? "Public User"
+            : null;
 
   function closeMobileMenu() {
     setMobileOpen(false);
@@ -79,7 +81,7 @@ export function Navbar() {
               to="/admin"
               className={({ isActive }) => linkClass(isActive)}
             >
-              LGU Portal
+              Agency Portal
             </NavLink>
           )}
         </nav>
@@ -88,9 +90,14 @@ export function Navbar() {
           <div className="flex items-center gap-3">
             {user ? (
               <div className="flex items-center gap-2 whitespace-nowrap">
+                {user.role === "public" && (
+                  <span className="max-w-28 truncate text-xs text-slate-200" title={`${user.name}${user.email ? ` · ${user.email}` : ""}`}>
+                    {user.name}
+                  </span>
+                )}
                 {user.role === "family"
                   ? <NavLink to="/help" className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:text-white">Registered Household</NavLink>
-                  : <span className={`text-xs font-medium ${user.role === "lgu" ? "text-amber-300" : "text-slate-200"}`}>{roleLabel}</span>}
+                  : <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${user.role === "lgu" ? "border-amber-300/30 bg-amber-300/10 text-amber-300" : user.role === "public" ? "border-sky-300/30 bg-sky-300/10 text-sky-200" : "border-white/10 text-slate-200"}`}>{roleLabel}</span>}
                 <button
                   type="button"
                   onClick={signOut}
@@ -179,7 +186,7 @@ export function Navbar() {
                   }`
                 }
               >
-                LGU Portal
+                Agency Portal
               </NavLink>
             )}
           </nav>
@@ -215,7 +222,9 @@ export function Navbar() {
               <WalletButton />
             </div>
           </div>
-          {user?.role === "family"
+          {user?.role === "public"
+            ? <div className="mt-3 text-center"><p className="text-xs font-semibold text-slate-200">{user.name} <span className="text-sky-200">· Public User</span></p>{user.email && <p className="mt-0.5 text-[10px] text-slate-400">{user.email}</p>}</div>
+            : user?.role === "family"
             ? <NavLink to="/help" onClick={closeMobileMenu} className="mx-auto mt-3 block w-fit rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-emerald-200 hover:text-white">Registered Household</NavLink>
             : user && roleLabel && <p className={`mt-3 text-center text-[10px] font-semibold uppercase tracking-widest ${user.role === "lgu" ? "text-amber-300" : "text-orange-200"}`}>{roleLabel}</p>}
         </div>

@@ -131,7 +131,7 @@ reads will gracefully fall back to the cached sample figures.
 
 ## Offline field operations
 
-- Family registrations created in the LGU portal are written to local storage
+- Family registrations created in the Agency Portal are written to local storage
   immediately, even when the device is offline. They replay into the local
   registry when the browser emits an `online` event.
 - The field form creates an expanded `TR|FAM2|...` SMS relay payload with

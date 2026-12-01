@@ -47,6 +47,8 @@ interface DonationReceipt {
   asset: Asset;
   assetAmount: number;
   target: string;
+  donorName?: string;
+  donorEmail?: string;
   paymentMethod: PaymentMethod;
   network: string;
   recordedAt: string;
@@ -128,7 +130,9 @@ export default function DonatePage() {
   const [displayNamePublic, setDisplayNamePublicState] = useState(
     user?.role === "donor" ? user.displayNamePublic ?? true : true,
   );
-  const [publicDonorName, setPublicDonorName] = useState(user?.role === "donor" ? user.name : "");
+  const [publicDonorName, setPublicDonorName] = useState(
+    user?.role === "donor" || user?.role === "public" ? user.name : "",
+  );
   const [phpAmount, setPhpAmount] = useState(1500);
 
   const [friendbotState, setFriendbotState] = useState<"idle" | "loading" | "done" | "error">("idle");
@@ -268,21 +272,22 @@ export default function DonatePage() {
     const recordedAt = new Date().toISOString();
     const contributionTarget = campaign?.title
       ?? (selectedPool ? `${selectedPool} needs category pool` : "Whole-System Relief Pool (Total Inflow)");
+    const donorIdentityName = user?.role === "public" ? user.name : publicDonorName.trim();
     const donation = {
       id: `live-${hash}`,
       type: "inflow",
       txHash: hash,
-      donorAlias: displayNamePublic ? publicDonorName.trim() || walletAlias : "Anonymous Donor",
+      donorAlias: displayNamePublic ? publicDonorName.trim() || (user?.role === "public" ? user.name : walletAlias) : "Anonymous Donor",
       asset: donationAsset,
       assetAmount: donationAsset === asset ? assetAmount : phpAmount,
       phpEquivalent: phpAmount,
       destination: campaign?.id ?? (selectedPool ? `relief-pool:${selectedPool}` : "general_fund"),
       timestamp: recordedAt,
       donorPublic: displayNamePublic,
-      ...(user?.role === "donor" ? { donorUserId: user.id } : {}),
+      ...(user?.role === "donor" || user?.role === "public" ? { donorUserId: user.id } : {}),
       ...(user?.email ? { donorEmail: user.email } : {}),
       ...(address ? { donorWalletAddress: address } : {}),
-      ...(publicDonorName.trim() ? { donorIdentityName: publicDonorName.trim() } : {}),
+      ...(donorIdentityName ? { donorIdentityName } : {}),
       ...(campaign ? { disasterId: campaign.id } : {}),
       ...(selectedPool ? { reliefPool: selectedPool } : {}),
       ...(wholeSystemAllocation ? { wholeSystemAllocation } : {}),
@@ -305,6 +310,8 @@ export default function DonatePage() {
       asset: donationAsset,
       assetAmount: donationAsset === asset ? assetAmount : phpAmount,
       target: contributionTarget,
+      ...(user?.role === "public" ? { donorName: user.name } : publicDonorName.trim() ? { donorName: publicDonorName.trim() } : {}),
+      ...(user?.email ? { donorEmail: user.email } : {}),
       paymentMethod,
       network: paymentMethod === "stellar" ? NETWORK : "Local simulation",
       recordedAt,
@@ -647,7 +654,7 @@ export default function DonatePage() {
             <input
               value={publicDonorName}
               onChange={(event) => setPublicDonorName(event.target.value)}
-              placeholder={user?.role === "donor" ? user.name : "Community donor"}
+              placeholder={user?.role === "donor" || user?.role === "public" ? user.name : "Community donor"}
               className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500"
             />
           </label>
@@ -735,6 +742,8 @@ export default function DonatePage() {
             <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
               <div><dt className="font-semibold">Contribution</dt><dd>{formatPhp(receipt.amountPhp)} · {formatAsset(receipt.assetAmount, receipt.asset)}</dd></div>
               <div><dt className="font-semibold">Funding target</dt><dd>{receipt.target}</dd></div>
+              {receipt.donorName && <div><dt className="font-semibold">Contributor</dt><dd>{receipt.donorName}</dd></div>}
+              {receipt.donorEmail && <div><dt className="font-semibold">Contributor email</dt><dd>{receipt.donorEmail}</dd></div>}
               <div><dt className="font-semibold">Payment route</dt><dd>{PAYMENT_METHODS.find((method) => method.id === receipt.paymentMethod)?.label} · {receipt.network}</dd></div>
               <div><dt className="font-semibold">Reference</dt><dd className="break-all font-mono">{receipt.reference}</dd></div>
             </dl>

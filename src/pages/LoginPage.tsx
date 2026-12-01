@@ -26,6 +26,7 @@ const ROLE_COPY: Record<UserRole, { label: string; description: string }> = {
   family: { label: "Registered Household", description: "Requests assistance, messages agency officers, and confirms relief receipt." },
   lgu: { label: "Authorized Agencies", description: "Apply for joint LGU, CDRRMO, or DSWD field operations access in your region." },
   super_admin: { label: "System Administrator", description: "Manages nationwide disaster map pinpoints, agency approvals, and system settings." },
+  public: { label: "Public User", description: "Explore public transparency features and contribute without documents or a wallet." },
 };
 
 function captureLocation(): Promise<ImpactLocation> {
@@ -78,6 +79,8 @@ export default function LoginPage() {
   const [role, setRole] = useState<RegistrationRole>("donor");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [publicName, setPublicName] = useState("");
+  const [publicEmail, setPublicEmail] = useState("");
   const [walletAddress, setWalletAddress] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [displayNamePublic, setDisplayNamePublic] = useState(true);
@@ -99,7 +102,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { signInPreview, signInRegistered, registerDonor, registerLgu, registerFamilyAccount } = useAuth();
+  const { signInPreview, signInRegistered, signInPublic, registerDonor, registerLgu, registerFamilyAccount } = useAuth();
   const { families, registerBeneficiary } = useFamilyRegistry();
   const { disasters } = useDisasters();
   const activeDisasters = disasters.filter((disaster) =>
@@ -149,6 +152,18 @@ export default function LoginPage() {
     navigate(destination, { replace: true });
   }
 
+  function handlePublicUserAccess(event: FormEvent) {
+    event.preventDefault();
+    setErrorMessage(null);
+    const result = signInPublic(publicName, publicEmail);
+    if (!result.ok) {
+      setErrorMessage(result.error);
+      return;
+    }
+    notifyToast("Signed in as a Public User.");
+    navigate("/", { replace: true });
+  }
+
   async function handleRegister(event: FormEvent) {
     event.preventDefault();
     setSubmitting(true);
@@ -156,7 +171,12 @@ export default function LoginPage() {
     setNotice(null);
     try {
       const selectedLocation = locationSelection;
-      if (role === "donor") {
+      if (role === "public") {
+        const result = signInPublic(name, email);
+        if (!result.ok) throw new Error(result.error);
+        notifyToast("Signed in as a Public User.");
+        navigate("/", { replace: true });
+      } else if (role === "donor") {
         const result = registerDonor({ name, email, walletAddress, displayNamePublic });
         if (!result.ok) throw new Error(result.error);
         setNotice("Donor account created. Your name display preference is saved on this browser.");
@@ -244,8 +264,9 @@ export default function LoginPage() {
     navigate(previewRole === "family" ? "/help" : previewRole === "super_admin" || previewRole === "lgu" ? "/admin" : "/", { replace: true });
   }
 
-  const registerRoles: RegistrationRole[] = ["donor", "family", "lgu"];
+  const registerRoles: RegistrationRole[] = ["public", "donor", "family", "lgu"];
   const previewAccounts: { role: UserRole; label: string; description: string; agency?: AgencyType }[] = [
+    { role: "public", label: ROLE_COPY.public.label, description: ROLE_COPY.public.description },
     { role: "super_admin", label: "System Administrator", description: ROLE_COPY.super_admin.description },
     { role: "lgu", label: "Authorized Agencies", description: "Joint LGU, CDRRMO, and DSWD field operations access.", agency: "LGU" },
     { role: "family", label: "Registered Household", description: ROLE_COPY.family.description },
@@ -282,19 +303,34 @@ export default function LoginPage() {
         </div>
 
         {mode === "sign_in" ? (
-          <form onSubmit={handleSignIn} className="mt-5">
-            {householdSignInPrompt && <p className="mb-3 rounded-lg border border-signal-500/30 bg-signal-500/5 p-3 text-xs text-ink-950">Sign in as a Registered Household to open the Family Support Desk.</p>}
-            <h2 className="text-sm font-semibold text-ink-950">Sign in to a local account</h2>
-            <label className="mt-4 block text-xs font-medium text-ink-950">Email, employee ID, family ID, or display name
-              <span className="relative mt-1.5 block"><UserRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input required value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span>
-            </label>
-            <p className="mt-3 text-[11px] text-khaki-600">This local account lookup has no password or production identity provider connected.</p>
-            <button type="submit" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Continue <ArrowRight className="h-4 w-4" /></button>
-          </form>
+          <>
+            <form onSubmit={handleSignIn} className="mt-5">
+              {householdSignInPrompt && <p className="mb-3 rounded-lg border border-signal-500/30 bg-signal-500/5 p-3 text-xs text-ink-950">Sign in as a Registered Household to open the Family Support Desk.</p>}
+              <h2 className="text-sm font-semibold text-ink-950">Sign in to a local account</h2>
+              <label className="mt-4 block text-xs font-medium text-ink-950">Email, employee ID, family ID, or display name
+                <span className="relative mt-1.5 block"><UserRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-khaki-500" /><input required value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm focus:border-signal-500" /></span>
+              </label>
+              <p className="mt-3 text-[11px] text-khaki-600">This local account lookup has no password or production identity provider connected.</p>
+              <button type="submit" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Continue <ArrowRight className="h-4 w-4" /></button>
+            </form>
+            <div className="mt-5 rounded-xl border border-signal-500/30 bg-signal-500/5 p-4">
+              <h2 className="text-sm font-semibold text-ink-950">Public User sign in / join</h2>
+              <p className="mt-1 text-xs leading-relaxed text-khaki-700">Access Disaster Watch, Affected Families, Public Ledger, and Donate with only your name and email. No documents, photos, or wallet required.</p>
+              <form onSubmit={handlePublicUserAccess} className="mt-3 space-y-3">
+                <label className="block text-xs font-medium text-ink-950">Full Name / Display Name
+                  <input required value={publicName} onChange={(event) => setPublicName(event.target.value)} autoComplete="name" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
+                </label>
+                <label className="block text-xs font-medium text-ink-950">Email Address
+                  <input required type="email" value={publicEmail} onChange={(event) => setPublicEmail(event.target.value)} autoComplete="email" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
+                </label>
+                <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800">Continue as Public User <ArrowRight className="h-4 w-4" /></button>
+              </form>
+            </div>
+          </>
         ) : (
           <form onSubmit={handleRegister} className="mt-5 space-y-4">
             <h2 className="text-sm font-semibold text-ink-950">Create a local account</h2>
-            <div className="grid gap-1 rounded-lg border border-paper-200 p-1 sm:grid-cols-3">
+            <div className="grid gap-1 rounded-lg border border-paper-200 p-1 sm:grid-cols-2">
               {registerRoles.map((item) => (
                 <button key={item} type="button" onClick={() => chooseRole(item)} className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${role === item ? "bg-signal-500 text-ink-1000" : "text-khaki-700 hover:bg-paper-100"}`}>{ROLE_COPY[item].label}</button>
               ))}
@@ -303,8 +339,8 @@ export default function LoginPage() {
             <label className="block text-xs font-medium text-ink-950">{role === "family" ? "Household Head Name" : "Full Name"}
               <input required value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
             </label>
-            <label className="block text-xs font-medium text-ink-950">Email <span className="font-normal text-khaki-600">(optional)</span>
-              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
+            <label className="block text-xs font-medium text-ink-950">Email {role !== "public" && <span className="font-normal text-khaki-600">(optional)</span>}
+              <input required={role === "public"} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm focus:border-signal-500" />
             </label>
 
             {role === "donor" && (
@@ -371,7 +407,7 @@ export default function LoginPage() {
             {errorMessage && <p role="alert" className="rounded-lg border border-alert-500/30 bg-alert-500/5 px-3 py-2 text-xs text-alert-700">{errorMessage}</p>}
             {notice && <p role="status" className="rounded-lg border border-verified-500/30 bg-verified-500/5 px-3 py-2 text-xs text-verified-700">{notice}</p>}
             <button type="submit" disabled={submitting || imageBusy} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-paper-50 hover:bg-ink-800 disabled:opacity-50">
-              {submitting ? "Saving account…" : imageBusy ? "Compressing image…" : "Create account"} <ArrowRight className="h-4 w-4" />
+              {submitting ? "Saving account…" : imageBusy ? "Compressing image…" : role === "public" ? "Join as Public User" : "Create account"} <ArrowRight className="h-4 w-4" />
             </button>
           </form>
         )}

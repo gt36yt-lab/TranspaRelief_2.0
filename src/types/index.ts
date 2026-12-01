@@ -191,7 +191,7 @@ export interface ReliefAllocation {
   claimedAt?: string;
 }
 
-export type UserRole = "super_admin" | "lgu" | "family" | "donor";
+export type UserRole = "super_admin" | "lgu" | "family" | "donor" | "public";
 export type LguVerificationStatus = "pending_verification" | "verified" | "rejected";
 export type FamilyVerificationStatus = "unverified" | "verified" | "rejected";
 

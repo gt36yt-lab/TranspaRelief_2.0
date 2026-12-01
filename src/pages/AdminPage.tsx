@@ -36,7 +36,11 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("registry");
   const { user, signOut } = useAuth();
 
-  if (!user || (user.role !== "super_admin" && user.role !== "lgu")) {
+  if (!user) {
+    return <Navigate to="/login" state={{ from: "/admin" }} replace />;
+  }
+  if (user.role === "public") return <Navigate to="/" replace />;
+  if (user.role !== "super_admin" && user.role !== "lgu") {
     return <Navigate to="/login" state={{ from: "/admin" }} replace />;
   }
 
@@ -85,7 +89,7 @@ export default function AdminPage() {
           Multi-Agency Relief Coordination
         </span>
       </div>
-      <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">LGU Portal</h1>
+      <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">Agency Portal</h1>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-khaki-700">
         Workspace for LGU, CDRRMO, and DSWD personnel to verify disaster reports, assess household needs, and coordinate relief delivery.
       </p>

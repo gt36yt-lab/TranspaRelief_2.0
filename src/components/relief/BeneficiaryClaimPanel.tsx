@@ -156,18 +156,18 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
         <div>
           <div className="flex items-center gap-2">
             <PackageCheck className="h-4 w-4 text-verified-600" />
-            <h3 className="text-sm font-bold text-ink-950">Relief package · {allocation.familyId}</h3>
+            <h3 className="text-sm font-bold text-white">Relief package · {allocation.familyId}</h3>
           </div>
-          <p className="mt-1 text-[11px] text-khaki-600">
+          <p className="mt-1 text-[11px] text-slate-300">
             {allocation.barangay} · Ready since {formatDate(allocation.allocatedAt)}
           </p>
         </div>
         {allocation.status === "claimed_verified" ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-verified-500/30 bg-verified-500/10 px-2.5 py-1 text-[10px] font-semibold text-verified-700">
+          <span className="inline-flex items-center gap-1 rounded-full border border-verified-500/30 bg-verified-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
             <CheckCircle2 className="h-3 w-3" /> Claimed &amp; Verified
           </span>
         ) : (
-          <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-1 text-[10px] font-semibold text-signal-700">
+          <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-1 text-[10px] font-semibold text-sky-300">
             Ready for Claiming
           </span>
         )}
@@ -175,20 +175,20 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
 
       <div className="mt-4 rounded-lg border border-paper-200 bg-white/70 p-4">
         <div className="flex flex-wrap justify-between gap-2 text-sm">
-          <span className="font-semibold text-ink-950">Allocated relief items</span>
-          <span className="font-mono font-semibold text-ink-950">{formatPhp(allocation.allocatedAmountPhp)}</span>
+          <span className="font-semibold text-white">Allocated relief items</span>
+          <span className="font-mono font-semibold text-white">{formatPhp(allocation.allocatedAmountPhp)}</span>
         </div>
-        <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-khaki-700">
+        <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-slate-200">
           {allocation.items.map((item, index) => <li key={`${allocation.id}-item-${index}`}>{item}</li>)}
         </ul>
-        <p className="mt-2 text-[10px] text-khaki-600">
+        <p className="mt-2 text-[10px] text-slate-300">
           Source: {allocation.sourceName}{allocation.sourceReference ? ` · Ref ${allocation.sourceReference}` : ""}
         </p>
       </div>
 
       {allocation.status === "claimed_verified" ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-verified-700">Confirmed {allocation.claimedAt ? formatDate(allocation.claimedAt) : ""}</p>
+          <p className="text-xs text-emerald-300">Confirmed {allocation.claimedAt ? formatDate(allocation.claimedAt) : ""}</p>
           <ReceiptProofViewer allocation={allocation} />
         </div>
       ) : (
@@ -196,15 +196,15 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
           {isAssignedBeneficiary && (
             <div className="mt-5 space-y-4">
               <div>
-                <h4 className="text-sm font-semibold text-ink-950">Acknowledgement Receipt / Claim Form</h4>
-                <p className="mt-1 text-xs text-khaki-700">Review and sign to confirm you received the exact package above.</p>
+                <h4 className="text-sm font-semibold text-white">Acknowledgement Receipt / Claim Form</h4>
+                <p className="mt-1 text-xs text-slate-200">Review and sign to confirm you received the exact package above.</p>
               </div>
               <div className="rounded-lg border border-paper-300 bg-white/60 p-4">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-khaki-600">Family ID: {allocation.familyId}</p>
-                <ul className="mt-2 list-inside list-disc text-xs text-ink-950">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-slate-300">Family ID: {allocation.familyId}</p>
+                <ul className="mt-2 list-inside list-disc text-xs text-white">
                   {allocation.items.map((item, index) => <li key={`receipt-${allocation.id}-${index}`}>{item}</li>)}
                 </ul>
-                <p className="mt-2 text-xs font-semibold text-ink-950">Total allocated amount: {formatPhp(allocation.allocatedAmountPhp)}</p>
+                <p className="mt-2 text-xs font-semibold text-white">Total allocated amount: {formatPhp(allocation.allocatedAmountPhp)}</p>
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -212,7 +212,7 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
                   type="button"
                   onClick={() => { setMode("uploaded_scan"); setAcknowledgement(null); setError(null); }}
                   aria-pressed={mode === "uploaded_scan"}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${mode === "uploaded_scan" ? "border-ink-950 bg-ink-950 text-paper-50" : "border-paper-300 text-khaki-700"}`}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${mode === "uploaded_scan" ? "border-ink-950 bg-ink-950 text-paper-50" : "border-paper-300 text-slate-300"}`}
                 >
                   Upload signed receipt
                 </button>
@@ -220,15 +220,15 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
                   type="button"
                   onClick={() => { setMode("electronic_signature"); setAcknowledgement(null); setError(null); }}
                   aria-pressed={mode === "electronic_signature"}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${mode === "electronic_signature" ? "border-ink-950 bg-ink-950 text-paper-50" : "border-paper-300 text-khaki-700"}`}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${mode === "electronic_signature" ? "border-ink-950 bg-ink-950 text-paper-50" : "border-paper-300 text-slate-300"}`}
                 >
                   Draw e-signature
                 </button>
               </div>
 
               {mode === "uploaded_scan" ? (
-                <label className="block rounded-lg border border-dashed border-paper-400 p-4 text-xs text-khaki-700">
-                  <span className="mb-2 flex items-center gap-2 font-semibold text-ink-950"><Upload className="h-4 w-4" /> Upload signed acknowledgement scan</span>
+                <label className="block rounded-lg border border-dashed border-paper-400 p-4 text-xs text-slate-200">
+                  <span className="mb-2 flex items-center gap-2 font-semibold text-white"><Upload className="h-4 w-4" /> Upload signed acknowledgement scan</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -238,7 +238,7 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
                 </label>
               ) : (
                 <div>
-                  <p className="mb-2 text-xs text-khaki-700">Draw your signature below using a mouse, touch, or stylus.</p>
+                  <p className="mb-2 text-xs text-slate-200">Draw your signature below using a mouse, touch, or stylus.</p>
                   <canvas
                     ref={canvasRef}
                     width={600}
@@ -251,10 +251,10 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
                     className="h-36 w-full touch-none rounded-lg border border-paper-400 bg-white"
                   />
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <button type="button" onClick={clearSignature} className="inline-flex items-center gap-1 text-xs font-semibold text-khaki-700 hover:text-ink-950">
+                    <button type="button" onClick={clearSignature} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-white">
                       <Eraser className="h-3.5 w-3.5" /> Clear Signature
                     </button>
-                    <button type="button" onClick={() => void saveSignature()} disabled={!hasSignature || busy} className="text-xs font-semibold text-verified-700 underline disabled:opacity-50">
+                    <button type="button" onClick={() => void saveSignature()} disabled={!hasSignature || busy} className="text-xs font-semibold text-emerald-300 underline disabled:opacity-50">
                       {busy ? "Saving signature…" : "Use this e-signature"}
                     </button>
                   </div>
@@ -262,13 +262,13 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
               )}
               {acknowledgement && (
                 <div className="rounded-lg border border-verified-500/30 bg-verified-500/5 p-3">
-                  <p className="mb-2 text-xs font-semibold text-verified-700">Acknowledgement attached</p>
+                  <p className="mb-2 text-xs font-semibold text-emerald-300">Acknowledgement attached</p>
                   <img src={acknowledgement.dataUrl} alt="Compressed acknowledgement receipt preview" className="max-h-40 rounded-md border border-paper-300 bg-white object-contain" />
                 </div>
               )}
 
-              <label className="block rounded-lg border border-dashed border-paper-400 p-4 text-xs text-khaki-700">
-                <span className="mb-2 block font-semibold text-ink-950">Photo Proof of Receipt</span>
+              <label className="block rounded-lg border border-dashed border-paper-400 p-4 text-xs text-slate-200">
+                <span className="mb-2 block font-semibold text-white">Photo Proof of Receipt</span>
                 Upload a photo of the beneficiary with the received relief goods.
                 <input
                   type="file"
@@ -287,12 +287,12 @@ function AllocationClaimCard({ allocation }: { allocation: ReliefAllocation }) {
               >
                 Confirm Relief Received
               </button>
-              {error && <p role="alert" className="text-xs text-alert-700">{error}</p>}
-              {confirmation && <p role="status" className="text-xs font-semibold text-verified-700">{confirmation}</p>}
+              {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+              {confirmation && <p role="status" className="text-xs font-semibold text-emerald-300">{confirmation}</p>}
             </div>
           )}
           {!isAssignedBeneficiary && (
-            <p className="mt-4 text-xs text-khaki-700">Locked: Only the assigned beneficiary ({allocation.familyId}) can confirm receipt.</p>
+            <p className="mt-4 text-xs text-slate-200">Locked: Only the assigned beneficiary ({allocation.familyId}) can confirm receipt.</p>
           )}
         </>
       )}
@@ -314,14 +314,14 @@ export function BeneficiaryClaimPanel() {
     <section className={`mt-6 rounded-xl border p-5 ${readyCount ? "border-signal-500/40 bg-signal-500/5" : "border-paper-300 bg-paper-50"}`}>
       {readyCount > 0 ? (
         <>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-signal-700">Relief allocation notification</span>
-          <h2 className="mt-1 font-display text-xl font-bold text-ink-950">You have {readyCount} relief package{readyCount === 1 ? "" : "s"} ready for claiming</h2>
-          <p className="mt-1 text-xs text-khaki-700">Only the signed-in beneficiary account linked to {user.familyId} can confirm handover.</p>
+          <span className="font-mono text-[10px] uppercase tracking-widest text-sky-300">Relief allocation notification</span>
+          <h2 className="mt-1 font-display text-xl font-bold text-white">You have {readyCount} relief package{readyCount === 1 ? "" : "s"} ready for claiming</h2>
+          <p className="mt-1 text-xs text-slate-200">Only the signed-in beneficiary account linked to {user.familyId} can confirm handover.</p>
         </>
       ) : (
         <>
-          <h2 className="font-display text-lg font-bold text-ink-950">My Relief Claims</h2>
-          <p className="mt-1 text-xs text-khaki-700">No packages are ready for claiming for {user.familyId} yet.</p>
+          <h2 className="font-display text-lg font-bold text-white">My Relief Claims</h2>
+          <p className="mt-1 text-xs text-slate-300">No packages are ready for claiming for {user.familyId} yet.</p>
         </>
       )}
       {familyAllocations.length > 0 && (

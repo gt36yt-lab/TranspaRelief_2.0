@@ -23,9 +23,9 @@ import { useAuth } from "./context/AuthContext";
 
 function RegisteredHouseholdHelpRoute() {
   const { user } = useAuth();
-  return user?.role === "family"
-    ? <HelpPage />
-    : <Navigate to="/login" state={{ from: "/help", prompt: "registered_household" }} replace />;
+  if (user?.role === "family") return <HelpPage />;
+  if (user?.role === "public") return <Navigate to="/" replace />;
+  return <Navigate to="/login" state={{ from: "/help", prompt: "registered_household" }} replace />;
 }
 
 export default function App() {

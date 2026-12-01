@@ -10,6 +10,7 @@ interface AuthContextValue {
   registeredUsers: AppUser[];
   signInPreview: (role: UserRole, agency?: AgencyType) => void;
   signInRegistered: (identifier: string) => { ok: true; user: AppUser } | { ok: false; error: string };
+  signInPublic: (name: string, email: string) => { ok: true; user: AppUser } | { ok: false; error: string };
   registerDonor: (input: { name: string; email?: string; walletAddress?: string; displayNamePublic: boolean }) => { ok: true } | { ok: false; error: string };
   registerLgu: (input: { name: string; email?: string; position: string; agency: AgencyType; officeName: string; employeeId: string; employeeIdImage: StoredEvidenceImage; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
   registerFamilyAccount: (input: { name: string; email?: string; familyId: string; islandGroup: AppUser["islandGroup"]; region: string; province: string; cityMunicipality: string; barangay: string; regionPsgcCode?: string; provincePsgcCode?: string; cityPsgcCode?: string; barangayPsgcCode?: string }) => { ok: true } | { ok: false; error: string };
@@ -33,7 +34,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function normalizeUser(value: unknown): AppUser | null {
   if (!isRecord(value) || typeof value.name !== "string") return null;
   const legacyRole = value.role === "admin" ? "super_admin" : value.role;
-  if (!["donor", "family", "lgu", "super_admin"].includes(String(legacyRole))) return null;
+  if (!["donor", "family", "lgu", "super_admin", "public"].includes(String(legacyRole))) return null;
   const role = legacyRole as UserRole;
   const id = typeof value.id === "string" ? value.id : `legacy-${role}-${value.name}`;
   const verificationStatus = value.verificationStatus;
@@ -52,7 +53,9 @@ function normalizeUser(value: unknown): AppUser | null {
       ? { verificationStatus: verificationStatus === "verified" || verificationStatus === "rejected" ? verificationStatus : "pending_verification" }
       : role === "family"
         ? { verificationStatus: verificationStatus === "verified" || verificationStatus === "rejected" ? verificationStatus : "unverified" }
-        : {}),
+        : role === "public"
+          ? { verificationStatus: "verified" }
+          : {}),
     ...(typeof value.position === "string" ? { position: value.position } : {}),
     ...(agency ? { agency } : {}),
     ...(typeof value.officeName === "string" ? { officeName: value.officeName } : {}),
@@ -96,6 +99,7 @@ function previewUser(role: UserRole, agency: AgencyType = "LGU"): AppUser {
     };
   }
   if (role === "family") return { id: "demo-family", role, name: "Registered Household Preview", familyId: "FAM-0422", verificationStatus: "verified" };
+  if (role === "public") return { id: "demo-public", role, name: "Public User Preview", email: "public.preview@transparelief.local", verificationStatus: "verified" };
   return { id: "demo-donor", role, name: "Community Donor Preview", displayNamePublic: true };
 }
 
@@ -109,7 +113,7 @@ function readCurrentUser(users: AppUser[]): AppUser | null {
         if (savedPreview) return savedPreview;
         const role: UserRole = stored === "demo-super-admin" ? "super_admin"
           : ["demo-verified-lgu", "demo-lgu", "demo-cdrrmo", "demo-dswd"].includes(stored) ? "lgu"
-            : stored === "demo-family" ? "family" : "donor";
+            : stored === "demo-family" ? "family" : stored === "demo-public" ? "public" : "donor";
         const agency: AgencyType = stored === "demo-cdrrmo" ? "CDRRMO" : stored === "demo-dswd" ? "DSWD" : "LGU";
         return previewUser(role, agency);
       }
@@ -143,6 +147,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function signInPreview(role: UserRole, agency?: AgencyType) {
     setUser(previewUser(role, agency));
+  }
+
+  function signInPublic(name: string, email: string) {
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedName) return { ok: false as const, error: "Enter your full name." };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return { ok: false as const, error: "Enter a valid email address." };
+    }
+
+    const existingAccount = registeredUsers.find((candidate) => candidate.email?.trim().toLowerCase() === normalizedEmail);
+    if (existingAccount && existingAccount.role !== "public") {
+      return { ok: false as const, error: "That email belongs to another local account. Use a different email address." };
+    }
+    if (existingAccount) {
+      const returningUser = { ...existingAccount, name: normalizedName, email: normalizedEmail, verificationStatus: "verified" as const };
+      if (
+        returningUser.name !== existingAccount.name
+        || returningUser.email !== existingAccount.email
+        || existingAccount.verificationStatus !== "verified"
+      ) {
+        commitUsers(registeredUsers.map((candidate) => candidate.id === existingAccount.id ? returningUser : candidate));
+      }
+      setUser(returningUser);
+      return { ok: true as const, user: returningUser };
+    }
+
+    const publicUser: AppUser = {
+      id: makeUserId("public"),
+      role: "public",
+      name: normalizedName,
+      email: normalizedEmail,
+      verificationStatus: "verified",
+    };
+    addRegisteredUser(publicUser);
+    return { ok: true as const, user: publicUser };
   }
 
   function signInRegistered(identifier: string) {
@@ -292,6 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         registeredUsers,
         signInPreview,
         signInRegistered,
+        signInPublic,
         registerDonor,
         registerLgu,
         registerFamilyAccount,
