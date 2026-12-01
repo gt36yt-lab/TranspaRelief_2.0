@@ -20,6 +20,7 @@ import { DisasterProvider } from "./context/DisasterContext";
 import DisasterDetailPage from "./pages/DisasterDetailPage";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { useAuth } from "./context/AuthContext";
+import { SupportChatbotWidget } from "./components/SupportChatbotWidget";
 
 function RegisteredHouseholdHelpRoute() {
   const { user } = useAuth();
@@ -59,6 +60,7 @@ export default function App() {
           </main>
           <Footer />
           <ToastViewport />
+          <SupportChatbotWidget />
         </div>
           </PayoutApprovalProvider>
           </HelpRequestProvider>
