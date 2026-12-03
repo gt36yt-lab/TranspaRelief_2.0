@@ -65,10 +65,10 @@ export interface EvacuationCenter {
   evacuees: number;
   capacity: number;
   open: boolean;
-  region?: string;
-  province?: string;
-  cityMunicipality?: string;
-  islandGroup?: "Luzon" | "Visayas" | "Mindanao";
+  region: string;
+  province: string;
+  cityMunicipality: string;
+  islandGroup: "Luzon" | "Visayas" | "Mindanao";
   isIllustrative?: boolean;
 }
 
@@ -78,6 +78,8 @@ export interface WarehouseStockItem {
   quantity: number;
   unit: string;
   region?: string;
+  province?: string;
+  cityMunicipality?: string;
   isIllustrative?: boolean;
 }
 
@@ -186,13 +188,13 @@ const DEFAULT_TREASURY_SETTINGS: TreasurySettings = {
 
 const DEFAULT_INVENTORY: FieldInventory = {
   centers: [
-    { id: "evac-amas", name: "Amas Elementary School", barangay: "Amas", evacuees: 118, capacity: 250, open: true },
-    { id: "evac-poblacion", name: "Kidapawan City Gymnasium", barangay: "Poblacion", evacuees: 84, capacity: 180, open: true },
-    { id: "evac-ginatilan", name: "Ginatilan Barangay Hall", barangay: "Ginatilan", evacuees: 0, capacity: 90, open: false },
-    { id: "evac-mayon-padang", name: "Padang Community Evacuation Center", barangay: "Bgy. 50 - Padang", evacuees: 86, capacity: 180, open: true, region: "Region V (Bicol Region)", province: "Albay", cityMunicipality: "Legazpi City", islandGroup: "Luzon", isIllustrative: true },
+    { id: "evac-amas", name: "Amas Elementary School", barangay: "Amas", evacuees: 118, capacity: 250, open: true, cityMunicipality: "Kidapawan City", province: "Cotabato", region: "Region XII (SOCCSKSARGEN)", islandGroup: "Mindanao", isIllustrative: true },
+    { id: "evac-poblacion", name: "Kidapawan City Gymnasium", barangay: "Poblacion", evacuees: 84, capacity: 180, open: true, cityMunicipality: "Kidapawan City", province: "Cotabato", region: "Region XII (SOCCSKSARGEN)", islandGroup: "Mindanao", isIllustrative: true },
+    { id: "evac-ginatilan", name: "Ginatilan Barangay Hall", barangay: "Ginatilan", evacuees: 0, capacity: 90, open: false, cityMunicipality: "Kidapawan City", province: "Cotabato", region: "Region XII (SOCCSKSARGEN)", islandGroup: "Mindanao", isIllustrative: true },
+    { id: "evac-mayon-padang", name: "Padang Community Evacuation Center", barangay: "Padang", evacuees: 86, capacity: 180, open: true, region: "Region V (Bicol Region)", province: "Albay", cityMunicipality: "Legazpi City", islandGroup: "Luzon", isIllustrative: true },
     { id: "evac-tuguegarao-buntun", name: "Buntun Riverside Evacuation Center", barangay: "Buntun", evacuees: 124, capacity: 240, open: true, region: "Region II (Cagayan Valley)", province: "Cagayan", cityMunicipality: "Tuguegarao City", islandGroup: "Luzon", isIllustrative: true },
     { id: "evac-marikina-nangka", name: "Nangka Elementary School", barangay: "Nangka", evacuees: 143, capacity: 300, open: true, region: "NCR (National Capital Region)", province: "Metro Manila", cityMunicipality: "Marikina City", islandGroup: "Luzon", isIllustrative: true },
-    { id: "evac-tacloban-70", name: "Barangay 70 Multi-Purpose Hall", barangay: "Barangay 70", evacuees: 98, capacity: 220, open: true, region: "Region VIII (Eastern Visayas)", province: "Leyte", cityMunicipality: "Tacloban City", islandGroup: "Visayas", isIllustrative: true },
+    { id: "evac-tacloban-70", name: "Barangay 70 Multi-Purpose Hall", barangay: "70", evacuees: 98, capacity: 220, open: true, region: "Region VIII (Eastern Visayas)", province: "Leyte", cityMunicipality: "Tacloban City", islandGroup: "Visayas", isIllustrative: true },
     { id: "evac-tagbilaran-bool", name: "Bool Barangay Evacuation School", barangay: "Bool", evacuees: 67, capacity: 150, open: true, region: "Region VII (Central Visayas)", province: "Bohol", cityMunicipality: "Tagbilaran City", islandGroup: "Visayas", isIllustrative: true },
     { id: "evac-cebu-mambaling", name: "Mambaling Community Center", barangay: "Mambaling", evacuees: 54, capacity: 130, open: false, region: "Region VII (Central Visayas)", province: "Cebu", cityMunicipality: "Cebu City", islandGroup: "Visayas", isIllustrative: true },
     { id: "evac-davao-agdao", name: "Agdao District Relief Center", barangay: "Agdao", evacuees: 112, capacity: 260, open: true, region: "Region XI (Davao Region)", province: "Davao del Sur", cityMunicipality: "Davao City", islandGroup: "Mindanao", isIllustrative: true },
@@ -209,6 +211,16 @@ const DEFAULT_INVENTORY: FieldInventory = {
     { id: "regional-luzon-water", name: "Water Purification Kits", quantity: 920, unit: "kits", region: "Luzon · Bicol / Cagayan / NCR", isIllustrative: true },
     { id: "regional-visayas-hygiene", name: "Hygiene & Infant Care Kits", quantity: 315, unit: "kits", region: "Visayas · Eastern / Central Visayas", isIllustrative: true },
     { id: "regional-mindanao-shelter", name: "Tarpaulin Shelter Kits", quantity: 225, unit: "kits", region: "Mindanao · Davao / SOCCSKSARGEN", isIllustrative: true },
+    { id: "municipal-stock-dis-001", name: "Family Food Packs", quantity: 240, unit: "packs", region: "Region XII (SOCCSKSARGEN)", province: "Cotabato", cityMunicipality: "Kidapawan City", isIllustrative: true },
+    { id: "municipal-stock-dis-002", name: "Ashfall Protection & Family Kits", quantity: 180, unit: "kits", region: "Region V (Bicol Region)", province: "Albay", cityMunicipality: "Legazpi City", isIllustrative: true },
+    { id: "municipal-stock-dis-003", name: "Emergency Shelter Kits", quantity: 126, unit: "kits", region: "Region VIII (Eastern Visayas)", province: "Leyte", cityMunicipality: "Tacloban City", isIllustrative: true },
+    { id: "municipal-stock-dis-004", name: "Water & Hygiene Kits", quantity: 310, unit: "kits", region: "Region II (Cagayan Valley)", province: "Cagayan", cityMunicipality: "Tuguegarao City", isIllustrative: true },
+    { id: "municipal-stock-dis-005", name: "Emergency Family Food Packs", quantity: 195, unit: "packs", region: "Region VII (Central Visayas)", province: "Bohol", cityMunicipality: "Tagbilaran City", isIllustrative: true },
+    { id: "municipal-stock-dis-006", name: "Water & Hygiene Kits", quantity: 280, unit: "kits", region: "Region XI (Davao Region)", province: "Davao del Sur", cityMunicipality: "Davao City", isIllustrative: true },
+    { id: "municipal-stock-dis-007", name: "Flood Recovery Family Packs", quantity: 325, unit: "packs", region: "NCR (National Capital Region)", province: "Metro Manila", cityMunicipality: "Marikina City", isIllustrative: true },
+    { id: "municipal-stock-dis-008", name: "Emergency Shelter & Water Kits", quantity: 215, unit: "kits", region: "Region III (Central Luzon)", province: "Pampanga", cityMunicipality: "San Fernando", isIllustrative: true },
+    { id: "municipal-stock-dis-009", name: "Seismic Safety & Hygiene Kits", quantity: 170, unit: "kits", region: "Region VII (Central Visayas)", province: "Cebu", cityMunicipality: "Cebu City", isIllustrative: true },
+    { id: "municipal-stock-dis-010", name: "Family Food Packs", quantity: 205, unit: "packs", region: "Region XII (SOCCSKSARGEN)", province: "Cotabato", cityMunicipality: "Midsayap", isIllustrative: true },
   ],
 };
 
@@ -227,13 +239,48 @@ function mergeById<T extends { id: string }>(defaults: T[], stored: unknown): T[
         typeof item === "object" && item !== null && typeof (item as { id?: unknown }).id === "string",
       )
     : [];
+  const defaultsById = new Map(defaults.map((item) => [item.id, item]));
   const savedIds = new Set(saved.map((item) => item.id));
-  return [...saved, ...defaults.filter((item) => !savedIds.has(item.id))];
+  return [
+    ...saved.map((item) => {
+      const seed = defaultsById.get(item.id);
+      return seed ? { ...seed, ...item } : item;
+    }),
+    ...defaults.filter((item) => !savedIds.has(item.id)),
+  ];
+}
+
+function mergeEvacuationCenters(defaults: EvacuationCenter[], stored: unknown): EvacuationCenter[] {
+  const saved = Array.isArray(stored)
+    ? stored.filter((item): item is EvacuationCenter =>
+        typeof item === "object" && item !== null && typeof (item as { id?: unknown }).id === "string",
+      )
+    : [];
+  const defaultsById = new Map(defaults.map((item) => [item.id, item]));
+  const savedIds = new Set(saved.map((item) => item.id));
+  return [
+    ...saved.map((item) => {
+      const seed = defaultsById.get(item.id);
+      return seed
+        ? {
+            ...seed,
+            ...item,
+            barangay: seed.barangay,
+            cityMunicipality: seed.cityMunicipality,
+            province: seed.province,
+            region: seed.region,
+            islandGroup: seed.islandGroup,
+            isIllustrative: seed.isIllustrative,
+          }
+        : item;
+    }),
+    ...defaults.filter((item) => !savedIds.has(item.id)),
+  ];
 }
 
 function mergeFieldInventory(stored: Partial<FieldInventory>): FieldInventory {
   return {
-    centers: mergeById(DEFAULT_INVENTORY.centers, stored.centers),
+    centers: mergeEvacuationCenters(DEFAULT_INVENTORY.centers, stored.centers),
     stock: mergeById(DEFAULT_INVENTORY.stock, stored.stock),
   };
 }

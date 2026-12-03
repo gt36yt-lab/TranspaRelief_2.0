@@ -11,6 +11,9 @@ import { notifyToast } from "../lib/toast";
 import { useDonations } from "../context/DonationContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { getDisasterTrackedFunding } from "../utils/wholeSystemAllocation";
+import { FamilyCard } from "../components/families/FamilyCard";
+import { sortFamiliesByUrgency } from "../lib/familyUrgency";
+import { useSystemGovernance } from "../context/SystemGovernanceContext";
 
 function formatTimestamp(value: string) {
   return new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
@@ -41,9 +44,20 @@ export default function DisasterDetailPage() {
   const { disasters } = useDisasters();
   const { donations } = useDonations();
   const { families } = useFamilyRegistry();
+  const { inventory } = useSystemGovernance();
   const [shareMessage, setShareMessage] = useState("");
   const [selectedAgency, setSelectedAgency] = useState<AgencyType | null>(null);
+  const [familyPages, setFamilyPages] = useState<Record<string, number>>({});
+  const familyPage = disasterId ? familyPages[disasterId] ?? 1 : 1;
   const report = disasters.find((item) => item.id === disasterId);
+
+  function changeFamilyPage(updatePage: (page: number) => number) {
+    if (!disasterId) return;
+    setFamilyPages((current) => ({
+      ...current,
+      [disasterId]: updatePage(current[disasterId] ?? 1),
+    }));
+  }
 
   if (!report) return <Navigate to="/" replace />;
 
@@ -51,6 +65,24 @@ export default function DisasterDetailPage() {
   const trackedReliefPool = getDisasterTrackedFunding(report, donations, families);
   const active = selectedReport.status !== "Pending" && selectedReport.status !== "Rejected" && selectedReport.status !== "Closed";
   const localUrl = `${window.location.origin}/disaster/${encodeURIComponent(selectedReport.id)}`;
+  const disasterFamilies = sortFamiliesByUrgency(families.filter((family) =>
+    family.disasterName.trim().toLocaleLowerCase("en") === selectedReport.title.trim().toLocaleLowerCase("en")
+      || family.disasterName.trim().toLocaleLowerCase("en") === selectedReport.id.trim().toLocaleLowerCase("en"),
+  ));
+  const familyPageCount = Math.max(1, Math.ceil(disasterFamilies.length / 6));
+  const visibleFamilyPage = Math.min(familyPage, familyPageCount);
+  const pageFamilies = disasterFamilies.slice((visibleFamilyPage - 1) * 6, visibleFamilyPage * 6);
+  const localCenters = inventory.centers.filter((center) =>
+    center.cityMunicipality.trim().toLocaleLowerCase("en") === selectedReport.cityMunicipality.trim().toLocaleLowerCase("en")
+      && center.province.trim().toLocaleLowerCase("en") === selectedReport.province.trim().toLocaleLowerCase("en")
+      && (center.barangay === "" || selectedReport.barangaysAffected.some((barangay) =>
+        barangay.trim().toLocaleLowerCase("en") === center.barangay.trim().toLocaleLowerCase("en"),
+      )),
+  );
+  const localStock = inventory.stock.filter((item) =>
+    item.cityMunicipality?.trim().toLocaleLowerCase("en") === selectedReport.cityMunicipality.trim().toLocaleLowerCase("en")
+      && item.province?.trim().toLocaleLowerCase("en") === selectedReport.province.trim().toLocaleLowerCase("en"),
+  );
 
   async function shareReport() {
     try {
@@ -103,6 +135,8 @@ export default function DisasterDetailPage() {
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
             {active && <Link to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-full bg-orange-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-orange-300">Support this campaign</Link>}
+            <Link to={`/families?disaster=${encodeURIComponent(report.id)}`} className="rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5">View {report.title} Affected Families</Link>
+            <Link to={`/ledger?disaster=${encodeURIComponent(report.id)}`} className="rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5">View {report.title} Ledger Transactions</Link>
             <Link to="/ledger" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5">Open public ledger <ExternalLink className="h-3.5 w-3.5" /></Link>
             <button type="button" onClick={() => exportSituationLog(report)} className="rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5">Export updates CSV</button>
             <button type="button" onClick={shareReport} className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:border-white/50 hover:bg-white/5"><Share2 className="h-3.5 w-3.5" />Share report</button>
@@ -112,7 +146,7 @@ export default function DisasterDetailPage() {
         </header>
 
         <AgencyCoordinationPanel
-          disasters={disasters}
+          disasters={[report]}
           selectedAgency={selectedAgency}
           onSelectAgency={setSelectedAgency}
         />
@@ -120,7 +154,7 @@ export default function DisasterDetailPage() {
           <section className="rounded-2xl border border-white/10 bg-[#111B2B] p-5">
             <h2 className="font-display text-lg font-bold text-white">{selectedAgency} coordinated operations</h2>
             <div className="mt-3 flex flex-wrap gap-2">
-              {disasters
+              {[report]
                 .filter((item) => item.reportedByAgency === selectedAgency || item.verifiedByAgencies?.includes(selectedAgency))
                 .map((item) => (
                   <Link key={item.id} to={`/disaster/${encodeURIComponent(item.id)}`} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-slate-200 transition-colors hover:border-orange-200/40 hover:text-white">
@@ -148,9 +182,60 @@ export default function DisasterDetailPage() {
           ))}
         </section>
 
+        <section className="grid gap-5 lg:grid-cols-2">
+          <article className="rounded-2xl border border-white/10 bg-[#111B2B] p-5">
+            <h2 className="font-display text-lg font-bold text-white">Local evacuation centers</h2>
+            <p className="mt-1 text-xs text-slate-400">{report.cityMunicipality}, {report.province} · calamity-specific snapshot</p>
+            <div className="mt-3 space-y-2">
+              {localCenters.length ? localCenters.map((center) => (
+                <div key={center.id} className="rounded-lg border border-white/10 bg-white/5 p-3">
+                  <p className="text-sm font-semibold text-white">{center.name}</p>
+                  <p className="mt-1 text-xs text-slate-300">Brgy. {center.barangay} · {center.evacuees} / {center.capacity} evacuees · {center.open ? "Open" : "Closed"}</p>
+                </div>
+              )) : <p className="rounded-lg border border-dashed border-white/15 p-3 text-xs text-slate-400">No evacuation center is currently tagged to this calamity’s barangays.</p>}
+            </div>
+          </article>
+          <article className="rounded-2xl border border-white/10 bg-[#111B2B] p-5">
+            <h2 className="font-display text-lg font-bold text-white">Local municipal warehouse stock</h2>
+            <p className="mt-1 text-xs text-slate-400">{report.region} · regional snapshot</p>
+            <div className="mt-3 divide-y divide-white/10 rounded-lg border border-white/10 bg-white/5">
+              {localStock.length ? localStock.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <span className="text-xs text-slate-200">{item.name}</span>
+                  <span className="shrink-0 font-mono text-xs font-bold text-white">{item.quantity.toLocaleString("en-PH")} {item.unit}</span>
+                </div>
+              )) : <p className="p-3 text-xs text-slate-400">No stock snapshot is tagged to this region.</p>}
+            </div>
+          </article>
+        </section>
+
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-white">{report.title} affected households</h2>
+              <p className="mt-1 text-xs text-slate-400">Urgency-first order · Critical / Very High to Low · {disasterFamilies.length} households</p>
+            </div>
+            <Link to={`/families?disaster=${encodeURIComponent(report.id)}`} className="text-xs font-semibold text-amber-300 underline underline-offset-2">Open full registry</Link>
+          </div>
+          {pageFamilies.length ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {pageFamilies.map((family) => <FamilyCard key={family.id} family={family} />)}
+            </div>
+          ) : <p className="rounded-xl border border-dashed border-white/15 p-5 text-sm text-slate-300">No household records are tagged to this calamity.</p>}
+          {disasterFamilies.length > 6 && (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-slate-400">Page {visibleFamilyPage} of {familyPageCount} · 6 households per page</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={visibleFamilyPage <= 1} onClick={() => changeFamilyPage((current) => Math.max(1, current - 1))} className="min-h-10 rounded-full border border-white/20 px-4 text-xs font-semibold text-white disabled:opacity-50">Previous</button>
+                <button type="button" disabled={visibleFamilyPage >= familyPageCount} onClick={() => changeFamilyPage((current) => Math.min(familyPageCount, current + 1))} className="min-h-10 rounded-full border border-white/20 px-4 text-xs font-semibold text-white disabled:opacity-50">Next</button>
+              </div>
+            </div>
+          )}
+        </section>
+
         {selectedReport.latitude !== undefined && selectedReport.longitude !== undefined && (
           <PhilippinesDisasterMap
-            disasters={disasters}
+            disasters={[report]}
             selectedDisaster={report}
             selectedIslandGroup={report.islandGroup}
             onSelectDisaster={() => undefined}

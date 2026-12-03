@@ -12,12 +12,14 @@ import { ReliefPlanSummary } from "../families/ReliefPlanSummary";
 import { useAuth } from "../../context/AuthContext";
 import { useSystemGovernance } from "../../context/SystemGovernanceContext";
 import type { DeliveryProofOfDelivery } from "../../types";
+import { sortFamiliesByUrgency } from "../../lib/familyUrgency";
 
 export function FamilyRegistryEditor() {
   const { families, updateFamily } = useFamilyRegistry();
+  const priorityFamilies = sortFamiliesByUrgency(families);
   const { user } = useAuth();
   const { hasPermission, simulatedOffline, isOnline } = useSystemGovernance();
-  const [selectedId, setSelectedId] = useState(families[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(priorityFamilies[0]?.id ?? "");
   const selected = families.find((family) => family.id === selectedId) ?? families[0];
   const [draft, setDraft] = useState<Family | undefined>(selected);
   const [confirmation, setConfirmation] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export function FamilyRegistryEditor() {
 
   return <div className="space-y-5">
     <div><h3 className="font-display text-lg font-bold text-ink-950">Edit Family Registry</h3><p className="mt-1 text-xs text-khaki-700">Update the affected household's public alias, needs status, and delivery progress.</p></div>
-    <label className="block text-xs font-medium text-ink-950">Family record<select value={selectedId} onChange={(event) => choose(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">{families.map((family) => <option key={family.id} value={family.id}>{family.id} · {family.alias}</option>)}</select></label>
+    <label className="block text-xs font-medium text-ink-950">Family record · urgency-first<select value={selectedId} onChange={(event) => choose(event.target.value)} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm">{priorityFamilies.map((family) => <option key={family.id} value={family.id}>{family.latestNeedsAssessment?.weightedScore.toFixed(2) ?? "—"} · {family.latestNeedsAssessment?.priorityLevel.replace("_", " ") ?? family.urgency} · {family.id} · {family.alias}</option>)}</select></label>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="text-xs font-medium text-ink-950">Public alias<input value={draft.alias} onChange={(event) => update({ alias: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>
       <label className="text-xs font-medium text-ink-950">Specific disaster<input value={draft.disasterName} onChange={(event) => update({ disasterName: event.target.value })} className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm" /></label>

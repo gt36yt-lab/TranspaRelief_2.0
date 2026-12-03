@@ -13,6 +13,7 @@ import {
   type StoredEvidenceImage,
 } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
+import { ensureFamilyPresentationData } from "../lib/familyAssessment";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../lib/needsAssessment";
 import { normalizeUrgencyValue } from "../lib/urgency";
 import { getIslandGroupForRegion, LEGACY_FAMILY_LOCATION, normalizeRegionLabel } from "../data/philippineLocations";
@@ -20,6 +21,8 @@ import { useSystemGovernance } from "./SystemGovernanceContext";
 import { illustrativeFamilies } from "../data/illustrativeDisasterRecords";
 
 const STORAGE_KEY = "transparelief.family-registry";
+const SEED_VERSION_KEY = "transparelief.family-registry.seed-version";
+const FAMILY_SEED_VERSION = "v2";
 const QUEUE_KEY = "transparelief.offline-family-queue";
 const ASSESSMENTS_KEY = "transparelief.needs-assessments";
 const ALLOCATIONS_KEY = "transparelief.relief-allocations";
@@ -75,7 +78,7 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
   const verifiedByAgency = AGENCY_TYPES.includes(family.verifiedByAgency as AgencyType)
     ? family.verifiedByAgency as AgencyType
     : verificationStatus === "verified" ? "LGU" : undefined;
-  return {
+  return ensureFamilyPresentationData({
     ...family,
     members,
     householdSize: members,
@@ -93,7 +96,7 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
     urgency: normalizeUrgencyValue(family.urgency),
     verificationStatus,
     ...(verifiedByAgency ? { verifiedByAgency } : {}),
-  };
+  });
 }
 
 function readFamilies(): Family[] {
@@ -103,7 +106,27 @@ function readFamilies(): Family[] {
   try {
     const value = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
     if (!Array.isArray(value)) return seedFamilies;
-    const storedFamilies = (value as Family[]).map((family) => withLegacyDefaults(family, "unverified"));
+    const seedVersionIsCurrent = window.localStorage.getItem(SEED_VERSION_KEY) === JSON.stringify(FAMILY_SEED_VERSION);
+    const seedsById = new Map(seedFamilies.map((family) => [family.id.toUpperCase(), family]));
+    const storedFamilies = (value as Family[]).map((family) => {
+      const seed = seedsById.get(family.id.toUpperCase());
+      const migratedFamily = seed && !seedVersionIsCurrent
+        ? {
+            ...seed,
+            ...family,
+            identityStatus: "verified" as const,
+            identityVerified: true,
+            isIllustrative: true,
+            vulnerabilityNote: family.vulnerabilityNote ?? seed.vulnerabilityNote,
+            priorityScore: family.priorityScore ?? seed.priorityScore,
+            priorityBreakdown: family.priorityBreakdown ?? seed.priorityBreakdown,
+            assessedBy: family.assessedBy ?? seed.assessedBy,
+            coVerifiedBy: family.coVerifiedBy ?? seed.coVerifiedBy,
+            latestNeedsAssessment: family.latestNeedsAssessment ?? seed.latestNeedsAssessment,
+          }
+        : family;
+      return withLegacyDefaults(migratedFamily, "unverified");
+    });
     const storedIds = new Set(storedFamilies.map((family) => family.id.toUpperCase()));
     return [
       ...storedFamilies,
@@ -237,6 +260,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
   const [reliefAllocations, setReliefAllocations] = useState<ReliefAllocation[]>(readReliefAllocations);
   useEffect(() => {
     writeLocalStorageJson(STORAGE_KEY, families);
+    writeLocalStorageJson(SEED_VERSION_KEY, FAMILY_SEED_VERSION);
   }, [families]);
   useEffect(() => {
     writeLocalStorageJson(QUEUE_KEY, pendingFamilies);
@@ -290,11 +314,11 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
         if (!nextAssessments.some((item) => item.id === assessment.id)) nextAssessments = [assessment, ...nextAssessments];
         const matching = nextFamilies.find((item) => item.id.toUpperCase() === assessment.familyId.toUpperCase());
         if (matching) {
-          nextFamilies = nextFamilies.map((family) => family.id === matching.id ? {
+          nextFamilies = nextFamilies.map((family) => family.id === matching.id ? ensureFamilyPresentationData({
             ...family,
             urgency: normalizeUrgencyValue(NEEDS_PRIORITY_LABELS[assessment.priorityLevel]),
             latestNeedsAssessment: assessment,
-          } : family);
+          }) : family);
         }
         await recordAudit({
           actor: operation.actor,
@@ -348,11 +372,11 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
           ? currentAssessment
           : incomingAssessment
         : currentAssessment ?? incomingAssessment;
-      return {
+      return ensureFamilyPresentationData({
         ...normalizedFamily,
         deliveryStatus: item.deliveryStatus === "claimed_verified" ? item.deliveryStatus : normalizedFamily.deliveryStatus,
         ...(latestNeedsAssessment ? { latestNeedsAssessment } : {}),
-      };
+      });
     }));
   }
   async function recordNeedsAssessment(assessment: NeedsAssessment) {
@@ -408,7 +432,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
     if (matchingFamily) {
       const urgency = normalizeUrgencyValue(NEEDS_PRIORITY_LABELS[savedAssessment.priorityLevel]);
       nextFamilies = families.map((family) => family.id === matchingFamily.id
-        ? {
+        ? ensureFamilyPresentationData({
           ...family,
           urgency,
           latestNeedsAssessment: savedAssessment,
@@ -420,7 +444,7 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
           ...(savedAssessment.seniors !== undefined ? { seniors: savedAssessment.seniors } : {}),
           ...(savedAssessment.pwds !== undefined ? { pwds: savedAssessment.pwds } : {}),
           ...(savedAssessment.femaleMenstruatingAge !== undefined ? { femaleMenstruatingAge: savedAssessment.femaleMenstruatingAge } : {}),
-        }
+        })
         : family);
       writeLocalStorageJson(STORAGE_KEY, nextFamilies);
     }

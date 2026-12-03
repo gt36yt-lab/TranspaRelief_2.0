@@ -208,20 +208,24 @@ function FieldOperationsPanel() {
           {inventory.centers.map((center) => {
             const percent = center.capacity > 0 ? Math.min(100, Math.round(center.evacuees / center.capacity * 100)) : 0;
             return (
-              <article key={center.id} className="rounded-xl border border-slate-200 bg-white p-4">
+              <article key={center.id} className="rounded-xl border border-white/10 bg-[#162033] p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div><h4 className="text-sm font-semibold text-slate-900">{center.name}</h4><p className="mt-1 text-xs text-slate-600">Barangay {center.barangay}{center.cityMunicipality && center.province ? ` · ${center.cityMunicipality}, ${center.province}` : ""}</p>{center.region && <p className="mt-1 text-[10px] text-slate-500">{center.region}{center.islandGroup ? ` · ${center.islandGroup}` : ""}{center.isIllustrative ? " · Illustrative sample" : ""}</p>}</div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-white">{center.name}</h4>
+                    <p className="mt-1 text-sm text-slate-200">Brgy. {center.barangay} · {center.cityMunicipality}, {center.province} · {center.evacuees} / {center.capacity} evacuees</p>
+                    <p className="mt-0.5 text-xs text-slate-400">{center.region} · {center.islandGroup} · Illustrative sample</p>
+                  </div>
                   <button type="button" onClick={() => void toggleCenter(center.id, !center.open)} className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${center.open ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-300 bg-slate-100 text-slate-700"}`}>{center.open ? "Open" : "Closed"}</button>
                 </div>
                 <div className="mt-3 flex items-end gap-2">
-                  <label className="flex-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">Current evacuees
+                  <label className="flex-1 text-[10px] font-semibold uppercase tracking-wide text-slate-300">Current evacuees
                     <input type="number" min="0" max={center.capacity} value={headcounts[center.id] ?? center.evacuees} onChange={(event) => setHeadcounts((current) => ({ ...current, [center.id]: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />
                   </label>
-                  <span className="pb-2 text-xs text-slate-700">/ {center.capacity} max</span>
+                  <span className="pb-2 text-xs text-slate-200">/ {center.capacity} max</span>
                   <button type="button" onClick={() => void saveHeadcount(center.id)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Save</button>
                 </div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`${center.name} occupancy`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full ${percent >= 90 ? "bg-red-600" : "bg-emerald-600"}`} style={{ width: `${percent}%` }} /></div>
-                <p className="mt-1 text-right text-[10px] text-slate-600">{percent}% capacity</p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-700" role="progressbar" aria-label={`${center.name} occupancy`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full ${percent >= 90 ? "bg-red-600" : "bg-emerald-600"}`} style={{ width: `${percent}%` }} /></div>
+                <p className="mt-1 text-right text-[10px] text-slate-400">{percent}% capacity</p>
               </article>
             );
           })}

@@ -5,6 +5,7 @@ import { notifyToast } from "../../lib/toast";
 const NATIONAL_DATA_KEYS = [
   "transparelief.disaster-watch",
   "transparelief.family-registry",
+  "transparelief.family-registry.seed-version",
   "transparelief.offline-family-queue",
   "transparelief.needs-assessments",
   "transparelief.relief-allocations",

@@ -5,6 +5,7 @@ import type {
   LedgerEntry,
   SupplyCategory,
 } from "../types";
+import { ensureFamilyPresentationData } from "../lib/familyAssessment";
 import { illustrativeHash } from "./illustrativeDisasterRecords";
 
 export const KIDAPAWAN_BARANGAYS = [
@@ -151,7 +152,7 @@ export const supplyCategories: SupplyCategory[] = [
   },
 ];
 
-export const families: Family[] = [
+const initialFamilies: Family[] = [
   {
     id: "FAM-0422",
     alias: "Family #FAM-0422",
@@ -318,6 +319,10 @@ export const families: Family[] = [
     registeredOn: "2026-07-15",
   },
 ];
+
+export const families: Family[] = initialFamilies.map((family) =>
+  ensureFamilyPresentationData({ ...family, isIllustrative: true }),
+);
 
 export const ledgerEntries: LedgerEntry[] = [
   {

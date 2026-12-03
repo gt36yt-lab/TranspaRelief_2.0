@@ -17,6 +17,7 @@ import { AGENCY_TYPES, type AgencyType, type DisasterReport, type DisasterStatus
 import { useDonations } from "../context/DonationContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { getDisasterTrackedFunding } from "../utils/wholeSystemAllocation";
+import { DataScopeFilterBar, type DataScope, type ScopeLocation } from "../components/DataScopeFilterBar";
 
 type StatusFilter = "all" | DisasterStatus | "State of Calamity";
 type DateFilter = "all" | "24h" | "7d" | "30d";
@@ -115,6 +116,13 @@ export default function DashboardPage() {
     () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? null,
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [scope, setScope] = useState<DataScope>("general");
+  const [scopeDisasterId, setScopeDisasterId] = useState("");
+  const [scopeLocation, setScopeLocation] = useState<ScopeLocation>("all");
+  const [showAllCalamities, setShowAllCalamities] = useState(false);
+  const [showAllFieldOperations, setShowAllFieldOperations] = useState(false);
+  const [islandTab, setIslandTab] = useState<"all" | IslandGroup>("all");
+  const scopeDisaster = disasters.find((report) => report.id === scopeDisasterId);
 
   const filteredBeforeIslandGroup = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -154,23 +162,61 @@ export default function DashboardPage() {
       : filteredBeforeIslandGroup.filter((report) => belongsToIslandGroup(report, selectedIslandGroup));
   }, [filteredBeforeIslandGroup, location.islandGroup]);
 
-  const selectedDisaster = filteredDisasters.find((report) => report.id === selectedId)
+  const selectedDisaster = scope === "specific"
+    ? scopeDisaster ?? null
+    : filteredDisasters.find((report) => report.id === selectedId)
     ?? filteredDisasters.find((report) =>
       report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery",
     )
     ?? filteredDisasters[0]
     ?? null;
+  const scopedDisasters = scope === "specific"
+    ? scopeDisaster && (scopeLocation === "all" || scopeLocation === "city"
+      || (scopeLocation.startsWith("barangay:")
+        && scopeDisaster.barangaysAffected.some((barangay) =>
+          barangay.toLocaleLowerCase("en") === scopeLocation.slice("barangay:".length).toLocaleLowerCase("en"),
+        )))
+      ? [scopeDisaster]
+      : []
+    : filteredDisasters;
 
   const activeDisasters = disasters.filter((report) => report.status === "Active Response").length;
-  const calamityAreas = new Set(
-    disasters
-      .filter((report) => report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && report.status !== "Closed")
-      .map((report) => `${report.cityMunicipality}|${report.province}`),
-  ).size;
   const affectedFamilies = disasters
     .filter((report) => report.status !== "Rejected")
     .reduce((total, report) => total + report.affectedFamiliesCount, 0);
-  const openCampaigns = disasters.filter(isOpenCampaign).length;
+  const nationwideTrackedPool = disasters.reduce(
+    (total, report) => total + getDisasterTrackedFunding(report, donations, families),
+    0,
+  );
+  const urgencyRank = (report: DisasterReport) => URGENCY_LEVELS.indexOf(report.severity);
+  const activeCampaignReports = scopedDisasters
+    .filter(isOpenCampaign)
+    .filter((report) => islandTab === "all" || belongsToIslandGroup(report, islandTab))
+    .sort((first, second) => urgencyRank(first) - urgencyRank(second)
+      || new Date(second.lastUpdatedAt).getTime() - new Date(first.lastUpdatedAt).getTime());
+  const visibleCampaignReports = showAllCalamities ? activeCampaignReports : activeCampaignReports.slice(0, 4);
+  const matchingCenters = scope === "specific" && scopeDisaster
+    ? inventory.centers.filter((center) =>
+      center.cityMunicipality.trim().toLocaleLowerCase("en") === scopeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
+      && center.province.trim().toLocaleLowerCase("en") === scopeDisaster.province.trim().toLocaleLowerCase("en")
+      && (!scopeLocation.startsWith("barangay:")
+        || center.barangay.trim().toLocaleLowerCase("en") === scopeLocation.slice("barangay:".length).trim().toLocaleLowerCase("en")),
+    )
+    : inventory.centers;
+  const matchingStock = scope === "specific" && scopeDisaster
+    ? inventory.stock.filter((item) =>
+      item.cityMunicipality?.trim().toLocaleLowerCase("en") === scopeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
+      && item.province?.trim().toLocaleLowerCase("en") === scopeDisaster.province.trim().toLocaleLowerCase("en"),
+    )
+    : inventory.stock;
+  const centerPreview = scope === "specific"
+    ? matchingCenters
+    : showAllFieldOperations
+      ? matchingCenters
+      : [...matchingCenters].sort((first, second) => second.evacuees - first.evacuees).slice(0, 3);
+  const stockPreview = scope === "specific" || showAllFieldOperations
+    ? matchingStock
+    : matchingStock.slice(0, 3);
 
   function selectDisaster(report: DisasterReport) {
     setLocation({
@@ -184,6 +230,16 @@ export default function DashboardPage() {
       cityPsgcCode: report.cityPsgcCode,
     });
     setSelectedId(report.id);
+    setScopeDisasterId(report.id);
+  }
+
+  function changeScope(nextScope: DataScope) {
+    setScope(nextScope);
+    if (nextScope === "specific" && !scopeDisasterId) {
+      const firstReport = disasters.find(isOpenCampaign) ?? disasters[0];
+      setScopeDisasterId(firstReport?.id ?? "");
+      setScopeLocation("all");
+    }
   }
 
   function selectIslandGroup(group: "all" | IslandGroup) {
@@ -234,19 +290,26 @@ export default function DashboardPage() {
             Seeded events are illustrative scenarios, not official live alerts. Check local government and national agency channels for emergency instructions.
           </div>
 
-          <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {[
-              { label: "Active Disasters", value: activeDisasters, note: "Active response status", icon: AlertTriangle, tone: "text-alert-700 bg-alert-500/10" },
-              { label: "Areas Under State of Calamity", value: calamityAreas, note: "Verified declared areas", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
-              { label: "Total Affected Families", value: affectedFamilies, note: "Reported across listed events", icon: Users, tone: "text-ink-800 bg-paper-200" },
-              { label: "Open Relief Campaigns", value: openCampaigns, note: "Verified, response, or recovery", icon: CalendarClock, tone: "text-verified-700 bg-verified-500/10" },
-              { label: "Verified Updates", value: disasters.filter((report) => report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery").length, note: "Verified reports and response entries", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
-            ].map((item) => (
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {(scope === "general"
+              ? [
+                { label: "Total Active Calamities", value: activeDisasters, note: "Active response status", icon: AlertTriangle, tone: "text-alert-700 bg-alert-500/10" },
+                { label: "Nationwide Affected Families", value: affectedFamilies, note: "Reported across listed events", icon: Users, tone: "text-ink-800 bg-paper-200" },
+                { label: "Tracked Relief Pool", value: formatPhp(nationwideTrackedPool), note: "Campaign-tagged funding", icon: CalendarClock, tone: "text-verified-700 bg-verified-500/10" },
+                { label: "Open Evacuation Centers", value: inventory.centers.filter((center) => center.open).length, note: "Across all island groups", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
+              ]
+              : [
+                { label: "Selected Calamity", value: scopeDisaster?.status ?? "Select a calamity", note: scopeDisaster?.id ?? "Specific scope", icon: AlertTriangle, tone: "text-alert-700 bg-alert-500/10" },
+                { label: "Affected Families", value: scopeDisaster?.affectedFamiliesCount ?? 0, note: scopeDisaster?.cityMunicipality ?? "Selected town", icon: Users, tone: "text-ink-800 bg-paper-200" },
+                { label: "Tracked Relief Pool", value: scopeDisaster ? formatPhp(getDisasterTrackedFunding(scopeDisaster, donations, families)) : formatPhp(0), note: "Campaign-tagged funding", icon: CalendarClock, tone: "text-verified-700 bg-verified-500/10" },
+                { label: "Open Local Centers", value: matchingCenters.filter((center) => center.open).length, note: scopeDisaster?.cityMunicipality ?? "Selected town", icon: Map, tone: "text-signal-700 bg-signal-500/10" },
+              ]
+            ).map((item) => (
               <article key={item.label} className="rounded-xl border border-white/10 bg-[#111B2B] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-200/20 hover:shadow-[0_12px_30px_rgba(154,52,18,0.12)]">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.label}</p>
-                    <p className="mt-1 font-mono text-3xl font-bold text-white">{formatNumber(item.value)}</p>
+                    <p className="mt-1 font-mono text-2xl font-bold text-white">{typeof item.value === "number" ? formatNumber(item.value) : item.value}</p>
                     <p className="mt-1 text-[10px] text-slate-400">{item.note}</p>
                   </div>
                   <span className={`rounded-lg p-2 ${item.tone}`}><item.icon className={`h-4 w-4 ${item.label === "Active Disasters" || item.label === "Areas Under State of Calamity" ? "animate-pulse-dot" : ""}`} /></span>
@@ -258,8 +321,21 @@ export default function DashboardPage() {
       </header>
 
       <div className="dashboard-content mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
-        <AgencyCoordinationPanel
+        <DataScopeFilterBar
           disasters={disasters}
+          scope={scope}
+          selectedDisasterId={scopeDisasterId}
+          selectedLocation={scopeLocation}
+          onScopeChange={changeScope}
+          onDisasterChange={(id) => {
+            setScopeDisasterId(id);
+            setScopeLocation("all");
+            setSelectedId(id || null);
+          }}
+          onLocationChange={setScopeLocation}
+        />
+        <AgencyCoordinationPanel
+          disasters={scope === "general" ? disasters : scopedDisasters}
           selectedAgency={agencyFilter}
           onSelectAgency={selectAgency}
         />
@@ -270,28 +346,35 @@ export default function DashboardPage() {
               <h2 className="mt-1 font-display text-lg font-bold text-white">Evacuation Centers &amp; Relief Stock</h2>
               <p className="mt-1 text-xs text-slate-300">Read-only browser prototype snapshot. Confirm current availability with local authorities.</p>
             </div>
-            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[10px] font-semibold text-emerald-200">{inventory.centers.filter((center) => center.open).length} open centers</span>
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[10px] font-semibold text-emerald-200">{matchingCenters.filter((center) => center.open).length} open centers</span>
           </div>
+          <p className="mt-2 text-[10px] text-slate-400">{scope === "general" ? "Nationwide snapshot" : `${scopeDisaster?.cityMunicipality ?? "Choose a calamity"} · ${scopeDisaster?.region ?? ""} local snapshot`}</p>
           <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
             <div className="grid gap-2 sm:grid-cols-2">
-              {inventory.centers.map((center) => {
+              {centerPreview.map((center) => {
                 const occupancy = center.capacity > 0 ? Math.min(100, Math.round(center.evacuees / center.capacity * 100)) : 0;
                 return <article key={center.id} className="rounded-xl border border-white/10 bg-[#162033] p-3">
                   <div className="flex items-start justify-between gap-2"><h3 className="text-xs font-semibold text-white">{center.name}</h3><span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${center.open ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200" : "border-slate-400/30 bg-slate-500/15 text-slate-300"}`}>{center.open ? "Open" : "Closed"}</span></div>
-                  <p className="mt-1 text-[10px] text-slate-300">Brgy. {center.barangay}{center.cityMunicipality && center.province ? ` · ${center.cityMunicipality}, ${center.province}` : ""} · {center.evacuees} / {center.capacity} evacuees</p>
-                  {center.region && <p className="mt-1 text-[9px] text-slate-400">{center.region}{center.islandGroup ? ` · ${center.islandGroup}` : ""}{center.isIllustrative ? " · Illustrative sample" : ""}</p>}
+                  <p className="mt-1 text-sm text-slate-200">Brgy. {center.barangay} · {center.cityMunicipality}, {center.province} · {center.evacuees} / {center.capacity} evacuees</p>
+                  <p className="mt-0.5 text-xs text-slate-400">{center.region} · {center.islandGroup} · Illustrative sample</p>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${occupancy}%` }} /></div>
                 </article>;
               })}
             </div>
             <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-[#162033]">
-              {inventory.stock.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <span className="text-[11px] text-slate-200">{item.name}{item.region ? <span className="mt-0.5 block text-[9px] text-slate-400">{item.region}{item.isIllustrative ? " · Illustrative sample" : ""}</span> : ""}</span>
+              {stockPreview.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <span className="text-[11px] text-slate-200">{item.name}<span className="mt-0.5 block text-[9px] text-slate-400">{item.cityMunicipality ? `${item.cityMunicipality}, ${item.province} · ` : ""}{item.region ?? "Nationwide"}{item.isIllustrative ? " · Illustrative sample" : ""}</span></span>
                 <span className="shrink-0 font-mono text-xs font-bold text-white">{item.quantity.toLocaleString()} {item.unit}</span>
               </div>)}
             </div>
           </div>
+          {scope === "general" && (inventory.centers.length > 3 || inventory.stock.length > 3) && (
+            <button type="button" onClick={() => setShowAllFieldOperations((show) => !show)} className="mt-3 rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-white/10">
+              {showAllFieldOperations ? "Show top 3 centers & warehouses" : "Show all centers & regional warehouses"}
+            </button>
+          )}
         </section>
+        {scope === "general" && <>
         <section aria-label="Disaster search and filters" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)]">
           <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label className="relative block sm:col-span-2 xl:col-span-1">
@@ -345,18 +428,32 @@ export default function DashboardPage() {
           onSelectDisaster={selectDisaster}
           onSelectIslandGroup={selectIslandGroup}
         />
+        </>}
 
-        <section>
+        {scope === "general" ? <section>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-orange-200">{agencyFilter ? `Reports involving ${agencyFilter}` : "Participating agency reports"}</span>
-              <h2 className="mt-1 font-display text-2xl font-bold text-white">Verified Updates Feed</h2>
-              <p className="mt-1 text-xs text-slate-400">Reports remain visible through verification, active response, and recovery. Seed records are clearly labelled as illustrative.</p>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-orange-200">{agencyFilter ? `Reports involving ${agencyFilter}` : "Nationwide priority queue"}</span>
+              <h2 className="mt-1 font-display text-2xl font-bold text-white">Top Priority Active Calamities</h2>
+              <p className="mt-1 text-xs text-slate-400">Active response, verified, and recovery campaigns, ordered by urgency. Seed records are illustrative.</p>
             </div>
             <Link to="/admin" className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#0B121E]">Agency report access</Link>
           </div>
 
-          {filteredDisasters.length === 0 ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Filter calamities by island group">
+            {(["all", "Luzon", "Visayas", "Mindanao"] as const).map((group) => (
+              <button key={group} type="button" aria-pressed={islandTab === group} onClick={() => { setIslandTab(group); setShowAllCalamities(false); }} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${islandTab === group ? "border-amber-300 bg-amber-300 text-[#0B121E]" : "border-white/20 text-slate-200 hover:bg-white/10"}`}>
+                {group === "all" ? "All Regions" : group}
+              </button>
+            ))}
+          </div>
+          {activeCampaignReports.length > 4 && (
+            <button type="button" onClick={() => setShowAllCalamities((show) => !show)} className="mt-3 text-xs font-semibold text-amber-300 underline underline-offset-2">
+              {showAllCalamities ? "Show top 4 priority calamities" : `View all ${activeCampaignReports.length} active calamities →`}
+            </button>
+          )}
+
+          {activeCampaignReports.length === 0 ? (
             <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
               <Search className="mx-auto h-6 w-6 text-slate-400" />
               <p className="mt-3 text-sm font-semibold text-slate-100">No reports match the current filters</p>
@@ -365,7 +462,7 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="mt-5 grid gap-4 lg:grid-cols-2">
-              {filteredDisasters.map((report) => {
+              {visibleCampaignReports.map((report) => {
                 const latestSituationUpdate = [...report.updatesLog]
                   .reverse()
                   .find((entry) => entry.changedFields.includes("situation update"));
@@ -417,9 +514,31 @@ export default function DashboardPage() {
               })}
             </div>
           )}
-        </section>
+        </section> : scopeDisaster ? (
+          <section className="rounded-2xl border border-amber-300/30 bg-[#111B2B] p-5 shadow-lg sm:p-7">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">Specific calamity report · {scopeDisaster.id}</p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-white">{scopeDisaster.title}</h2>
+            <p className="mt-1 text-sm text-slate-300">{scopeDisaster.cityMunicipality}, {scopeDisaster.province} · {scopeDisaster.region} · {scopeDisaster.islandGroup}</p>
+            <p className="mt-4 max-w-3xl text-sm leading-relaxed text-slate-200">{scopeDisaster.impactSummary}</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Status", scopeDisaster.status],
+                ["Affected families", formatNumber(scopeDisaster.affectedFamiliesCount)],
+                ["Estimated impact", formatPhp(scopeDisaster.estimatedImpactPhp)],
+                ["Tracked relief pool", formatPhp(getDisasterTrackedFunding(scopeDisaster, donations, families))],
+              ].map(([label, value]) => <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3"><p className="text-[9px] uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-white">{value}</p></div>)}
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link to={`/families?disaster=${encodeURIComponent(scopeDisaster.id)}`} className="rounded-full bg-amber-300 px-4 py-2.5 text-xs font-bold text-[#0B121E] hover:bg-amber-200">View {scopeDisaster.title} Affected Families</Link>
+              <Link to={`/ledger?disaster=${encodeURIComponent(scopeDisaster.id)}`} className="rounded-full border border-white/25 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10">View {scopeDisaster.title} Ledger Transactions</Link>
+              <Link to={`/disaster/${encodeURIComponent(scopeDisaster.id)}`} className="rounded-full border border-white/25 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10">Open full disaster report</Link>
+            </div>
+          </section>
+        ) : (
+          <p className="rounded-xl border border-dashed border-white/20 p-5 text-sm text-slate-300">Select a calamity to view its specific report.</p>
+        )}
 
-        <details className="group rounded-xl border border-white/10 bg-[#111B2B]">
+        {scope === "general" && <details className="group rounded-xl border border-white/10 bg-[#111B2B]">
           <summary className="cursor-pointer list-none p-4 font-display text-base font-bold text-white marker:hidden">
             <span className="inline-flex items-center gap-2"><span className="rounded-full border border-orange-300/30 bg-orange-500/15 px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-orange-100">Operations</span> Open the retained relief operations dashboard</span>
             <span className="mt-1 block text-[10px] font-normal text-slate-400">Preserves the sample fund, needs inventory, response pulse, and Stellar wallet summaries.</span>
@@ -430,7 +549,7 @@ export default function DashboardPage() {
             <NeedsInventory />
             <SummaryColumns />
           </div>
-        </details>
+        </details>}
       </div>
     </div>
   );

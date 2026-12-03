@@ -164,7 +164,13 @@ export interface Family {
   registeredOn: string; // ISO date
   identityHash?: string;
   identityStatus?: "verified" | "manual_review";
+  identityVerified?: boolean;
   identitySource?: "demo-lgu-registry" | "national-id-api";
+  vulnerabilityNote?: string;
+  priorityScore?: number;
+  priorityBreakdown?: NeedsAssessmentRatings;
+  assessedBy?: AgencyType;
+  coVerifiedBy?: AgencyType[];
   householdHeadName?: string;
   verificationStatus?: FamilyVerificationStatus;
   verifiedByAgency?: AgencyType;

@@ -1,5 +1,6 @@
 import type { Family, LedgerInflow, LedgerOutflow } from "../types";
 import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABELS } from "../lib/needsAssessment";
+import { ensureFamilyPresentationData } from "../lib/familyAssessment";
 import { calculateReliefAllocation } from "../utils/reliefAllocation";
 import { initialDisasters } from "./disasters";
 
@@ -113,7 +114,8 @@ function createIllustrativeFamily(
     isIllustrative: true,
     registeredOn: `2026-11-${String(20 + (disasterIndex + profileIndex) % 10).padStart(2, "0")}`,
     identityHash: illustrativeHash(`family-id:${familyId}`),
-    identityStatus: profileIndex === 2 ? "manual_review" : "verified",
+    identityStatus: "verified",
+    identityVerified: true,
     identitySource: "demo-lgu-registry",
     verificationStatus: "verified",
     verifiedByAgency: assessor,
@@ -156,7 +158,7 @@ function createIllustrativeFamily(
       : item.quantity,
     unitCostPhp: item.unitCostPhp,
   }));
-  return family;
+  return ensureFamilyPresentationData(family);
 }
 
 export const illustrativeFamilies: Family[] = FAMILY_IDS.flatMap((ids, disasterIndex) =>

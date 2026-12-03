@@ -1,31 +1,16 @@
 import { MapPin, Users } from "lucide-react";
-import type { Family, UrgencyLevel } from "../../types";
+import type { Family } from "../../types";
 import { getFamilyTotalCostPhp } from "../../data/mockData";
 import { formatPhp } from "../../lib/format";
-import { Badge } from "../ui/Badge";
 import { StampBadge } from "../ui/StampBadge";
 import { ProgressBar } from "../ui/ProgressBar";
 import { NeedsPriorityBadge } from "../NeedsPriorityBadge";
 import { useFamilyRegistry } from "../../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../relief/ReceiptProofViewer";
-import { formatUrgencyLabel, normalizeUrgencyValue } from "../../lib/urgency";
 import { formatPhilippineLocation, LEGACY_FAMILY_LOCATION } from "../../data/philippineLocations";
+import { getFamilyPriorityDetails, getFamilyVulnerabilityNote } from "../../lib/familyAssessment";
 import { getFamilyReliefAllocation } from "../../utils/reliefAllocation";
 import { ReliefPlanSummary } from "./ReliefPlanSummary";
-
-const URGENCY_TONE: Record<UrgencyLevel, "alert" | "signal" | "moderate" | "verified"> = {
-  "Very High Priority": "alert",
-  "High Priority": "signal",
-  "Moderate Priority": "moderate",
-  "Low Priority": "verified",
-};
-
-const URGENCY_BADGE_STYLE: Record<UrgencyLevel, string> = {
-  "Very High Priority": "!border-red-300 !bg-red-100 !text-red-900 font-bold",
-  "High Priority": "!border-orange-300 !bg-orange-100 !text-orange-900 font-bold",
-  "Moderate Priority": "!border-amber-300 !bg-amber-100 !text-amber-900 font-bold",
-  "Low Priority": "!border-emerald-300 !bg-emerald-100 !text-emerald-900 font-bold",
-};
 
 const DELIVERY_STAMP = {
   delivered: { label: "Delivered", tone: "verified" },
@@ -38,7 +23,10 @@ export function FamilyCard({ family }: { family: Family }) {
   const { reliefAllocations } = useFamilyRegistry();
   const totalCost = getFamilyTotalCostPhp(family);
   const pct = totalCost > 0 ? (family.amountFundedPhp / totalCost) * 100 : 0;
-  const urgency = normalizeUrgencyValue(family.urgency);
+  const priorityDetails = getFamilyPriorityDetails(family);
+  const vulnerabilityNote = getFamilyVulnerabilityNote(family);
+  const identityVerified = family.identityVerified ?? family.identityStatus !== "manual_review";
+  const isCritical = String(family.urgency).trim().toLocaleLowerCase("en") === "critical";
   const reliefPlan = getFamilyReliefAllocation(family);
   const location = formatPhilippineLocation({
     islandGroup: family.islandGroup ?? LEGACY_FAMILY_LOCATION.islandGroup,
@@ -63,8 +51,8 @@ export function FamilyCard({ family }: { family: Family }) {
               {family.alias}
             </span>
             {family.isIllustrative && <StampBadge label="Illustrative sample" tone="illustrative" className="!rotate-0 !border-emerald-700 !bg-emerald-100 !font-bold !text-emerald-900" />}
-            {family.identityStatus === "verified" && <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Identity verified</span>}
-            {family.identityStatus === "manual_review" && <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Manual review</span>}
+            {identityVerified && <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Identity verified</span>}
+            {!identityVerified && <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Manual review</span>}
             {family.verificationStatus === "verified"
               ? <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Eligible for relief</span>
               : family.verificationStatus === "rejected"
@@ -80,16 +68,7 @@ export function FamilyCard({ family }: { family: Family }) {
               <Users className="h-3 w-3" />
               {family.members} members
             </div>
-            {(family.infantsToddlers > 0 || family.seniors > 0 || family.pwds > 0 || (family.pregnantOrLactatingMembers ?? 0) > 0) && (
-              <p className="pl-4 text-[10px] text-khaki-600">
-                {[
-                  family.infantsToddlers > 0 ? `${family.infantsToddlers} infant/toddler${family.infantsToddlers === 1 ? "" : "s"}` : "",
-                  family.seniors > 0 ? `${family.seniors} senior${family.seniors === 1 ? "" : "s"}` : "",
-                  family.pwds > 0 ? `${family.pwds} PWD${family.pwds === 1 ? "" : "s"}` : "",
-                  (family.pregnantOrLactatingMembers ?? 0) > 0 ? `${family.pregnantOrLactatingMembers} pregnant/lactating member${family.pregnantOrLactatingMembers === 1 ? "" : "s"}` : "",
-                ].filter(Boolean).join(" · ")}
-              </p>
-            )}
+            <p className="pl-4 text-[10px] text-khaki-600">{vulnerabilityNote}</p>
             {family.verificationStatus === "verified" && family.verifiedByAgency && (
               <div className="text-[9px] font-medium text-verified-700">
                 Eligibility verified by {family.verifiedByAgency}
@@ -98,14 +77,11 @@ export function FamilyCard({ family }: { family: Family }) {
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
-          {family.latestNeedsAssessment ? (
-            <NeedsPriorityBadge
-              score={family.latestNeedsAssessment.weightedScore}
-              level={family.latestNeedsAssessment.priorityLevel}
-            />
-          ) : (
-            <Badge tone={URGENCY_TONE[urgency]} className={URGENCY_BADGE_STYLE[urgency]}>{formatUrgencyLabel(urgency)}</Badge>
-          )}
+          <NeedsPriorityBadge
+            score={priorityDetails.score}
+            level={priorityDetails.assessment.priorityLevel}
+            critical={isCritical}
+          />
         </div>
       </div>
 
@@ -113,43 +89,41 @@ export function FamilyCard({ family }: { family: Family }) {
         Affected by <span className="font-semibold">{family.disasterName}</span>
       </div>
 
-      {family.latestNeedsAssessment && (
-        <div className="mt-3 rounded-lg border border-paper-200 bg-white/70 px-3 py-2.5">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-[9px] font-semibold uppercase tracking-widest text-khaki-600">Weighted priority meter</span>
-            <span className="font-mono text-[10px] font-bold tabular-nums text-ink-950">{family.latestNeedsAssessment.weightedScore.toFixed(2)} / 5.00</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-paper-200">
-            <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-[width] duration-500" style={{ width: `${((family.latestNeedsAssessment.weightedScore - 1) / 4) * 100}%` }} />
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {([
-              ["D", "Damage · 40%", family.latestNeedsAssessment.ratings.propertyDamage],
-              ["U", "Urgency · 30%", family.latestNeedsAssessment.ratings.basicNeedsUrgency],
-              ["V", "Vulnerability · 20%", family.latestNeedsAssessment.ratings.householdVulnerability],
-              ["L", "Livelihood · 10%", family.latestNeedsAssessment.ratings.livelihoodLoss],
-            ] as const).map(([label, factorLabel, score]) => (
-              <div key={label} className="min-w-0 rounded-md border border-slate-200 bg-white p-2" title={`${factorLabel}: ${score} of 5`}>
-                <span className="mb-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-[#334155]">
-                  <span>{factorLabel}</span>
-                  <span className="shrink-0 font-mono tabular-nums">{score}/5</span>
-                </span>
-                <span className="flex gap-0.5" aria-hidden="true">
-                  {Array.from({ length: 5 }, (_, index) => (
-                    <span key={index} className={`h-1.5 flex-1 rounded-full ${index < score ? "bg-gradient-to-r from-orange-500 to-red-400" : "bg-paper-200"}`} />
-                  ))}
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 border-t border-paper-200 pt-2 text-[9px] text-khaki-600">
-            Assessed by {family.latestNeedsAssessment.assessedByAgency ?? "LGU"}
-            {family.latestNeedsAssessment.coVerifiedByAgencies?.length
-              ? ` · Co-verified by ${family.latestNeedsAssessment.coVerifiedByAgencies.join(", ")}`
-              : ""}
-          </p>
+      <div className="mt-3 rounded-lg border border-paper-200 bg-white/70 px-3 py-2.5">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[9px] font-semibold uppercase tracking-widest text-khaki-600">Weighted priority meter</span>
+          <span className="font-mono text-[10px] font-bold tabular-nums text-ink-950">{priorityDetails.score.toFixed(2)} / 5.00</span>
         </div>
-      )}
+        <div className="h-1.5 overflow-hidden rounded-full bg-paper-200">
+          <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-[width] duration-500" style={{ width: `${((priorityDetails.score - 1) / 4) * 100}%` }} />
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {([
+            ["D", "Damage · 40%", priorityDetails.ratings.propertyDamage],
+            ["U", "Urgency · 30%", priorityDetails.ratings.basicNeedsUrgency],
+            ["V", "Vulnerability · 20%", priorityDetails.ratings.householdVulnerability],
+            ["L", "Livelihood · 10%", priorityDetails.ratings.livelihoodLoss],
+          ] as const).map(([label, factorLabel, score]) => (
+            <div key={label} className="min-w-0 rounded-md border border-slate-200 bg-white p-2" title={`${factorLabel}: ${score} of 5`}>
+              <span className="mb-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-[#334155]">
+                <span>{factorLabel}</span>
+                <span className="shrink-0 font-mono tabular-nums">{score}/5</span>
+              </span>
+              <span className="flex gap-0.5" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <span key={index} className={`h-1.5 flex-1 rounded-full ${index < score ? "bg-gradient-to-r from-orange-500 to-red-400" : "bg-paper-200"}`} />
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 border-t border-paper-200 pt-2 text-[9px] text-khaki-600">
+          Assessed by {priorityDetails.assessedBy}
+          {priorityDetails.coVerifiedBy.length
+            ? ` · Co-verified by ${priorityDetails.coVerifiedBy.join(", ")}`
+            : ""}
+        </p>
+      </div>
 
       <ul className="mt-4 space-y-1.5 border-t border-paper-200 pt-3">
         {family.needs.map((n) => (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { FamilyCard } from "../components/families/FamilyCard";
@@ -7,15 +7,22 @@ import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippin
 import { formatUrgencyLabel, normalizeUrgencyValue, URGENCY_LEVELS } from "../lib/urgency";
 import { AGENCY_TYPES, type AgencyType } from "../types";
 import { useSearchParams } from "react-router-dom";
+import { DataScopeFilterBar, type DataScope, type ScopeLocation } from "../components/DataScopeFilterBar";
+import { useDisasters } from "../context/DisasterContext";
+import { sortFamiliesByUrgency } from "../lib/familyUrgency";
 
 export default function FamiliesPage() {
   const { families } = useFamilyRegistry();
+  const { disasters: disasterReports } = useDisasters();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialAgency = searchParams.get("agency");
+  const initialDisaster = searchParams.get("disaster") ?? "";
+  const [scope, setScope] = useState<DataScope>(initialDisaster ? "specific" : "general");
+  const [scopeDisasterId, setScopeDisasterId] = useState(initialDisaster);
+  const [scopeLocation, setScopeLocation] = useState<ScopeLocation>("all");
   const [agencyFilter, setAgencyFilter] = useState<AgencyType | "all">(
     () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? "all",
   );
-  const disasters = Array.from(new Set(families.map((family) => family.disasterName))).sort();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<PsgcLocationSelection>({
     islandGroup: "all",
@@ -25,8 +32,27 @@ export default function FamiliesPage() {
     barangay: "",
   });
   const [urgency, setUrgency] = useState<string>("all");
-  const [disaster, setDisaster] = useState<string>("all");
   const [filtersOpen, setFiltersOpen] = useState(true);
+  const [page, setPage] = useState(1);
+  const scopeDisaster = disasterReports.find((report) => report.id === scopeDisasterId);
+  const scopeFamilies = useMemo(() => {
+    if (scope !== "specific") return families;
+    if (!scopeDisaster) return [];
+    return families.filter((family) => {
+      const familyDisaster = family.disasterName.trim().toLocaleLowerCase("en");
+      if (familyDisaster !== scopeDisaster.title.trim().toLocaleLowerCase("en")
+        && familyDisaster !== scopeDisaster.id.trim().toLocaleLowerCase("en")) return false;
+      if (scopeLocation === "city") {
+        return family.cityMunicipality?.trim().toLocaleLowerCase("en") === scopeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
+          && family.province?.trim().toLocaleLowerCase("en") === scopeDisaster.province.trim().toLocaleLowerCase("en");
+      }
+      if (scopeLocation.startsWith("barangay:")) {
+        return family.barangay.trim().toLocaleLowerCase("en")
+          === scopeLocation.slice("barangay:".length).trim().toLocaleLowerCase("en");
+      }
+      return true;
+    });
+  }, [families, scope, scopeDisaster, scopeLocation]);
 
   const activeFilters = [
     query.trim() ? `Search: ${query.trim()}` : "",
@@ -36,22 +62,21 @@ export default function FamiliesPage() {
     location.cityMunicipality,
     location.barangay,
     urgency !== "all" ? formatUrgencyLabel(urgency as typeof URGENCY_LEVELS[number]) : "",
-    disaster !== "all" ? disaster : "",
     agencyFilter !== "all" ? agencyFilter : "",
   ].filter(Boolean);
 
   function clearFilters() {
+    setPage(1);
     setQuery("");
     setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
     setUrgency("all");
-    setDisaster("all");
     setAgencyFilter("all");
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("agency");
     setSearchParams(nextParams, { replace: true });
   }
 
-  const filtered = families.filter((f) => {
+  const filtered = useMemo(() => sortFamiliesByUrgency(scopeFamilies.filter((f) => {
       if (location.islandGroup !== "all"
         && (f.islandGroup ?? getIslandGroupForRegion(f.region)) !== location.islandGroup) return false;
       if (location.regionPsgcCode && f.regionPsgcCode
@@ -65,7 +90,6 @@ export default function FamiliesPage() {
         : location.cityMunicipality && f.cityMunicipality?.toLocaleLowerCase("en") !== location.cityMunicipality.toLocaleLowerCase("en")) return false;
       if (location.barangay && f.barangay.toLocaleLowerCase("en") !== location.barangay.toLocaleLowerCase("en")) return false;
       if (urgency !== "all" && normalizeUrgencyValue(f.urgency) !== urgency) return false;
-      if (disaster !== "all" && f.disasterName !== disaster) return false;
       if (agencyFilter !== "all") {
         const involvedAgencies = [
           f.verifiedByAgency ?? "LGU",
@@ -79,7 +103,12 @@ export default function FamiliesPage() {
         return false;
       }
       return true;
-    });
+    })), [agencyFilter, location, query, scopeFamilies, urgency]);
+
+  const pageSize = 6;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visiblePage = Math.min(page, pageCount);
+  const pageFamilies = filtered.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
@@ -96,12 +125,45 @@ export default function FamiliesPage() {
         </p>
       </div>
 
+      <div className="mt-6">
+        <DataScopeFilterBar
+          disasters={disasterReports}
+          scope={scope}
+          selectedDisasterId={scopeDisasterId}
+          selectedLocation={scopeLocation}
+          onScopeChange={(nextScope) => {
+            setScope(nextScope);
+            setScopeLocation("all");
+            setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
+            setPage(1);
+            const nextParams = new URLSearchParams(searchParams);
+            if (nextScope === "general") nextParams.delete("disaster");
+            else if (scopeDisasterId) nextParams.set("disaster", scopeDisasterId);
+            setSearchParams(nextParams, { replace: true });
+          }}
+          onDisasterChange={(id) => {
+            setScopeDisasterId(id);
+            setScopeLocation("all");
+            setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
+            setPage(1);
+            const nextParams = new URLSearchParams(searchParams);
+            if (id) nextParams.set("disaster", id);
+            else nextParams.delete("disaster");
+            setSearchParams(nextParams, { replace: true });
+          }}
+          onLocationChange={(nextLocation) => {
+            setScopeLocation(nextLocation);
+            setPage(1);
+          }}
+        />
+      </div>
+
       <div className="sticky top-[88px] z-30 -mx-4 mt-8 border-y border-[#E4DDD0] bg-[#F6F1E7]/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#D6CEC0] bg-[#FCF9F2] px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-orange-300/60 hover:bg-[#F0EBE0]">
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#C2410C]" />
             {filtersOpen ? "Hide filters" : "Show filters"}
-            <span className="rounded-full bg-orange-500/20 px-2 py-0.5 font-mono text-[10px] text-orange-100">{activeFilters.length}</span>
+            <span className="rounded-full bg-orange-100 px-2 py-0.5 font-mono text-[10px] text-orange-950">{activeFilters.length}</span>
           </button>
           {activeFilters.length > 0 && (
             <>
@@ -123,24 +185,15 @@ export default function FamiliesPage() {
             type="text"
             placeholder="Search household or location…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setPage(1); }}
             className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-3 text-sm text-ink-950 placeholder:text-khaki-500 focus:border-signal-500"
           />
         </div>
-        <PsgcLocationPicker value={location} onChange={setLocation} allowAll />
+        <PsgcLocationPicker value={location} onChange={(nextLocation) => { setLocation(nextLocation); setPage(1); }} allowAll />
         <div className="flex flex-wrap items-center gap-3">
           <select
-            value={disaster}
-            onChange={(event) => setDisaster(event.target.value)}
-            aria-label="Filter by disaster campaign"
-            className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm text-ink-950 focus:border-signal-500"
-          >
-            <option value="all">All disasters</option>
-            {disasters.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-          <select
             value={urgency}
-            onChange={(event) => setUrgency(event.target.value)}
+            onChange={(event) => { setUrgency(event.target.value); setPage(1); }}
             aria-label="Filter by urgency"
             className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm text-ink-950 focus:border-signal-500"
           >
@@ -152,6 +205,7 @@ export default function FamiliesPage() {
             onChange={(event) => {
               const nextAgency = event.target.value as AgencyType | "all";
               setAgencyFilter(nextAgency);
+              setPage(1);
               const nextParams = new URLSearchParams(searchParams);
               if (nextAgency === "all") nextParams.delete("agency");
               else nextParams.set("agency", nextAgency);
@@ -163,7 +217,7 @@ export default function FamiliesPage() {
             <option value="all">All coordinating agencies</option>
             {AGENCY_TYPES.map((agency) => <option key={agency} value={agency}>{agency}</option>)}
           </select>
-          <span className="ml-auto font-mono text-xs text-khaki-600">{filtered.length} of {families.length} families</span>
+          <span className="ml-auto font-mono text-xs text-khaki-600">{filtered.length} of {scopeFamilies.length} scoped families · urgency-first</span>
         </div>
       </div>}
 
@@ -175,11 +229,20 @@ export default function FamiliesPage() {
           {activeFilters.length > 0 && <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500"><RotateCcw className="h-3.5 w-3.5" /> Clear all filters</button>}
         </div>
       ) : (
+        <>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((f) => (
+          {pageFamilies.map((f) => (
             <FamilyCard key={f.id} family={f} />
           ))}
         </div>
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <p className="text-xs text-khaki-600">Page {visiblePage} of {pageCount} · {pageSize} households per page</p>
+          <div className="flex gap-2">
+            <button type="button" disabled={visiblePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="min-h-10 rounded-full border border-paper-300 px-4 text-xs font-semibold text-ink-950 disabled:cursor-not-allowed disabled:opacity-50">Previous</button>
+            <button type="button" disabled={visiblePage >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="min-h-10 rounded-full border border-paper-300 px-4 text-xs font-semibold text-ink-950 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+          </div>
+        </div>
+        </>
       )}
     </div>
   );
