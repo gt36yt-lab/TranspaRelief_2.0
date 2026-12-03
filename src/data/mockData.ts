@@ -321,7 +321,20 @@ const initialFamilies: Family[] = [
 ];
 
 export const families: Family[] = initialFamilies.map((family) =>
-  ensureFamilyPresentationData({ ...family, isIllustrative: true }),
+  ensureFamilyPresentationData({
+    ...family,
+    isIllustrative: true,
+    ...(["delivered", "claimed_verified"].includes(family.deliveryStatus) && !family.proofOfDelivery
+      ? {
+          proofOfDelivery: {
+            method: "receipt_reference" as const,
+            reference: illustrativeHash(`pod-receipt:${family.id}`),
+            recordedAt: new Date(`${family.registeredOn}T09:00:00.000Z`).toISOString(),
+            recordedBy: "LGU sample distribution desk · illustrative",
+          },
+        }
+      : {}),
+  }),
 );
 
 export const ledgerEntries: LedgerEntry[] = [

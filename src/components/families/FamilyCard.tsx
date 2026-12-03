@@ -19,6 +19,13 @@ const DELIVERY_STAMP = {
   pending: { label: "Pending", tone: "pending" },
 } as const;
 
+function formatDeliveryTimestamp(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Timestamp unavailable"
+    : date.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+}
+
 export function FamilyCard({ family }: { family: Family }) {
   const { reliefAllocations } = useFamilyRegistry();
   const totalCost = getFamilyTotalCostPhp(family);
@@ -26,6 +33,7 @@ export function FamilyCard({ family }: { family: Family }) {
   const priorityDetails = getFamilyPriorityDetails(family);
   const vulnerabilityNote = getFamilyVulnerabilityNote(family);
   const identityVerified = family.identityVerified ?? family.identityStatus !== "manual_review";
+  const hasReceivedRelief = ["delivered", "distributed", "claimed_verified"].includes(String(family.deliveryStatus));
   const isCritical = String(family.urgency).trim().toLocaleLowerCase("en") === "critical";
   const reliefPlan = getFamilyReliefAllocation(family);
   const location = formatPhilippineLocation({
@@ -37,7 +45,9 @@ export function FamilyCard({ family }: { family: Family }) {
   });
   const stamp = family.isIllustrative && family.deliveryStatus === "pending"
     ? { label: "Verified & Queued", tone: "pending" as const }
-    : DELIVERY_STAMP[family.deliveryStatus];
+    : String(family.deliveryStatus) === "distributed"
+      ? { label: "Delivered", tone: "verified" as const }
+      : DELIVERY_STAMP[family.deliveryStatus];
   const latestClaim = reliefAllocations
     .filter((allocation) => allocation.familyId.toUpperCase() === family.id.toUpperCase() && allocation.status === "claimed_verified")
     .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime())[0];
@@ -51,6 +61,7 @@ export function FamilyCard({ family }: { family: Family }) {
               {family.alias}
             </span>
             {family.isIllustrative && <StampBadge label="Illustrative sample" tone="illustrative" className="!rotate-0 !border-emerald-700 !bg-emerald-100 !font-bold !text-emerald-900" />}
+            {hasReceivedRelief && <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide !text-emerald-950">RELIEF DELIVERED</span>}
             {identityVerified && <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Identity verified</span>}
             {!identityVerified && <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Manual review</span>}
             {family.verificationStatus === "verified"
@@ -162,9 +173,15 @@ export function FamilyCard({ family }: { family: Family }) {
       </div>
       {family.proofOfDelivery && (
         <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
-          <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-900">Proof-of-delivery receipt hash · illustrative</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-900">Proof-of-delivery receipt hash{family.isIllustrative ? " · illustrative" : ""}</p>
           <p className="mt-1 break-all font-mono text-[9px] text-emerald-800">{family.proofOfDelivery.reference}</p>
+          <p className="mt-1 text-[9px] font-medium text-emerald-900">Recorded {formatDeliveryTimestamp(family.proofOfDelivery.recordedAt)}</p>
         </div>
+      )}
+      {hasReceivedRelief && !family.proofOfDelivery && (
+        <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[10px] font-medium text-amber-950">
+          Proof-of-delivery receipt is not recorded for this household.
+        </p>
       )}
       {latestClaim && (
         <div className="mt-3 border-t border-paper-200 pt-3">

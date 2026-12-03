@@ -336,7 +336,7 @@ export function DisasterManagementPanel() {
           <Send className="h-3.5 w-3.5" /> Submit for verification
         </button>
       </form> : (
-        <div className="rounded-xl border border-white/10 bg-[#111B2B] p-4 text-sm text-slate-200">
+        <div data-contrast-surface="dark" className="rounded-xl border border-white/10 bg-[#111B2B] p-4 text-sm !text-slate-100 font-medium">
           Disaster creation and incident-coordinate pinning are restricted to the System Administrator. Verified coordinating agency officers can review reports and post situation updates.
         </div>
       )}

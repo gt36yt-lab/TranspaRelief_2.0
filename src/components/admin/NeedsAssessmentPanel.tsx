@@ -375,7 +375,7 @@ export function NeedsAssessmentPanel() {
             <Activity className="h-4 w-4 text-signal-600" />
             <h3 className="font-semibold text-ink-950">Part III: Live Weighted Score Preview</h3>
           </div>
-          <div className="rounded-xl border border-ink-800/10 bg-gradient-to-br from-ink-950 to-ink-800 p-4 text-paper-50 shadow-inner sm:p-5">
+          <div data-contrast-surface="dark" className="rounded-xl border border-ink-800/10 bg-gradient-to-br from-ink-950 to-ink-800 p-4 text-paper-50 shadow-inner sm:p-5">
             <p className="font-mono text-[10px] uppercase tracking-widest text-paper-300">Weighted formula</p>
             <p className="mt-1 font-mono text-xs font-semibold tracking-wide text-signal-400 sm:text-sm">0.40A + 0.30B + 0.20C + 0.10D</p>
             <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
@@ -396,7 +396,7 @@ export function NeedsAssessmentPanel() {
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] text-paper-200 sm:grid-cols-4">
               {FACTORS.map((factor) => (
-                <span key={factor.key} className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 font-mono">
+                <span key={factor.key} className="rounded-lg border border-white/25 bg-slate-800/80 px-2 py-1.5 font-mono !text-white font-semibold">
                   {factor.weight} {factor.letter}: {ratings[factor.key] ?? "—"}
                 </span>
               ))}

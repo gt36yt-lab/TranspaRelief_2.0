@@ -5,11 +5,25 @@ import { FamilyCard } from "../components/families/FamilyCard";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippineLocations";
 import { formatUrgencyLabel, normalizeUrgencyValue, URGENCY_LEVELS } from "../lib/urgency";
-import { AGENCY_TYPES, type AgencyType } from "../types";
+import { AGENCY_TYPES, type AgencyType, type Family } from "../types";
 import { useSearchParams } from "react-router-dom";
 import { DataScopeFilterBar, type DataScope, type ScopeLocation } from "../components/DataScopeFilterBar";
 import { useDisasters } from "../context/DisasterContext";
 import { sortFamiliesByUrgency } from "../lib/familyUrgency";
+
+type FulfillmentFilter = "all" | "queue" | "received";
+
+function hasReceivedRelief(family: Family) {
+  return ["delivered", "distributed", "claimed_verified"].includes(String(family.deliveryStatus));
+}
+
+function isAwaitingRelief(family: Family) {
+  return !hasReceivedRelief(family)
+    && family.verificationStatus !== "rejected"
+    && (family.deliveryStatus === "pending"
+      || family.deliveryStatus === "in_transit"
+      || family.verificationStatus === "unverified");
+}
 
 export default function FamiliesPage() {
   const { families } = useFamilyRegistry();
@@ -32,6 +46,7 @@ export default function FamiliesPage() {
     barangay: "",
   });
   const [urgency, setUrgency] = useState<string>("all");
+  const [fulfillmentFilter, setFulfillmentFilter] = useState<FulfillmentFilter>("all");
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [page, setPage] = useState(1);
   const scopeDisaster = disasterReports.find((report) => report.id === scopeDisasterId);
@@ -63,6 +78,8 @@ export default function FamiliesPage() {
     location.barangay,
     urgency !== "all" ? formatUrgencyLabel(urgency as typeof URGENCY_LEVELS[number]) : "",
     agencyFilter !== "all" ? agencyFilter : "",
+    fulfillmentFilter === "queue" ? "On queue / pending delivery" : "",
+    fulfillmentFilter === "received" ? "Already received relief goods" : "",
   ].filter(Boolean);
 
   function clearFilters() {
@@ -71,6 +88,7 @@ export default function FamiliesPage() {
     setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
     setUrgency("all");
     setAgencyFilter("all");
+    setFulfillmentFilter("all");
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("agency");
     setSearchParams(nextParams, { replace: true });
@@ -105,10 +123,18 @@ export default function FamiliesPage() {
       return true;
     })), [agencyFilter, location, query, scopeFamilies, urgency]);
 
+    const queueCount = filtered.filter(isAwaitingRelief).length;
+    const receivedCount = filtered.filter(hasReceivedRelief).length;
+    const fulfillmentFamilies = useMemo(() => {
+      if (fulfillmentFilter === "queue") return sortFamiliesByUrgency(filtered.filter(isAwaitingRelief));
+      if (fulfillmentFilter === "received") return sortFamiliesByUrgency(filtered.filter(hasReceivedRelief));
+      return filtered;
+    }, [filtered, fulfillmentFilter]);
+
   const pageSize = 6;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const pageCount = Math.max(1, Math.ceil(fulfillmentFamilies.length / pageSize));
   const visiblePage = Math.min(page, pageCount);
-  const pageFamilies = filtered.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
+    const pageFamilies = fulfillmentFamilies.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
@@ -156,6 +182,36 @@ export default function FamiliesPage() {
             setPage(1);
           }}
         />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter households by relief fulfillment">
+        {([
+          { id: "all", label: "All Affected Families", count: filtered.length },
+          { id: "queue", label: "On Queue / Pending Delivery", count: queueCount },
+          { id: "received", label: "Already Received Relief Goods", count: receivedCount },
+        ] as const).map((item) => (
+          <button
+            key={item.id}
+            id={`families-fulfillment-${item.id}`}
+            type="button"
+            role="tab"
+            aria-selected={fulfillmentFilter === item.id}
+            onClick={() => {
+              setFulfillmentFilter(item.id);
+              setPage(1);
+            }}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              fulfillmentFilter === item.id
+                ? "border-slate-900 bg-slate-900 !text-white"
+                : "border-stone-300 bg-white !text-slate-800 hover:bg-stone-100"
+            }`}
+          >
+            {item.label}
+            <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${fulfillmentFilter === item.id ? "bg-white/15 !text-white" : "bg-stone-100 !text-slate-700"}`}>
+              {item.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       <div className="sticky top-[88px] z-30 -mx-4 mt-8 border-y border-[#E4DDD0] bg-[#F6F1E7]/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
@@ -221,16 +277,22 @@ export default function FamiliesPage() {
         </div>
       </div>}
 
-      {filtered.length === 0 ? (
-        <div className="mt-12 rounded-2xl border border-dashed border-white/15 bg-white/5 px-5 py-10 text-center">
+      {fulfillmentFamilies.length === 0 ? (
+        <div className="mt-12 rounded-2xl border border-dashed border-white/15 bg-white/5 px-5 py-10 text-center" role="tabpanel" aria-labelledby={`families-fulfillment-${fulfillmentFilter}`}>
           <Search className="mx-auto h-6 w-6 text-slate-400" />
-          <p className="mt-3 text-sm font-semibold text-slate-100">No families match those filters</p>
+          <p className="mt-3 text-sm font-semibold text-slate-100">
+            {fulfillmentFilter === "queue"
+              ? "No households are waiting for relief delivery"
+              : fulfillmentFilter === "received"
+                ? "No households have received relief goods in this view"
+                : "No families match those filters"}
+          </p>
           <p className="mt-1 text-xs text-slate-400">Clear filters or widen the location and urgency search.</p>
           {activeFilters.length > 0 && <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500"><RotateCcw className="h-3.5 w-3.5" /> Clear all filters</button>}
         </div>
       ) : (
         <>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="tabpanel" aria-labelledby={`families-fulfillment-${fulfillmentFilter}`}>
           {pageFamilies.map((f) => (
             <FamilyCard key={f.id} family={f} />
           ))}

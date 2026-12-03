@@ -22,7 +22,7 @@ import { illustrativeFamilies } from "../data/illustrativeDisasterRecords";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const SEED_VERSION_KEY = "transparelief.family-registry.seed-version";
-const FAMILY_SEED_VERSION = "v2";
+const FAMILY_SEED_VERSION = "v3";
 const QUEUE_KEY = "transparelief.offline-family-queue";
 const ASSESSMENTS_KEY = "transparelief.needs-assessments";
 const ALLOCATIONS_KEY = "transparelief.relief-allocations";
@@ -123,6 +123,7 @@ function readFamilies(): Family[] {
             assessedBy: family.assessedBy ?? seed.assessedBy,
             coVerifiedBy: family.coVerifiedBy ?? seed.coVerifiedBy,
             latestNeedsAssessment: family.latestNeedsAssessment ?? seed.latestNeedsAssessment,
+            proofOfDelivery: family.proofOfDelivery ?? seed.proofOfDelivery,
           }
         : family;
       return withLegacyDefaults(migratedFamily, "unverified");

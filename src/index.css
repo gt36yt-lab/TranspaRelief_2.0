@@ -91,6 +91,10 @@
     color: #f8fafc;
   }
 
+  select {
+    color-scheme: dark;
+  }
+
   input::placeholder,
   textarea::placeholder {
     color: #94a3b8 !important;
@@ -260,6 +264,10 @@ html, body, #root {
   color: #0F172A !important;
 }
 
+.theme-operational select {
+  color-scheme: light;
+}
+
 .theme-navy-grid {
   background-color: #0B121E !important;
   background-image:
@@ -363,6 +371,16 @@ html, body, #root {
   color: #F1F5F9 !important;
 }
 
+.theme-public select,
+.theme-public option {
+  color-scheme: dark;
+}
+
+.theme-public option {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+}
+
 .theme-public input::placeholder,
 .theme-public textarea::placeholder {
   color: #94A3B8 !important;
@@ -442,6 +460,18 @@ html, body, #root {
   color: #FFFFFF !important;
 }
 
+.theme-operational main [data-contrast-surface="dark"] [class~="text-slate-100"],
+.theme-operational main [data-contrast-surface="dark"] [class~="text-slate-200"],
+.theme-operational main [data-contrast-surface="dark"] [class~="text-slate-300"] {
+  color: #E2E8F0 !important;
+}
+
+.theme-operational main [data-contrast-surface="dark"] [class~="text-paper-200"],
+.theme-operational main [data-contrast-surface="dark"] [class~="text-paper-300"],
+.theme-operational main [data-contrast-surface="dark"] [class~="text-paper-400"] {
+  color: #CBD5E1 !important;
+}
+
 .theme-operational input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .theme-operational select,
 .theme-operational textarea {
@@ -458,6 +488,13 @@ html, body, #root {
 .theme-operational option {
   background-color: #FCF9F2 !important;
   color: #0F172A !important;
+}
+
+.theme-navy-grid select,
+.theme-navy-grid option {
+  color-scheme: dark;
+  background-color: #0D1524 !important;
+  color: #F8FAFC !important;
 }
 
 .theme-operational main.disaster-detail-page {
@@ -486,6 +523,30 @@ html, body, #root {
 
 .theme-operational main .agency-card .agency-card-description {
   color: #E2E8F0 !important;
+}
+
+.scope-select,
+.theme-operational select.scope-select,
+.theme-navy-grid select.scope-select {
+  color-scheme: dark;
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.scope-select option,
+.theme-operational select.scope-select option,
+.theme-navy-grid select.scope-select option {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+.scope-select:disabled,
+.theme-operational select.scope-select:disabled,
+.theme-navy-grid select.scope-select:disabled {
+  color: #e2e8f0 !important;
+  -webkit-text-fill-color: #e2e8f0 !important;
+  opacity: 1 !important;
 }
 
 @media print {

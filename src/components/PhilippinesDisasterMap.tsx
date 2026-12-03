@@ -29,6 +29,7 @@ const MIN_LONGITUDE = 116.8;
 const MAX_LONGITUDE = 126.6;
 const MAP_WIDTH = 800;
 const MAP_HEIGHT = 1360;
+const MAP_IMAGE_URL = `${import.meta.env.BASE_URL}philippines-silhouette.svg`;
 
 const SEVERITY_PIN: Record<UrgencyLevel, string> = {
   "Very High Priority": "bg-[#DC2626] ring-red-200",
@@ -71,6 +72,7 @@ export function PhilippinesDisasterMap({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [mapAssetFailed, setMapAssetFailed] = useState(false);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -262,12 +264,35 @@ export function PhilippinesDisasterMap({
             className={`absolute inset-0 ${isDragging ? "" : "transition-transform duration-500 ease-out"}`}
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${pickMode ? 1 : zoom})`, transformOrigin: zoomOrigin() }}
           >
-            <img
-              src="/philippines-silhouette.svg"
-              alt="Silhouette map of the Philippine archipelago"
-              className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-              style={pickMode ? { filter: "brightness(1.3)" } : undefined}
-            />
+            {mapAssetFailed ? (
+              <svg
+                viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+                role="img"
+                aria-label="Silhouette map of the Philippine archipelago"
+                className="pointer-events-none absolute inset-0 h-full w-full"
+                style={pickMode ? { filter: "brightness(1.3)" } : undefined}
+              >
+                <g fill="#526271" stroke="#788896" strokeWidth="2" strokeLinejoin="round">
+                  <path d="M414 42 430 64 425 95 442 122 436 151 454 184 448 211 468 241 463 272 480 303 476 335 493 367 489 399 505 431 496 464 503 492 486 520 478 551 458 574 438 602 415 625 391 630 368 620 348 605 332 582 317 565 311 537 297 514 289 485 280 455 286 424 281 394 289 365 286 335 299 306 303 276 319 251 326 222 344 200 347 173 362 151 364 124 382 103 388 76 404 59Z" />
+                  <path d="M215 802 228 810 230 830 221 848 215 873 202 898 195 927 184 954 171 980 158 1005 147 1024 132 1020 131 997 144 973 151 947 164 920 174 893 184 865 195 838Z" />
+                  <path d="M332 725 354 714 377 719 390 734 379 751 357 758 338 750Z" />
+                  <path d="M392 754 414 744 432 756 430 778 414 794 397 785Z" />
+                  <path d="M454 766 467 772 474 793 471 823 463 846 453 827 451 800Z" />
+                  <path d="M480 813 501 809 520 819 521 834 501 842 485 834Z" />
+                  <path d="M535 741 554 729 571 741 578 763 568 786 549 795 537 779Z" />
+                  <path d="M421 1000 449 984 476 990 500 1007 523 1001 549 1014 572 1006 597 1017 619 1009 647 1024 674 1018 700 1037 727 1044 745 1064 738 1091 750 1115 739 1142 720 1160 701 1184 675 1197 652 1225 626 1238 597 1224 571 1230 547 1214 523 1221 496 1206 475 1186 451 1181 434 1158 416 1138 408 1112 414 1083 404 1059Z" />
+                  <path d="M365 1164 381 1158 396 1171 391 1190 373 1198 359 1185Z" />
+                </g>
+              </svg>
+            ) : (
+              <img
+                src={MAP_IMAGE_URL}
+                alt="Silhouette map of the Philippine archipelago"
+                onError={() => setMapAssetFailed(true)}
+                className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                style={pickMode ? { filter: "brightness(1.3)" } : undefined}
+              />
+            )}
           {pickMode && onPickCoordinates && (
             <button
               type="button"

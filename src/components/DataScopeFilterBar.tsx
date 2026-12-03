@@ -30,7 +30,7 @@ export function DataScopeFilterBar({
       : "";
 
   return (
-    <section aria-label="Data scope and domain filters" className="rounded-2xl border border-slate-600/60 bg-[#1E293B] p-4 text-white shadow-sm">
+    <section aria-label="Data scope and domain filters" data-contrast-surface="dark" className="rounded-2xl border border-slate-600/60 bg-[#1E293B] p-4 text-white shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -65,11 +65,11 @@ export function DataScopeFilterBar({
             <select
               value={selectedDisasterId}
               onChange={(event) => onDisasterChange(event.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold !text-slate-950 disabled:!text-slate-900 disabled:opacity-90"
+              className="scope-select mt-1.5 w-full rounded-lg border border-slate-500 px-3 py-2.5 text-sm font-semibold"
             >
-              <option className="bg-white !text-slate-950" value="">Select a disaster / calamity</option>
+              <option value="">Select a disaster / calamity</option>
               {[...disasters].sort((first, second) => first.title.localeCompare(second.title)).map((disaster) => (
-                <option className="bg-white !text-slate-950" key={disaster.id} value={disaster.id}>{disaster.title} · {disaster.cityMunicipality}, {disaster.province}</option>
+                <option key={disaster.id} value={disaster.id}>{disaster.title} · {disaster.cityMunicipality}, {disaster.province}</option>
               ))}
             </select>
           </label>
@@ -79,14 +79,14 @@ export function DataScopeFilterBar({
               value={selectedLocation}
               disabled={!selectedDisaster}
               onChange={(event) => onLocationChange(event.target.value as ScopeLocation)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold !text-slate-950 disabled:!text-slate-900 disabled:opacity-90"
+              className="scope-select mt-1.5 w-full rounded-lg border border-slate-500 px-3 py-2.5 text-sm font-semibold"
             >
-              <option className="bg-white !text-slate-950" value="all">All locations in selected calamity</option>
+              <option value="all">All locations in selected calamity</option>
               {selectedDisaster && (
                 <>
-                  <option className="bg-white !text-slate-950" value="city">{selectedDisaster.cityMunicipality}, {selectedDisaster.province}</option>
+                  <option value="city">{selectedDisaster.cityMunicipality}, {selectedDisaster.province}</option>
                   {[...new Set(selectedDisaster.barangaysAffected)].sort((first, second) => first.localeCompare(second)).map((barangay) => (
-                    <option className="bg-white !text-slate-950" key={barangay} value={`barangay:${barangay}`}>Brgy. {barangay}</option>
+                    <option key={barangay} value={`barangay:${barangay}`}>Brgy. {barangay}</option>
                   ))}
                 </>
               )}
