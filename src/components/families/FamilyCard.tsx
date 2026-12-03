@@ -20,6 +20,13 @@ const URGENCY_TONE: Record<UrgencyLevel, "alert" | "signal" | "moderate" | "veri
   "Low Priority": "verified",
 };
 
+const URGENCY_BADGE_STYLE: Record<UrgencyLevel, string> = {
+  "Very High Priority": "!border-red-300 !bg-red-100 !text-red-900 font-bold",
+  "High Priority": "!border-orange-300 !bg-orange-100 !text-orange-900 font-bold",
+  "Moderate Priority": "!border-amber-300 !bg-amber-100 !text-amber-900 font-bold",
+  "Low Priority": "!border-emerald-300 !bg-emerald-100 !text-emerald-900 font-bold",
+};
+
 const DELIVERY_STAMP = {
   delivered: { label: "Delivered", tone: "verified" },
   claimed_verified: { label: "Claimed & Verified", tone: "verified" },
@@ -59,7 +66,7 @@ export function FamilyCard({ family }: { family: Family }) {
               ? <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Eligible for relief</span>
               : family.verificationStatus === "rejected"
                 ? <span className="rounded-full bg-alert-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-alert-700">Verification rejected</span>
-                : <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Inspection pending</span>}
+                : <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[9px] !font-semibold uppercase tracking-wide !text-amber-950">Inspection pending</span>}
           </div>
           <div className="mt-1 space-y-1 text-[11px] text-khaki-600">
             <div className="flex items-start gap-1">
@@ -84,7 +91,7 @@ export function FamilyCard({ family }: { family: Family }) {
               level={family.latestNeedsAssessment.priorityLevel}
             />
           ) : (
-            <Badge tone={URGENCY_TONE[urgency]}>{formatUrgencyLabel(urgency)}</Badge>
+            <Badge tone={URGENCY_TONE[urgency]} className={URGENCY_BADGE_STYLE[urgency]}>{formatUrgencyLabel(urgency)}</Badge>
           )}
         </div>
       </div>
@@ -157,7 +164,11 @@ export function FamilyCard({ family }: { family: Family }) {
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-2">
-        <StampBadge label={stamp.label} tone={stamp.tone} />
+        <StampBadge
+          label={stamp.label}
+          tone={stamp.tone}
+          className={stamp.tone === "pending" ? "!border-amber-300 !bg-amber-100 !font-semibold !text-amber-950" : ""}
+        />
         <span className="text-[10px] font-medium text-khaki-600">
           {family.verificationStatus === "verified" ? "Allocated by response team" : "Awaiting inspection"}
         </span>

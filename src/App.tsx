@@ -23,6 +23,7 @@ import { useAuth } from "./context/AuthContext";
 import { SupportChatbotWidget } from "./components/SupportChatbotWidget";
 import { SystemGovernanceProvider } from "./context/SystemGovernanceContext";
 import SystemAdminPage from "./pages/SystemAdminPage";
+import { DemoDisclaimerModal } from "./components/DemoDisclaimerModal";
 
 function RegisteredHouseholdHelpRoute() {
   const { user } = useAuth();
@@ -53,6 +54,7 @@ export default function App() {
           <HelpRequestProvider>
           <PayoutApprovalProvider>
         <div className={`${rootTheme} flex min-h-screen flex-col`}>
+          <DemoDisclaimerModal />
           <Navbar />
           <main className="flex-1">
             <Routes>

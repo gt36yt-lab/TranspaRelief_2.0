@@ -396,49 +396,49 @@ html, body, #root {
   background-color: #0F172A !important;
 }
 
-.theme-operational [class~="border-paper-200"],
-.theme-operational [class~="border-paper-300"],
-.theme-operational [class~="border-paper-400"],
-.theme-operational [class~="border-white/10"],
-.theme-operational [class~="border-white/15"],
-.theme-operational [class~="border-white/20"] {
+.theme-operational main [class~="border-paper-200"],
+.theme-operational main [class~="border-paper-300"],
+.theme-operational main [class~="border-paper-400"],
+.theme-operational main [class~="border-white/10"],
+.theme-operational main [class~="border-white/15"],
+.theme-operational main [class~="border-white/20"] {
   border-color: #E4DDD0 !important;
 }
 
-.theme-operational [class~="text-ink-950"],
-.theme-operational [class~="text-ink-900"],
-.theme-operational [class~="text-ink-800"],
-.theme-operational [class~="text-ink-700"] {
+.theme-operational main [class~="text-ink-950"],
+.theme-operational main [class~="text-ink-900"],
+.theme-operational main [class~="text-ink-800"],
+.theme-operational main [class~="text-ink-700"] {
   color: #0F172A !important;
 }
 
-.theme-operational [class~="text-khaki-700"],
-.theme-operational [class~="text-khaki-800"],
-.theme-operational [class~="text-stone-700"],
-.theme-operational [class~="text-stone-800"],
-.theme-operational [class~="text-slate-700"] {
+.theme-operational main [class~="text-khaki-700"],
+.theme-operational main [class~="text-khaki-800"],
+.theme-operational main [class~="text-stone-700"],
+.theme-operational main [class~="text-stone-800"],
+.theme-operational main [class~="text-slate-700"] {
   color: #4A453E !important;
 }
 
-.theme-operational [class~="text-khaki-600"],
-.theme-operational [class~="text-khaki-500"],
-.theme-operational [class~="text-slate-400"],
-.theme-operational [class~="text-slate-500"],
-.theme-operational [class~="text-stone-500"],
-.theme-operational [class~="text-stone-600"],
-.theme-operational [class~="text-paper-300"],
-.theme-operational [class~="text-paper-400"] {
+.theme-operational main [class~="text-khaki-600"],
+.theme-operational main [class~="text-khaki-500"],
+.theme-operational main [class~="text-slate-400"],
+.theme-operational main [class~="text-slate-500"],
+.theme-operational main [class~="text-stone-500"],
+.theme-operational main [class~="text-stone-600"],
+.theme-operational main [class~="text-paper-300"],
+.theme-operational main [class~="text-paper-400"] {
   color: #78716C !important;
 }
 
-.theme-operational [class~="text-paper-200"],
-.theme-operational [class~="text-slate-100"],
-.theme-operational [class~="text-slate-200"],
-.theme-operational [class~="text-slate-300"] {
+.theme-operational main [class~="text-paper-200"],
+.theme-operational main [class~="text-slate-100"],
+.theme-operational main [class~="text-slate-200"],
+.theme-operational main [class~="text-slate-300"] {
   color: #4A453E !important;
 }
 
-.theme-operational [class~="text-paper-50"] {
+.theme-operational main [class~="text-paper-50"] {
   color: #FFFFFF !important;
 }
 

@@ -40,7 +40,7 @@ export function Navbar() {
     return `rounded-full px-2.5 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${
       isActive
         ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
-        : "text-paper-200/80 hover:bg-ink-800 hover:text-paper-50"
+        : "!text-slate-200 hover:bg-ink-800 hover:!text-white"
     }`;
   }
 
@@ -52,10 +52,10 @@ export function Navbar() {
             <Compass className="h-4.5 w-4.5 transition-transform duration-200 group-hover:rotate-12 group-hover:scale-110" strokeWidth={2.25} />
           </span>
           <span className="flex flex-col leading-tight">
-            <span className="font-display text-base font-bold tracking-tight text-paper-50">
+            <span className="font-display text-base !font-bold tracking-tight !text-white">
               TranspaRelief
             </span>
-            <span className="text-[10px] font-medium text-slate-300">
+            <span className="text-[10px] font-medium !text-slate-300">
               Philippine Disaster Watch &amp; Tracker
             </span>
           </span>
@@ -97,17 +97,17 @@ export function Navbar() {
             {user ? (
               <div className="flex items-center gap-2 whitespace-nowrap">
                 {user.role === "public" && (
-                  <span className="max-w-28 truncate text-xs text-slate-200" title={`${user.name}${user.email ? ` · ${user.email}` : ""}`}>
+                  <span className="max-w-28 truncate text-xs font-medium !text-slate-200" title={`${user.name}${user.email ? ` · ${user.email}` : ""}`}>
                     {user.name}
                   </span>
                 )}
                 {user.role === "family"
-                  ? <NavLink to="/help" className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:text-white">Registered Household</NavLink>
-                  : <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${user.role === "lgu" ? "border-amber-300/30 bg-amber-300/10 text-amber-300" : user.role === "public" ? "border-sky-300/30 bg-sky-300/10 text-sky-200" : "border-white/10 text-slate-200"}`}>{roleLabel}</span>}
+                  ? <NavLink to="/help" className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-xs !font-medium !text-slate-200 hover:!text-white">Registered Household</NavLink>
+                  : <span className={`rounded-full border px-2.5 py-1 text-xs !font-medium !text-slate-200 ${user.role === "lgu" ? "border-amber-300/30 bg-amber-300/10" : user.role === "public" ? "border-sky-300/30 bg-sky-300/10" : "border-white/10"}`}>{roleLabel}</span>}
                 <button
                   type="button"
                   onClick={signOut}
-                  className="text-xs font-medium text-slate-200 transition-colors hover:text-rose-300"
+                  className="text-xs !font-medium !text-slate-200 transition-colors hover:!text-white"
                 >
                   Sign out
                 </button>
@@ -115,7 +115,7 @@ export function Navbar() {
             ) : (
               <NavLink
                 to="/login"
-                className="whitespace-nowrap text-xs font-medium text-slate-300 transition-colors hover:text-white"
+                className="whitespace-nowrap text-xs !font-medium !text-slate-200 transition-colors hover:!text-white"
               >
                 Sign in
               </NavLink>
@@ -158,7 +158,7 @@ export function Navbar() {
                   `min-h-11 rounded-md px-3 py-2 text-sm font-medium ${
                     isActive
                       ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
-                      : "text-paper-200/80 hover:bg-ink-800"
+                      : "!text-slate-200 hover:bg-ink-800 hover:!text-white"
                   }`
                 }
               >
@@ -173,7 +173,7 @@ export function Navbar() {
                   `min-h-11 rounded-md px-3 py-2 text-sm font-medium ${
                     isActive
                       ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
-                      : "text-paper-200/80 hover:bg-ink-800"
+                      : "!text-slate-200 hover:bg-ink-800 hover:!text-white"
                   }`
                 }
               >
@@ -188,7 +188,7 @@ export function Navbar() {
                   `min-h-11 rounded-md px-3 py-2 text-sm font-medium ${
                     isActive
                       ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
-                      : "text-paper-200/80 hover:bg-ink-800"
+                      : "!text-slate-200 hover:bg-ink-800 hover:!text-white"
                   }`
                 }
               >
@@ -203,7 +203,7 @@ export function Navbar() {
                   `min-h-11 rounded-md px-3 py-2 text-sm font-medium ${
                     isActive
                       ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
-                      : "text-paper-200/80 hover:bg-ink-800"
+                      : "!text-slate-200 hover:bg-ink-800 hover:!text-white"
                   }`
                 }
               >
@@ -218,7 +218,7 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={() => { signOut(); closeMobileMenu(); }}
-                  className="whitespace-nowrap text-xs font-medium text-slate-200 transition-colors hover:text-rose-300"
+                  className="whitespace-nowrap text-xs !font-medium !text-slate-200 transition-colors hover:!text-white"
                 >
                   Sign out
                 </button>
@@ -226,7 +226,7 @@ export function Navbar() {
                 <NavLink
                   to="/login"
                   onClick={closeMobileMenu}
-                  className="whitespace-nowrap text-xs font-medium text-slate-300 transition-colors hover:text-white"
+                  className="whitespace-nowrap text-xs !font-medium !text-slate-200 transition-colors hover:!text-white"
                 >
                   Sign in
                 </NavLink>
@@ -244,10 +244,10 @@ export function Navbar() {
             </div>
           </div>
           {user?.role === "public"
-            ? <div className="mt-3 text-center"><p className="text-xs font-semibold text-slate-200">{user.name} <span className="text-sky-200">· Public User</span></p>{user.email && <p className="mt-0.5 text-[10px] text-slate-400">{user.email}</p>}</div>
+            ? <div className="mt-3 text-center"><p className="text-xs !font-medium !text-slate-200">{user.name} <span className="!text-slate-200">· Public User</span></p>{user.email && <p className="mt-0.5 text-[10px] !text-slate-300">{user.email}</p>}</div>
             : user?.role === "family"
-            ? <NavLink to="/help" onClick={closeMobileMenu} className="mx-auto mt-3 block w-fit rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-emerald-200 hover:text-white">Registered Household</NavLink>
-            : user && roleLabel && <p className={`mt-3 text-center text-[10px] font-semibold uppercase tracking-widest ${user.role === "lgu" ? "text-amber-300" : "text-orange-200"}`}>{roleLabel}</p>}
+            ? <NavLink to="/help" onClick={closeMobileMenu} className="mx-auto mt-3 block w-fit rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 text-[10px] !font-medium uppercase tracking-widest !text-slate-200 hover:!text-white">Registered Household</NavLink>
+            : user && roleLabel && <p className="mt-3 text-center text-[10px] !font-medium uppercase tracking-widest !text-slate-200">{roleLabel}</p>}
         </div>
       )}
     </header>

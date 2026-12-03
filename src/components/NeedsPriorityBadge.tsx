@@ -2,10 +2,10 @@ import type { NeedsPriorityLevel } from "../types";
 import { NEEDS_PRIORITY_LABELS } from "../lib/needsAssessment";
 
 const PRIORITY_STYLES: Record<NeedsPriorityLevel, string> = {
-  very_high: "border-red-700 bg-red-600 text-white",
-  high: "border-orange-700 bg-orange-600 text-white",
-  moderate: "border-amber-600 bg-amber-500 text-slate-950",
-  low: "border-emerald-700 bg-emerald-600 text-white",
+  very_high: "!border-red-300 !bg-red-100 !text-red-900 font-bold",
+  high: "!border-orange-300 !bg-orange-100 !text-orange-900 font-bold",
+  moderate: "!border-amber-300 !bg-amber-100 !text-amber-900 font-bold",
+  low: "!border-emerald-300 !bg-emerald-100 !text-emerald-900 font-bold",
 };
 
 export function NeedsPriorityBadge({
