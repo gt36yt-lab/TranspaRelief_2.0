@@ -8,6 +8,9 @@ import { formatPhilippineLocation } from "../data/philippineLocations";
 import { formatNumber, formatPhp } from "../lib/format";
 import type { AgencyType, DisasterReport } from "../types";
 import { notifyToast } from "../lib/toast";
+import { useDonations } from "../context/DonationContext";
+import { useFamilyRegistry } from "../context/FamilyRegistryContext";
+import { getDisasterTrackedFunding } from "../utils/wholeSystemAllocation";
 
 function formatTimestamp(value: string) {
   return new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
@@ -36,6 +39,8 @@ function exportSituationLog(report: DisasterReport) {
 export default function DisasterDetailPage() {
   const { disasterId } = useParams();
   const { disasters } = useDisasters();
+  const { donations } = useDonations();
+  const { families } = useFamilyRegistry();
   const [shareMessage, setShareMessage] = useState("");
   const [selectedAgency, setSelectedAgency] = useState<AgencyType | null>(null);
   const report = disasters.find((item) => item.id === disasterId);
@@ -43,6 +48,7 @@ export default function DisasterDetailPage() {
   if (!report) return <Navigate to="/" replace />;
 
   const selectedReport = report;
+  const trackedReliefPool = getDisasterTrackedFunding(report, donations, families);
   const active = selectedReport.status !== "Pending" && selectedReport.status !== "Rejected" && selectedReport.status !== "Closed";
   const localUrl = `${window.location.origin}/disaster/${encodeURIComponent(selectedReport.id)}`;
 
@@ -67,7 +73,7 @@ export default function DisasterDetailPage() {
   return (
     <main className="disaster-detail-page min-h-screen bg-[#0B121E] text-white">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white">
+        <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium !text-white hover:!text-amber-300">
           <ArrowLeft className="h-4 w-4" /> Back to Disaster Watch
         </Link>
 
@@ -130,6 +136,7 @@ export default function DisasterDetailPage() {
             ["Affected families", formatNumber(report.affectedFamiliesCount)],
             ["Estimated impact", formatPhp(report.estimatedImpactPhp)],
             ["LGU calamity fund", report.lguCalamityFundPhp === undefined ? "Not reported" : formatPhp(report.lguCalamityFundPhp)],
+            ["Tracked relief pool", formatPhp(trackedReliefPool)],
             ["Verified needs", report.totalVerifiedNeedPhp === undefined ? "Not reported" : formatPhp(report.totalVerifiedNeedPhp)],
             ["Barangays affected", formatNumber(report.barangaysAffected.length)],
             ["Last updated", formatTimestamp(report.lastUpdatedAt)],

@@ -1,6 +1,6 @@
-import type { NeedsAssessmentRatings, NeedsPriorityLevel } from "../types";
+import type { NeedsAssessmentRatings, NeedsPriorityLevel, UrgencyLevel } from "../types";
 
-export const NEEDS_PRIORITY_LABELS: Record<NeedsPriorityLevel, string> = {
+export const NEEDS_PRIORITY_LABELS: Record<NeedsPriorityLevel, UrgencyLevel> = {
   very_high: "Very High Priority",
   high: "High Priority",
   moderate: "Moderate Priority",

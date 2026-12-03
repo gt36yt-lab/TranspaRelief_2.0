@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { RELIEF_POOL_CATEGORIES, type DonorContributionStatus, type DonorContributionUpdate, type LedgerInflow } from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
+import { illustrativeDonations } from "../data/illustrativeDisasterRecords";
 
 const STORAGE_KEY = "transparelief.confirmed-donations";
 const DONOR_UPDATES_KEY = "transparelief.donor-contribution-updates";
@@ -16,16 +17,24 @@ interface DonationContextValue {
 const DonationContext = createContext<DonationContextValue | null>(null);
 
 function readStoredDonations(): LedgerInflow[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined") return illustrativeDonations;
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(value)
+    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
+    const storedDonations = Array.isArray(value)
       ? (value as LedgerInflow[]).map((donation) =>
         donation.donorPublic === false ? { ...donation, donorAlias: "Anonymous Donor" } : donation,
       )
       : [];
+    const storedIds = new Set(storedDonations.map((donation) => donation.id));
+    const storedHashes = new Set(storedDonations.map((donation) => donation.txHash));
+    return [
+      ...storedDonations,
+      ...illustrativeDonations.filter((donation) =>
+        !storedIds.has(donation.id) && !storedHashes.has(donation.txHash),
+      ),
+    ];
   } catch {
-    return [];
+    return illustrativeDonations;
   }
 }
 

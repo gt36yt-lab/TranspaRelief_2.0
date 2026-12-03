@@ -2,7 +2,7 @@ import { CheckCircle2, Clock, Truck } from "lucide-react";
 
 interface StampBadgeProps {
   label: string;
-  tone?: "verified" | "pending" | "transit";
+  tone?: "verified" | "pending" | "transit" | "illustrative";
   className?: string;
 }
 
@@ -24,6 +24,12 @@ const TONES = {
     text: "text-orange-200",
     background: "bg-orange-500/10",
     Icon: Truck,
+  },
+  illustrative: {
+    border: "border-emerald-700",
+    text: "text-emerald-900",
+    background: "bg-emerald-100",
+    Icon: CheckCircle2,
   },
 } as const;
 

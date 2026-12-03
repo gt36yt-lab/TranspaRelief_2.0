@@ -15,6 +15,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
   const isInflow = entry.type === "inflow";
   const isAutoAllocation = entry.type === "system_auto_allocation";
   const isOutflow = entry.type === "outflow";
+  const isIllustrative = entry.type !== "system_auto_allocation" && entry.isIllustrative === true;
   const { families } = useFamilyRegistry();
   const { disasters } = useDisasters();
   const linkedFamilyId = isInflow
@@ -91,6 +92,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
                   {destinationLabel}
                 </div>
                 <div className="mt-1 text-[10px] text-khaki-500">Funding source: Public Donor Pool</div>
+                {entry.isIllustrative && <div className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-amber-800">Illustrative sample transaction</div>}
               </>
             ) : (
               <>
@@ -102,6 +104,7 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
                 </div>
                 <div className="mt-1 max-w-md text-[10px] text-khaki-500">{outflowLocation}</div>
                 <div className="mt-1 text-[10px] text-khaki-500">Fulfilling agency: {entry.fulfillingAgency ? getReliefSourceLabel(entry.fulfillingAgency) : "Not recorded"}</div>
+                {entry.isIllustrative && <div className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-amber-800">Illustrative sample transaction</div>}
               </>
             )}
           </div>
@@ -141,6 +144,26 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
         </div>
       )}
 
+      {isOutflow && entry.lineItems && entry.lineItems.length > 0 && (
+        <div className="mt-3 rounded-lg border border-paper-200 bg-paper-50 p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-950">Itemized relief allocation</p>
+          <div className="mt-2 space-y-2">
+            {entry.lineItems.map((item, index) => (
+              <div key={`${item.label}-${index}`} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[10px]">
+                <span className="font-semibold text-ink-950">{item.quantity.toLocaleString("en-PH")} {item.unit} · {item.label}</span>
+                <span className="font-mono-num text-khaki-700">{item.quantity.toLocaleString("en-PH")} {item.unit} × {formatPhp(item.unitPricePhp)} / unit = <strong className="text-ink-950">{formatPhp(item.totalPhp)}</strong></span>
+              </div>
+            ))}
+          </div>
+          {entry.deliveryStatus && (
+            <p className="mt-2 text-[10px] font-semibold text-khaki-700">
+              Delivery status: {entry.deliveryStatus === "delivered" ? "Delivered" : "In transit"}
+              {entry.proofOfDeliveryHash && <span className="mt-1 block break-all font-mono font-normal">PoD receipt hash: {entry.proofOfDeliveryHash}</span>}
+            </p>
+          )}
+        </div>
+      )}
+
       {isOutflow && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-paper-200 pt-3 text-[11px] text-khaki-600">
           <span className="inline-flex items-center gap-1">
@@ -155,7 +178,11 @@ export function LedgerEntryRow({ entry }: { entry: LedgerEntry }) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-paper-200 pt-3">
         <div className="flex items-center gap-2">
-          <StampBadge label="Confirmed on Ledger" tone="verified" />
+          <StampBadge
+            label={isIllustrative ? "Illustrative sample" : "Confirmed on Ledger"}
+            tone={isIllustrative ? "illustrative" : "verified"}
+            className={isIllustrative ? "!border-emerald-700 !bg-emerald-100 !font-bold !text-emerald-900" : ""}
+          />
           <span className="font-mono text-[11px] tabular-nums text-khaki-500">{formatDate(entry.timestamp)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">

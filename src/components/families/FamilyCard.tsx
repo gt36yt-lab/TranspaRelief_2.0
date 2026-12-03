@@ -47,7 +47,9 @@ export function FamilyCard({ family }: { family: Family }) {
     cityMunicipality: family.cityMunicipality ?? LEGACY_FAMILY_LOCATION.cityMunicipality,
     barangay: family.barangay,
   });
-  const stamp = DELIVERY_STAMP[family.deliveryStatus];
+  const stamp = family.isIllustrative && family.deliveryStatus === "pending"
+    ? { label: "Verified & Queued", tone: "pending" as const }
+    : DELIVERY_STAMP[family.deliveryStatus];
   const latestClaim = reliefAllocations
     .filter((allocation) => allocation.familyId.toUpperCase() === family.id.toUpperCase() && allocation.status === "claimed_verified")
     .sort((first, second) => new Date(second.claimedAt ?? "").getTime() - new Date(first.claimedAt ?? "").getTime())[0];
@@ -60,6 +62,7 @@ export function FamilyCard({ family }: { family: Family }) {
             <span className="font-mono text-sm font-semibold text-ink-950">
               {family.alias}
             </span>
+            {family.isIllustrative && <StampBadge label="Illustrative sample" tone="illustrative" className="!rotate-0 !border-emerald-700 !bg-emerald-100 !font-bold !text-emerald-900" />}
             {family.identityStatus === "verified" && <span className="rounded-full bg-verified-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verified-700">Identity verified</span>}
             {family.identityStatus === "manual_review" && <span className="rounded-full bg-signal-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-signal-700">Manual review</span>}
             {family.verificationStatus === "verified"
@@ -77,6 +80,16 @@ export function FamilyCard({ family }: { family: Family }) {
               <Users className="h-3 w-3" />
               {family.members} members
             </div>
+            {(family.infantsToddlers > 0 || family.seniors > 0 || family.pwds > 0 || (family.pregnantOrLactatingMembers ?? 0) > 0) && (
+              <p className="pl-4 text-[10px] text-khaki-600">
+                {[
+                  family.infantsToddlers > 0 ? `${family.infantsToddlers} infant/toddler${family.infantsToddlers === 1 ? "" : "s"}` : "",
+                  family.seniors > 0 ? `${family.seniors} senior${family.seniors === 1 ? "" : "s"}` : "",
+                  family.pwds > 0 ? `${family.pwds} PWD${family.pwds === 1 ? "" : "s"}` : "",
+                  (family.pregnantOrLactatingMembers ?? 0) > 0 ? `${family.pregnantOrLactatingMembers} pregnant/lactating member${family.pregnantOrLactatingMembers === 1 ? "" : "s"}` : "",
+                ].filter(Boolean).join(" · ")}
+              </p>
+            )}
             {family.verificationStatus === "verified" && family.verifiedByAgency && (
               <div className="text-[9px] font-medium text-verified-700">
                 Eligibility verified by {family.verifiedByAgency}
@@ -173,6 +186,12 @@ export function FamilyCard({ family }: { family: Family }) {
           {family.verificationStatus === "verified" ? "Allocated by response team" : "Awaiting inspection"}
         </span>
       </div>
+      {family.proofOfDelivery && (
+        <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+          <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-900">Proof-of-delivery receipt hash · illustrative</p>
+          <p className="mt-1 break-all font-mono text-[9px] text-emerald-800">{family.proofOfDelivery.reference}</p>
+        </div>
+      )}
       {latestClaim && (
         <div className="mt-3 border-t border-paper-200 pt-3">
           <ReceiptProofViewer allocation={latestClaim} />

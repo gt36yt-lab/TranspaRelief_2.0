@@ -106,12 +106,21 @@ function readDisasters(): DisasterReport[] {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
     if (!Array.isArray(stored)) return initialDisasters;
-    return stored.filter(isDisasterReport).map((report) => {
+    const storedReports = stored.filter(isDisasterReport).map((report) => {
       const seedRecord = report.isSeedData
         ? initialDisasters.find((seed) => seed.id === report.id)
         : undefined;
+      const updatesLog = seedRecord
+        ? [
+            ...report.updatesLog,
+            ...seedRecord.updatesLog.filter((seedUpdate) =>
+              !report.updatesLog.some((update) => update.id === seedUpdate.id),
+            ),
+          ].sort((first, second) => first.timestamp.localeCompare(second.timestamp))
+        : report.updatesLog;
       return {
         ...report,
+        updatesLog,
         reportedByAgency: report.reportedByAgency ?? seedRecord?.reportedByAgency ?? "LGU",
         verifiedByAgencies: report.verifiedByAgencies ?? seedRecord?.verifiedByAgencies ?? [],
         severity: normalizeUrgencyValue(report.severity),
@@ -121,6 +130,11 @@ function readDisasters(): DisasterReport[] {
           : getCityCoordinates(report.cityMunicipality, report.province) ?? {}),
       };
     });
+    const storedIds = new Set(storedReports.map((report) => report.id));
+    return [
+      ...storedReports,
+      ...initialDisasters.filter((disaster) => !storedIds.has(disaster.id)),
+    ];
   } catch {
     return initialDisasters;
   }

@@ -12,6 +12,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { getReliefSourceLabel } from "../lib/agencies";
 import { AGENCY_TYPES, type AgencyType } from "../types";
 import { getDisasterTrackedFunding, getWholeSystemAllocationEntries } from "../utils/wholeSystemAllocation";
+import { illustrativeLedgerOutflows } from "../data/illustrativeDisasterRecords";
 
 type Filter = "all" | "inflow" | "outflow";
 const GENERAL_POOL_FILTER = "general_pool";
@@ -59,7 +60,7 @@ export default function LedgerPage() {
   const systemAutoAllocations = useMemo(() => getWholeSystemAllocationEntries(donations), [donations]);
   const sorted = useMemo(
     () =>
-      [...ledgerEntries, ...publicDonations, ...systemAutoAllocations].sort(
+      [...ledgerEntries, ...illustrativeLedgerOutflows, ...publicDonations, ...systemAutoAllocations].sort(
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
       ),
     [publicDonations, systemAutoAllocations],
@@ -84,6 +85,7 @@ export default function LedgerPage() {
     }
 
     if (!activeDisaster) return false;
+    if (entry.type === "outflow" && entry.disasterId === activeDisaster.id) return true;
     const normalizedTitle = activeDisaster.title.trim().toLocaleLowerCase("en");
     if (entry.type === "system_auto_allocation") {
       return entry.allocation.allocations.some((share) => share.disasterId === activeDisaster.id);
@@ -185,7 +187,7 @@ export default function LedgerPage() {
     .filter((family) => agencyFilter === "all" || family.verifiedByAgency === agencyFilter)
     .filter((family) => familyMatchesActiveCalamity(family.id) && familyMatchesSearch(family))
     .sort((first, second) => new Date(second.proofOfDelivery?.recordedAt ?? "").getTime() - new Date(first.proofOfDelivery?.recordedAt ?? "").getTime());
-  const allEntries = [...ledgerEntries, ...publicDonations, ...systemAutoAllocations];
+  const allEntries = [...ledgerEntries, ...illustrativeLedgerOutflows, ...publicDonations, ...systemAutoAllocations];
 
   const totalInflow = allEntries
     .filter((e) => e.type === "inflow")

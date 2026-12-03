@@ -17,6 +17,7 @@ import { calculateWeightedNeedsScore, getNeedsPriorityLevel, NEEDS_PRIORITY_LABE
 import { normalizeUrgencyValue } from "../lib/urgency";
 import { getIslandGroupForRegion, LEGACY_FAMILY_LOCATION, normalizeRegionLabel } from "../data/philippineLocations";
 import { useSystemGovernance } from "./SystemGovernanceContext";
+import { illustrativeFamilies } from "../data/illustrativeDisasterRecords";
 
 const STORAGE_KEY = "transparelief.family-registry";
 const QUEUE_KEY = "transparelief.offline-family-queue";
@@ -81,6 +82,7 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
     infantsToddlers: Math.max(0, Math.floor(family.infantsToddlers ?? 0)),
     seniors: Math.max(0, Math.floor(family.seniors ?? 0)),
     pwds: Math.max(0, Math.floor(family.pwds ?? 0)),
+    pregnantOrLactatingMembers: Math.min(members, Math.max(0, Math.floor(family.pregnantOrLactatingMembers ?? 0))),
     femaleMenstruatingAge: Math.max(0, Math.floor(family.femaleMenstruatingAge ?? 0)),
     barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
     islandGroup: family.islandGroup ?? getIslandGroupForRegion(region) ?? LEGACY_FAMILY_LOCATION.islandGroup,
@@ -95,14 +97,20 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
 }
 
 function readFamilies(): Family[] {
-  if (typeof window === "undefined") return initialFamilies.map((family) => withLegacyDefaults(family, "verified"));
+  const seedFamilies = [...initialFamilies, ...illustrativeFamilies]
+    .map((family) => withLegacyDefaults(family, "verified"));
+  if (typeof window === "undefined") return seedFamilies;
   try {
     const value = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
-    return Array.isArray(value)
-      ? (value as Family[]).map((family) => withLegacyDefaults(family, "unverified"))
-      : initialFamilies.map((family) => withLegacyDefaults(family, "verified"));
+    if (!Array.isArray(value)) return seedFamilies;
+    const storedFamilies = (value as Family[]).map((family) => withLegacyDefaults(family, "unverified"));
+    const storedIds = new Set(storedFamilies.map((family) => family.id.toUpperCase()));
+    return [
+      ...storedFamilies,
+      ...seedFamilies.filter((family) => !storedIds.has(family.id.toUpperCase())),
+    ];
   } catch {
-    return initialFamilies.map((family) => withLegacyDefaults(family, "verified"));
+    return seedFamilies;
   }
 }
 

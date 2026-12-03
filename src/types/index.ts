@@ -155,6 +155,7 @@ export interface Family {
   infantsToddlers: number;
   seniors: number;
   pwds: number;
+  pregnantOrLactatingMembers?: number;
   femaleMenstruatingAge: number;
   urgency: UrgencyLevel;
   needs: FamilyNeedItem[];
@@ -172,6 +173,7 @@ export interface Family {
   impactLocation?: ImpactLocation;
   latestNeedsAssessment?: NeedsAssessment;
   proofOfDelivery?: DeliveryProofOfDelivery;
+  isIllustrative?: boolean;
 }
 
 export type ReliefAllocationStatus = "ready_for_claiming" | "claimed_verified";
@@ -259,6 +261,7 @@ export interface LedgerInflow {
   familyId?: string;
   reliefPool?: ReliefPoolCategory;
   wholeSystemAllocation?: WholeSystemAllocation;
+  isIllustrative?: boolean;
 }
 
 export interface WholeSystemAllocationShare {
@@ -331,9 +334,14 @@ export interface LedgerOutflow {
   id: string;
   type: "outflow";
   txHash: string;
+  disasterId?: string;
   vendor: string;
   purpose: string;
   phpAmount: number;
+  lineItems?: LedgerOutflowItem[];
+  deliveryStatus?: "in_transit" | "delivered";
+  proofOfDeliveryHash?: string;
+  isIllustrative?: boolean;
   receiptImageNote: string;
   deliveryPhotoNote: string;
   barangaysServed: string[];
@@ -343,6 +351,14 @@ export interface LedgerOutflow {
   cityMunicipality?: string;
   fulfillingAgency?: AgencyType;
   timestamp: string; // ISO
+}
+
+export interface LedgerOutflowItem {
+  label: string;
+  quantity: number;
+  unit: string;
+  unitPricePhp: number;
+  totalPhp: number;
 }
 
 export type LedgerEntry = LedgerInflow | LedgerOutflow | LedgerSystemAutoAllocationEntry;

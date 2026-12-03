@@ -65,6 +65,11 @@ export interface EvacuationCenter {
   evacuees: number;
   capacity: number;
   open: boolean;
+  region?: string;
+  province?: string;
+  cityMunicipality?: string;
+  islandGroup?: "Luzon" | "Visayas" | "Mindanao";
+  isIllustrative?: boolean;
 }
 
 export interface WarehouseStockItem {
@@ -72,6 +77,8 @@ export interface WarehouseStockItem {
   name: string;
   quantity: number;
   unit: string;
+  region?: string;
+  isIllustrative?: boolean;
 }
 
 export interface FieldInventory {
@@ -182,14 +189,54 @@ const DEFAULT_INVENTORY: FieldInventory = {
     { id: "evac-amas", name: "Amas Elementary School", barangay: "Amas", evacuees: 118, capacity: 250, open: true },
     { id: "evac-poblacion", name: "Kidapawan City Gymnasium", barangay: "Poblacion", evacuees: 84, capacity: 180, open: true },
     { id: "evac-ginatilan", name: "Ginatilan Barangay Hall", barangay: "Ginatilan", evacuees: 0, capacity: 90, open: false },
+    { id: "evac-mayon-padang", name: "Padang Community Evacuation Center", barangay: "Bgy. 50 - Padang", evacuees: 86, capacity: 180, open: true, region: "Region V (Bicol Region)", province: "Albay", cityMunicipality: "Legazpi City", islandGroup: "Luzon", isIllustrative: true },
+    { id: "evac-tuguegarao-buntun", name: "Buntun Riverside Evacuation Center", barangay: "Buntun", evacuees: 124, capacity: 240, open: true, region: "Region II (Cagayan Valley)", province: "Cagayan", cityMunicipality: "Tuguegarao City", islandGroup: "Luzon", isIllustrative: true },
+    { id: "evac-marikina-nangka", name: "Nangka Elementary School", barangay: "Nangka", evacuees: 143, capacity: 300, open: true, region: "NCR (National Capital Region)", province: "Metro Manila", cityMunicipality: "Marikina City", islandGroup: "Luzon", isIllustrative: true },
+    { id: "evac-tacloban-70", name: "Barangay 70 Multi-Purpose Hall", barangay: "Barangay 70", evacuees: 98, capacity: 220, open: true, region: "Region VIII (Eastern Visayas)", province: "Leyte", cityMunicipality: "Tacloban City", islandGroup: "Visayas", isIllustrative: true },
+    { id: "evac-tagbilaran-bool", name: "Bool Barangay Evacuation School", barangay: "Bool", evacuees: 67, capacity: 150, open: true, region: "Region VII (Central Visayas)", province: "Bohol", cityMunicipality: "Tagbilaran City", islandGroup: "Visayas", isIllustrative: true },
+    { id: "evac-cebu-mambaling", name: "Mambaling Community Center", barangay: "Mambaling", evacuees: 54, capacity: 130, open: false, region: "Region VII (Central Visayas)", province: "Cebu", cityMunicipality: "Cebu City", islandGroup: "Visayas", isIllustrative: true },
+    { id: "evac-davao-agdao", name: "Agdao District Relief Center", barangay: "Agdao", evacuees: 112, capacity: 260, open: true, region: "Region XI (Davao Region)", province: "Davao del Sur", cityMunicipality: "Davao City", islandGroup: "Mindanao", isIllustrative: true },
+    { id: "evac-midsayap-anonang", name: "Anonang Covered Court", barangay: "Anonang", evacuees: 73, capacity: 160, open: true, region: "Region XII (SOCCSKSARGEN)", province: "Cotabato", cityMunicipality: "Midsayap", islandGroup: "Mindanao", isIllustrative: true },
   ],
   stock: [
     { id: "ffp", name: "Family Food Packs (FFPs)", quantity: 420, unit: "packs" },
     { id: "hygiene", name: "Hygiene & Sleep Kits", quantity: 280, unit: "kits" },
     { id: "shelter", name: "Emergency Shelter Kits", quantity: 96, unit: "kits" },
     { id: "water", name: "Water Purification Tablets", quantity: 1800, unit: "tablets" },
+    { id: "regional-luzon-food", name: "Emergency Family Food Packs", quantity: 610, unit: "packs", region: "Luzon · Bicol / Cagayan / NCR", isIllustrative: true },
+    { id: "regional-visayas-food", name: "Emergency Family Food Packs", quantity: 430, unit: "packs", region: "Visayas · Eastern / Central Visayas", isIllustrative: true },
+    { id: "regional-mindanao-food", name: "Emergency Family Food Packs", quantity: 540, unit: "packs", region: "Mindanao · Davao / SOCCSKSARGEN", isIllustrative: true },
+    { id: "regional-luzon-water", name: "Water Purification Kits", quantity: 920, unit: "kits", region: "Luzon · Bicol / Cagayan / NCR", isIllustrative: true },
+    { id: "regional-visayas-hygiene", name: "Hygiene & Infant Care Kits", quantity: 315, unit: "kits", region: "Visayas · Eastern / Central Visayas", isIllustrative: true },
+    { id: "regional-mindanao-shelter", name: "Tarpaulin Shelter Kits", quantity: 225, unit: "kits", region: "Mindanao · Davao / SOCCSKSARGEN", isIllustrative: true },
   ],
 };
+
+const ILLUSTRATIVE_AUDIT_RECORDS: Omit<GovernanceAuditEntry, "previousHash" | "hash">[] = [
+  { id: "seed-audit-luzon-001", timestamp: "2026-11-29T02:20:00.000Z", actor: "Illustrative LGU Desk", agency: "LGU · Luzon", actionType: "Household needs review · illustrative", targetId: "DIS-2026-002 · Region V", before: "Field assessment pending", after: "Illustrative assessment cohort reviewed; no live beneficiary data." },
+  { id: "seed-audit-luzon-002", timestamp: "2026-11-29T03:45:00.000Z", actor: "Illustrative CDRRMO Desk", agency: "CDRRMO · Luzon", actionType: "Evacuation headcount sync · illustrative", targetId: "DIS-2026-004 · Region II", before: "Previous sample count: 108", after: "Illustrative sample count: 124 evacuees; center capacity 240." },
+  { id: "seed-audit-visayas-001", timestamp: "2026-11-29T05:10:00.000Z", actor: "Illustrative DSWD Desk", agency: "DSWD · Visayas", actionType: "Relief delivery verification · illustrative", targetId: "DIS-2026-003 · Region VIII", before: "Dispatch manifest recorded", after: "Illustrative food and shelter delivery receipt linked to sample transaction." },
+  { id: "seed-audit-visayas-002", timestamp: "2026-11-29T06:35:00.000Z", actor: "Illustrative LGU Desk", agency: "LGU · Visayas", actionType: "Warehouse stock reconciliation · illustrative", targetId: "DIS-2026-005 · Region VII", before: "Sample stock count submitted", after: "Illustrative hygiene and water kit count reconciled for prototype display." },
+  { id: "seed-audit-mindanao-001", timestamp: "2026-11-29T08:00:00.000Z", actor: "Illustrative CDRRMO Desk", agency: "CDRRMO · Mindanao", actionType: "Household request flagged · illustrative", targetId: "DIS-2026-006 · Region XI", before: "Water ration request within review queue", after: "Illustrative quantity flag routed for field review; no live disbursement." },
+  { id: "seed-audit-mindanao-002", timestamp: "2026-11-29T09:25:00.000Z", actor: "Illustrative DSWD Desk", agency: "DSWD · Mindanao", actionType: "Relief allocation reconciliation · illustrative", targetId: "DIS-2026-010 · Region XII", before: "Sample campaign pool recorded", after: "Illustrative allocation and proof-of-delivery references reconciled." },
+];
+
+function mergeById<T extends { id: string }>(defaults: T[], stored: unknown): T[] {
+  const saved = Array.isArray(stored)
+    ? stored.filter((item): item is T =>
+        typeof item === "object" && item !== null && typeof (item as { id?: unknown }).id === "string",
+      )
+    : [];
+  const savedIds = new Set(saved.map((item) => item.id));
+  return [...saved, ...defaults.filter((item) => !savedIds.has(item.id))];
+}
+
+function mergeFieldInventory(stored: Partial<FieldInventory>): FieldInventory {
+  return {
+    centers: mergeById(DEFAULT_INVENTORY.centers, stored.centers),
+    stock: mergeById(DEFAULT_INVENTORY.stock, stored.stock),
+  };
+}
 
 function readStorage<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -243,10 +290,9 @@ export function SystemGovernanceProvider({ children }: { children: ReactNode }) 
     ...DEFAULT_TREASURY_SETTINGS,
     ...readStorage<Partial<TreasurySettings>>(STORAGE.treasury, {}),
   }));
-  const [inventory, setInventory] = useState<FieldInventory>(() => ({
-    ...DEFAULT_INVENTORY,
-    ...readStorage<Partial<FieldInventory>>(STORAGE.inventory, {}),
-  }));
+  const [inventory, setInventory] = useState<FieldInventory>(() =>
+    mergeFieldInventory(readStorage<Partial<FieldInventory>>(STORAGE.inventory, {})),
+  );
   const [simulatedOffline, setSimulatedOfflineState] = useState<boolean>(() => readStorage(STORAGE.offlineMode, false));
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [offlineQueue, setOfflineQueue] = useState<OfflineFieldOperation[]>(() => readStorage(STORAGE.offlineQueue, []));
@@ -286,6 +332,29 @@ export function SystemGovernanceProvider({ children }: { children: ReactNode }) 
     auditQueue.current = result.catch(() => undefined);
     return result;
   }, [user]);
+
+  useEffect(() => {
+    const seedTask = auditQueue.current.then(async () => {
+      const current = readStorage<GovernanceAuditEntry[]>(STORAGE.audit, []);
+      const existingIds = new Set(current.map((entry) => entry.id));
+      const missingRecords = ILLUSTRATIVE_AUDIT_RECORDS.filter((record) => !existingIds.has(record.id));
+      if (missingRecords.length === 0) return;
+      const next = [...current];
+      for (const record of missingRecords) {
+        const payload = {
+          ...record,
+          previousHash: next[next.length - 1]?.hash ?? "GENESIS",
+        };
+        next.push({ ...payload, hash: await hashAuditPayload(payload) });
+      }
+      writeLocalStorageJson(STORAGE.audit, next);
+      setAuditEntries(next);
+      window.dispatchEvent(new Event(AUDIT_EVENT));
+    });
+    auditQueue.current = seedTask.catch((error: unknown) => {
+      console.error("Could not add illustrative records to the audit log.", error);
+    });
+  }, []);
 
   useEffect(() => {
     const refreshAudit = () => setAuditEntries(readStorage(STORAGE.audit, []));

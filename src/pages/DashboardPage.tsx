@@ -10,10 +10,13 @@ import { NeedsInventory } from "../components/dashboard/NeedsInventory";
 import { ResponsePulse } from "../components/dashboard/ResponsePulse";
 import { useDisasters } from "../context/DisasterContext";
 import { useSystemGovernance } from "../context/SystemGovernanceContext";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatPhp } from "../lib/format";
 import { URGENCY_LEVELS } from "../lib/urgency";
 import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippineLocations";
 import { AGENCY_TYPES, type AgencyType, type DisasterReport, type DisasterStatus, type DisasterType, type IslandGroup, type UrgencyLevel } from "../types";
+import { useDonations } from "../context/DonationContext";
+import { useFamilyRegistry } from "../context/FamilyRegistryContext";
+import { getDisasterTrackedFunding } from "../utils/wholeSystemAllocation";
 
 type StatusFilter = "all" | DisasterStatus | "State of Calamity";
 type DateFilter = "all" | "24h" | "7d" | "30d";
@@ -93,6 +96,8 @@ function belongsToIslandGroup(report: DisasterReport, group: IslandGroup): boole
 export default function DashboardPage() {
   const { disasters } = useDisasters();
   const { inventory } = useSystemGovernance();
+  const { donations } = useDonations();
+  const { families } = useFamilyRegistry();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialAgency = searchParams.get("agency");
   const [query, setQuery] = useState("");
@@ -273,14 +278,15 @@ export default function DashboardPage() {
                 const occupancy = center.capacity > 0 ? Math.min(100, Math.round(center.evacuees / center.capacity * 100)) : 0;
                 return <article key={center.id} className="rounded-xl border border-white/10 bg-[#162033] p-3">
                   <div className="flex items-start justify-between gap-2"><h3 className="text-xs font-semibold text-white">{center.name}</h3><span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${center.open ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200" : "border-slate-400/30 bg-slate-500/15 text-slate-300"}`}>{center.open ? "Open" : "Closed"}</span></div>
-                  <p className="mt-1 text-[10px] text-slate-300">Brgy. {center.barangay} · {center.evacuees} / {center.capacity} evacuees</p>
+                  <p className="mt-1 text-[10px] text-slate-300">Brgy. {center.barangay}{center.cityMunicipality && center.province ? ` · ${center.cityMunicipality}, ${center.province}` : ""} · {center.evacuees} / {center.capacity} evacuees</p>
+                  {center.region && <p className="mt-1 text-[9px] text-slate-400">{center.region}{center.islandGroup ? ` · ${center.islandGroup}` : ""}{center.isIllustrative ? " · Illustrative sample" : ""}</p>}
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${occupancy}%` }} /></div>
                 </article>;
               })}
             </div>
             <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-[#162033]">
               {inventory.stock.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <span className="text-[11px] text-slate-200">{item.name}</span>
+                <span className="text-[11px] text-slate-200">{item.name}{item.region ? <span className="mt-0.5 block text-[9px] text-slate-400">{item.region}{item.isIllustrative ? " · Illustrative sample" : ""}</span> : ""}</span>
                 <span className="shrink-0 font-mono text-xs font-bold text-white">{item.quantity.toLocaleString()} {item.unit}</span>
               </div>)}
             </div>
@@ -363,20 +369,21 @@ export default function DashboardPage() {
                 const latestSituationUpdate = [...report.updatesLog]
                   .reverse()
                   .find((entry) => entry.changedFields.includes("situation update"));
+                const trackedReliefPool = getDisasterTrackedFunding(report, donations, families);
                 return (
                   <Link
                     key={report.id}
                     to={`/disaster/${encodeURIComponent(report.id)}`}
                     onClick={() => selectDisaster(report)}
-                    className={`block rounded-xl border bg-white p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,0.10)] ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-slate-200 hover:border-orange-300/60"}`}
+                    className={`block rounded-xl border bg-[#111B2B] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,0.10)] ${selectedDisaster?.id === report.id ? "border-orange-300 ring-1 ring-orange-300/30" : "border-white/10 hover:border-orange-300/60"}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-mono text-[9px] uppercase tracking-widest text-slate-400">{report.id} · {report.islandGroup} · {report.disasterType}</p>
-                        <h3 className="mt-1 font-display text-lg font-bold text-white">{report.title}</h3>
+                        <h3 className="mt-1 font-display text-lg font-bold !text-white">{report.title}</h3>
                         <p className="mt-1 text-xs text-slate-300">{report.cityMunicipality}, {report.province} · {report.region}</p>
                       </div>
-                      <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[9px] font-semibold text-slate-200">
+                      <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-[9px] font-semibold text-slate-800">
                         {report.status === "Pending" ? "Pending verification" : report.status === "Rejected" ? "Rejected" : "Verified"}
                       </span>
                     </div>
@@ -386,20 +393,25 @@ export default function DashboardPage() {
                         {report.status === "Active Response" && <Radio aria-hidden="true" className="h-3 w-3 animate-pulse-dot" />}
                         {report.status}
                       </span>
-                      {report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && <span className="inline-flex items-center gap-1 rounded-full border border-alert-500/30 bg-alert-500/10 px-2.5 py-1 text-[9px] font-semibold text-alert-700"><Siren aria-hidden="true" className="h-3 w-3 animate-pulse-dot" />State of Calamity</span>}
+                      {report.stateOfCalamity && report.status !== "Pending" && report.status !== "Rejected" && <span className="inline-flex items-center gap-1 rounded-full border border-red-400/50 bg-red-500/20 px-2.5 py-1 text-[9px] font-semibold !text-red-200"><Siren aria-hidden="true" className="h-3 w-3 animate-pulse-dot" />State of Calamity</span>}
                       {report.stateOfCalamity && report.status === "Pending" && <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-1 text-[9px] font-semibold text-signal-700">Declaration pending verification</span>}
-                      {report.isSeedData && <span className="rounded-full bg-paper-200 px-2.5 py-1 text-[9px] font-semibold text-khaki-600">Illustrative scenario</span>}
+                      {report.isSeedData && <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[9px] font-semibold text-amber-100">Illustrative scenario</span>}
                     </div>
-                    <p className="mt-2 text-[10px] text-slate-400">
+                    <p className="mt-2 text-[10px] text-slate-300">
                       Reported by {report.reportedByAgency ?? "LGU"}
                       {report.verifiedByAgencies?.length ? ` · Co-verified by ${report.verifiedByAgencies.join(", ")}` : ""}
                     </p>
-                    <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-300">{latestSituationUpdate?.summary ?? report.impactSummary}</p>
-                    <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-white/10 pt-3 text-[10px] text-slate-400">
+                    <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-200">{latestSituationUpdate?.summary ?? report.impactSummary}</p>
+                    <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-white/10 pt-3 text-[10px] text-slate-300">
                       <span><strong className="text-white">{report.barangaysAffected.length}</strong> barangays · {report.affectedFamiliesCount.toLocaleString("en-PH")} affected families</span>
                       <span>Last updated: {formatTimestamp(report.lastUpdatedAt)}</span>
                     </div>
-                    <p className="mt-1 truncate text-[9px] text-slate-500">{report.barangaysAffected.join(" · ")}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-300">
+                      <span>Estimated impact: <strong className="font-semibold !text-white">{formatPhp(report.estimatedImpactPhp)}</strong></span>
+                      <span>LGU calamity fund: <strong className="font-semibold !text-white">{report.lguCalamityFundPhp === undefined ? "Not reported" : formatPhp(report.lguCalamityFundPhp)}</strong></span>
+                      <span>Tracked relief pool: <strong className="font-semibold text-emerald-300">{formatPhp(trackedReliefPool)}</strong></span>
+                    </div>
+                    <p className="mt-1 truncate text-[9px] text-slate-400">{report.barangaysAffected.join(" · ")}</p>
                   </Link>
                 );
               })}

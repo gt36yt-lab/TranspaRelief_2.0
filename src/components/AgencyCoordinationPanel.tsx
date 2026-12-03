@@ -105,7 +105,7 @@ export function AgencyCoordinationPanel({
       </div>
 
       <details className="mt-4 border-t border-white/10 pt-3">
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-[10px] font-medium uppercase tracking-wide text-slate-300">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-[10px] font-semibold uppercase tracking-wider !text-white">
           <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-amber-300" />
           Coordinating System Participants
         </summary>

@@ -210,7 +210,7 @@ function FieldOperationsPanel() {
             return (
               <article key={center.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div><h4 className="text-sm font-semibold text-slate-900">{center.name}</h4><p className="mt-1 text-xs text-slate-600">Barangay {center.barangay}</p></div>
+                  <div><h4 className="text-sm font-semibold text-slate-900">{center.name}</h4><p className="mt-1 text-xs text-slate-600">Barangay {center.barangay}{center.cityMunicipality && center.province ? ` · ${center.cityMunicipality}, ${center.province}` : ""}</p>{center.region && <p className="mt-1 text-[10px] text-slate-500">{center.region}{center.islandGroup ? ` · ${center.islandGroup}` : ""}{center.isIllustrative ? " · Illustrative sample" : ""}</p>}</div>
                   <button type="button" onClick={() => void toggleCenter(center.id, !center.open)} className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${center.open ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-300 bg-slate-100 text-slate-700"}`}>{center.open ? "Open" : "Closed"}</button>
                 </div>
                 <div className="mt-3 flex items-end gap-2">
@@ -232,7 +232,7 @@ function FieldOperationsPanel() {
         <div className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
           {inventory.stock.map((item) => (
             <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <div><p className="text-xs font-semibold text-slate-900">{item.name}</p><p className="mt-0.5 font-mono text-xs text-slate-600">{item.quantity.toLocaleString()} {item.unit}</p></div>
+              <div><p className="text-xs font-semibold text-slate-900">{item.name}</p><p className="mt-0.5 font-mono text-xs text-slate-600">{item.quantity.toLocaleString()} {item.unit}{item.region ? ` · ${item.region}` : ""}{item.isIllustrative ? " · Illustrative sample" : ""}</p></div>
               <div className="flex items-center gap-2">
                 <button type="button" aria-label={`Reduce ${item.name} by 10`} onClick={() => void changeStock(item.id, -10)} className="rounded-lg border border-slate-300 p-2 text-slate-800 hover:bg-slate-100">−10</button>
                 <button type="button" aria-label={`Add 10 to ${item.name}`} onClick={() => void changeStock(item.id, 10)} className="rounded-lg border border-slate-300 p-2 text-slate-800 hover:bg-slate-100">+10</button>

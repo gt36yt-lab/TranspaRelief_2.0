@@ -295,20 +295,37 @@ const SEED_AGENCY_INVOLVEMENT: Record<string, { reportedByAgency: AgencyType; ve
 
 export const initialDisasters: DisasterReport[] = SEED_SCENARIOS.map((scenario) => {
   const lastUpdatedAt = new Date(Date.now() - scenario.lastUpdatedHoursAgo * 60 * 60 * 1000).toISOString();
-  const createdAt = new Date(new Date(lastUpdatedAt).getTime() - 2 * 60 * 60 * 1000).toISOString();
+  const createdAt = new Date(new Date(lastUpdatedAt).getTime() - 20 * 60 * 60 * 1000).toISOString();
+  const updates = [
+    {
+      agency: "LGU",
+      summary: `Illustrative ${scenario.cityMunicipality} field verification: barangay situation reports and household impact estimates were consolidated for ${scenario.title}.`,
+      hoursBeforeLastUpdate: 18,
+    },
+    {
+      agency: "CDRRMO",
+      summary: `Illustrative CDRRMO coordination update: evacuation readiness, access routes, and priority supply requirements were reviewed for ${scenario.barangaysAffected.slice(0, 2).join(" and ")}.`,
+      hoursBeforeLastUpdate: 9,
+    },
+    {
+      agency: "DSWD",
+      summary: `Illustrative DSWD update: household eligibility review and relief distribution planning continued across ${scenario.barangaysAffected.length} listed barangays.`,
+      hoursBeforeLastUpdate: 0,
+    },
+  ];
   return {
     ...scenario,
     ...SEED_AGENCY_INVOLVEMENT[scenario.id],
     supportingDocuments: [],
     createdAt,
     lastUpdatedAt,
-    updatesLog: [{
-      id: `${scenario.id}-seed`,
-      timestamp: lastUpdatedAt,
-      updatedBy: scenario.submittedByLgu,
-      summary: "Illustrative scenario record; not an official emergency alert.",
-      changedFields: ["status", "impactSummary"],
-    }],
+    updatesLog: updates.map((update, index) => ({
+      id: `${scenario.id}-seed-update-${index + 1}`,
+      timestamp: new Date(new Date(lastUpdatedAt).getTime() - update.hoursBeforeLastUpdate * 60 * 60 * 1000).toISOString(),
+      updatedBy: `${update.agency} coordination desk · illustrative`,
+      summary: update.summary,
+      changedFields: ["situation update", "illustrative field coordination"],
+    })),
     isSeedData: true,
   };
 });

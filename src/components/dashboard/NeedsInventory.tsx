@@ -97,14 +97,14 @@ export function NeedsInventory() {
                     return (
                       <tr
                         key={c.id}
-                        className={`border-b border-paper-200 last:border-0 ${
+                        className={`group border-b border-paper-200 last:border-0 ${
                           i % 2 === 1 ? "bg-paper-50" : "bg-paper-50/40"
                         } hover:bg-ink-800`}
                       >
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2.5">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-950/5 text-ink-800">
-                              <Icon className="h-4 w-4" />
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent bg-ink-950/5 text-ink-800 group-hover:border-white/15 group-hover:bg-white/10 group-hover:!text-sky-300">
+                              <Icon className="h-4 w-4 group-hover:!text-sky-300" />
                             </span>
                             <div>
                               <div className="font-medium text-ink-950">{c.name}</div>
