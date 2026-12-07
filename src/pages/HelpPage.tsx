@@ -226,10 +226,10 @@ export default function HelpPage() {
             </section>
           )}
           {signedInAsFamily && <BeneficiaryClaimPanel />}
-          {messageFamilyRecord && <FamilyMessageThread familyId={messageFamilyRecord.id} />}
+          {messageFamilyRecord && <div className="dark-surface-card"><FamilyMessageThread familyId={messageFamilyRecord.id} /></div>}
         </section>
 
-        <aside className="rounded-xl border border-paper-300 bg-paper-50 p-6 shadow-sm transition-all duration-200 hover:shadow-lg">
+        <aside className="dark-surface-card w-full max-w-full min-w-0 box-border rounded-xl border border-slate-700 bg-[#0F172A] p-6 shadow-sm transition-all duration-200 hover:shadow-lg">
           <div className="flex items-center gap-2 text-sm font-semibold text-white"><MessageCircle className="h-4 w-4 text-alert-500" /> Send a help request</div>
           <p className="mt-2 text-xs leading-relaxed text-slate-200">Your request receives a tracking ID and is saved in this browser for coordination with the relevant local LGU / DRRMO response team.</p>
           {submitted ? (
@@ -263,7 +263,7 @@ export default function HelpPage() {
                 </select>
                 <span className="mt-1.5 block text-xs font-normal leading-relaxed text-slate-300">{HELP_REQUEST_REASONS[requestType].description}</span>
               </label>
-              <label className="block text-xs font-medium text-slate-100">Message<span className="mt-1.5 block"><textarea required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened and where you are staying..." rows={5} className="w-full resize-none rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-signal-500" /></span></label>
+              <label className="block text-xs font-medium text-slate-100">Message<span className="mt-1.5 block"><textarea required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened and where you are staying..." rows={5} className="w-full resize-none rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-signal-500" style={{ backgroundColor: "#0f172a", color: "#ffffff", WebkitTextFillColor: "#ffffff", caretColor: "#fbbf24" }} /></span></label>
               <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C]">Submit request <ArrowRight className="h-4 w-4" /></button>
             </form>
           )}

@@ -332,7 +332,7 @@ export function SupportChatbotWidget() {
       {!isOpen && (
         <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3">
           {showTooltip && (
-            <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0B121E] shadow-lg">
+            <div className="hidden items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0B121E] shadow-lg sm:inline-flex">
               <span>Need Help?</span>
               <button
                 type="button"

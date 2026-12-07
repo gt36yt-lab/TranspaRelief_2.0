@@ -68,10 +68,10 @@ export default function App() {
           <HelpRequestProvider>
           <PayoutApprovalProvider>
           <FocusModeProvider>
-        <div className={`${rootTheme} flex min-h-screen flex-col`}>
+        <div className={`${rootTheme} box-border flex min-h-screen w-full max-w-full min-w-0 flex-col overflow-x-hidden`}>
           <DemoDisclaimerModal />
           <Navbar />
-          <main className="flex-1">
+          <main className="w-full max-w-full min-w-0 flex-1">
             <Routes>
               <Route path={HOME_PATH} element={<DashboardPage />} />
               <Route path="/families" element={<FamiliesPage />} />

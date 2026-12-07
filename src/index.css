@@ -478,6 +478,23 @@ html, body, #root {
   color: #0F172A !important;
 }
 
+.theme-operational main [data-contrast-surface="dark"] textarea {
+  border-color: #475569 !important;
+  background-color: #0F172A !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #FBBF24 !important;
+}
+
+.theme-operational main [data-contrast-surface="dark"] textarea:focus {
+  border-color: #FBBF24 !important;
+}
+
+.theme-operational main [data-contrast-surface="dark"] textarea::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1;
+}
+
 .theme-operational input::placeholder,
 .theme-operational textarea::placeholder {
   color: #78716C !important;
@@ -577,4 +594,63 @@ html, body, #root {
   #donation-receipt .receipt-actions {
     display: none !important;
   }
+}
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.dark-surface-card h1,
+.dark-surface-card h2,
+.dark-surface-card h3,
+.dark-surface-card h4 {
+  color: #ffffff !important;
+}
+
+.dark-surface-card p,
+.dark-surface-card label,
+.dark-surface-card span:not(.badge-pill) {
+  color: #e2e8f0 !important;
+}
+
+.dark-surface-card textarea,
+.dark-surface-card input {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #fbbf24 !important;
+}
+
+.dark-surface-card textarea::placeholder,
+.dark-surface-card input::placeholder {
+  color: #94a3b8 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
+}
+
+.dark-surface-card [data-contrast-text="muted"] {
+  color: #cbd5e1 !important;
+}
+
+.dark-surface-card [data-contrast-text="label"] {
+  color: #f1f5f9 !important;
+}
+
+.dark-surface-card [data-message-variant="family"] p,
+.dark-surface-card [data-message-variant="family"] [data-message-text="body"] {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.dark-surface-card [data-message-variant="family"] [data-message-text="sender"] {
+  color: #fcd34d !important;
+  -webkit-text-fill-color: #fcd34d !important;
+}
+
+.dark-surface-card [data-message-variant="agency"] p,
+.dark-surface-card [data-message-variant="agency"] span:not(.badge-pill) {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
 }

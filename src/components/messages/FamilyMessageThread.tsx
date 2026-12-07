@@ -36,35 +36,35 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-paper-300 bg-paper-50 p-5 shadow-sm transition-all duration-200 hover:shadow-lg sm:p-6">
+    <section data-contrast-surface="dark" className="dark-surface-card mt-6 w-full max-w-full min-w-0 box-border rounded-2xl border border-slate-700 bg-[#0F172A] p-5 shadow-sm transition-all duration-200 hover:shadow-lg sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <MessageCircle className="h-4 w-4 text-signal-600" />
-            <h2 className="font-display text-lg font-bold text-slate-950">Direct Message with LGU Response Team</h2>
+            <h2 className="font-display text-lg !text-white font-bold" style={{ color: "#ffffff" }}>Direct Message with Government / LGU Response Team</h2>
           </div>
-          <p className="mt-1 text-xs text-slate-700">Private family support thread for {familyId}. Replies appear here in real time on this browser.</p>
+          <p data-contrast-text="muted" className="mt-1 text-xs !text-slate-200" style={{ color: "#cbd5e1" }}>Private family support thread for {familyId}. Replies appear here in real time on this browser.</p>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">
           <ShieldCheck className="h-3 w-3" /> Family thread
         </span>
       </div>
 
-      <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-paper-200 bg-paper-100 p-3" aria-live="polite" aria-label="Family and LGU message history">
+      <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950/60 p-3" aria-live="polite" aria-label="Family and LGU message history">
         {threadMessages.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-600">No messages yet. Send a question about distribution, inspection coordination, or an urgent update.</p>
+          <p className="py-6 text-center text-xs !text-slate-200" style={{ color: "#e2e8f0" }}>No messages yet. Send a question about distribution, inspection coordination, or an urgent update.</p>
         ) : threadMessages.map((message) => {
           const isFamilyMessage = message.senderRole === "family";
           return (
-            <article key={message.id} className={`max-w-[88%] rounded-2xl border p-3 ${isFamilyMessage ? "ml-auto border-slate-700 bg-slate-900" : "mr-auto border-amber-300 bg-amber-50"}`}>
+            <article key={message.id} data-message-variant={isFamilyMessage ? "family" : "agency"} className={`max-w-[88%] rounded-2xl border p-3 ${isFamilyMessage ? "ml-auto border-slate-700 bg-slate-900" : "mr-auto border-amber-300 bg-amber-50"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`text-xs font-bold ${isFamilyMessage ? "!text-amber-300" : "!text-slate-950"}`}>{message.senderLabel}</span>
+                <span data-message-text="sender" className={`text-xs font-bold ${isFamilyMessage ? "!text-amber-300" : "!text-slate-950"}`}>{message.senderLabel}</span>
                 <span className={`flex items-center gap-2 text-xs ${isFamilyMessage ? "!text-slate-300" : "!text-slate-600"}`}>
                   {recipientRole && message.unreadFor.includes(recipientRole) && <span className="rounded-full bg-alert-500/10 px-2 py-0.5 font-semibold text-rose-300">Unread</span>}
                   {formatDate(message.sentAt)}
                 </span>
               </div>
-              <p className={`mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed ${isFamilyMessage ? "!text-white" : "!text-slate-900"}`}>{message.text}</p>
+              <p data-message-text="body" className={`mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed ${isFamilyMessage ? "!text-white" : "!text-slate-900"}`}>{message.text}</p>
             </article>
           );
         })}
@@ -73,7 +73,7 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
 
       {canSend ? (
         <form onSubmit={submitMessage} className="mt-4 space-y-2">
-          <label className="block text-xs font-medium text-slate-900">
+          <label data-contrast-text="label" className="block text-xs !text-slate-100 font-semibold" style={{ color: "#f1f5f9" }}>
             Send a message as Family #{familyId}
             <textarea
               required
@@ -82,19 +82,20 @@ export function FamilyMessageThread({ familyId }: { familyId: string }) {
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="Ask about relief distribution, inspection scheduling, or update your urgent needs…"
-              className="mt-1.5 w-full resize-y rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500"
+              className="mt-1.5 w-full resize-y rounded-lg !border !border-slate-600 !bg-slate-900 px-3 py-2 text-sm !text-white placeholder:!text-slate-400 caret-amber-400 focus:!border-amber-400"
+              style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff", backgroundColor: "#0f172a", caretColor: "#fbbf24" }}
             />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] text-slate-600">{text.length}/2000 characters</span>
-            <button type="submit" disabled={!text.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-orange-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+            <span data-contrast-text="muted" className="text-[10px] !text-slate-300" style={{ color: "#cbd5e1" }}>{text.length}/2000 characters</span>
+            <button type="submit" disabled={!text.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-orange-600 px-4 py-2 text-xs !text-white font-semibold transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50" style={{ color: "#ffffff" }}>
               Send to LGU <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           </div>
-          {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
+          {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
         </form>
       ) : (
-        <p className="mt-3 text-xs text-slate-600">Sign in to the matching family account to reply in this thread.</p>
+        <p className="mt-3 text-xs text-slate-200">Sign in to the matching family account to reply in this thread.</p>
       )}
     </section>
   );

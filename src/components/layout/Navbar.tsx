@@ -210,19 +210,19 @@ export function Navbar() {
   }
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-40 border-b border-ink-800 bg-ink-950/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <header ref={headerRef} className="sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-ink-800 bg-ink-950/95 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-7xl min-w-0 box-border items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         {isHomePage ? (
           <NavLink
             to="/"
-            className="group flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl border border-amber-400/45 bg-amber-400/15 px-3 py-1.5 shadow-[0_0_16px_rgba(251,191,36,0.12)] transition-colors"
+            className="group flex min-w-0 shrink items-center gap-2.5 rounded-xl border border-amber-400/45 bg-amber-400/15 px-3 py-1.5 shadow-[0_0_16px_rgba(251,191,36,0.12)] transition-colors"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-amber-300 text-amber-300">
               <Radar className="h-4.5 w-4.5 transition-transform duration-200 group-hover:scale-110" strokeWidth={2.25} />
             </span>
-            <span className="flex flex-col leading-tight">
+            <span className="flex min-w-0 flex-col leading-tight">
               <span className="font-display text-base !font-bold tracking-tight !text-white">TranspaRelief</span>
-              <span className="text-[10px] font-medium !text-slate-300">Philippine Disaster Watch &amp; Tracker</span>
+              <span className="hidden text-[10px] font-medium !text-slate-300 sm:block">Philippine Disaster Watch &amp; Tracker</span>
             </span>
           </NavLink>
         ) : (
@@ -230,7 +230,7 @@ export function Navbar() {
             to="/"
             aria-label="TranspaRelief homepage"
             title="TranspaRelief homepage"
-            className="group inline-flex h-10 shrink-0 items-center rounded-full border border-amber-400/50 bg-slate-900/90 text-amber-300 transition-colors hover:bg-slate-800"
+            className="group inline-flex h-10 min-w-0 shrink-0 items-center rounded-full border border-amber-400/50 bg-slate-900/90 text-amber-300 transition-colors hover:bg-slate-800"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
               <Radar aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
@@ -310,7 +310,7 @@ export function Navbar() {
 
         <button
           type="button"
-          className="min-h-11 min-w-11 rounded-md p-2 text-paper-100 xl:hidden"
+          className="min-h-11 min-w-11 shrink-0 rounded-md p-2 text-paper-100 xl:hidden"
           onClick={() => setMobileOpen((open) => !open)}
           aria-label="Toggle menu"
           aria-expanded={mobileOpen}
@@ -320,7 +320,7 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="animate-rise-in border-t border-ink-800 bg-[#0B121E] px-4 pb-4 pt-2 xl:hidden">
+        <div className="animate-rise-in box-border w-full max-w-full min-w-0 border-t border-ink-800 bg-[#0B121E] px-4 pb-4 pt-2 xl:hidden">
           <nav className="flex flex-col gap-1" aria-label="Primary navigation">
             {renderFocusExit(true)}
             {renderPrimaryLinks(true)}

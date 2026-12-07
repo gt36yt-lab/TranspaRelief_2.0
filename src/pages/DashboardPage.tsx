@@ -121,9 +121,9 @@ export default function DashboardPage() {
   }), [disasters, donations, families]);
 
   return (
-    <div className="min-h-screen bg-[#0B121E] text-white">
+    <div className="box-border min-h-screen w-full max-w-full min-w-0 overflow-x-hidden bg-[#0B121E] text-white">
       <header className="homepage-radar-glow border-b border-white/10">
-        <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9">
+        <div className="mx-auto w-full max-w-7xl min-w-0 box-border px-4 py-7 sm:px-6 sm:py-9">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-3xl">
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">National Disaster Watch</p>
@@ -138,12 +138,12 @@ export default function DashboardPage() {
               Agency access
             </Link>
           </div>
-          <section aria-label="National response snapshot" className="mt-6 grid grid-cols-2 gap-3">
+          <section aria-label="National response snapshot" className="mt-6 grid w-full max-w-full min-w-0 box-border grid-cols-2 gap-3">
             {[
               { label: "Active campaigns", value: formatNumber(nationalSnapshot.campaigns), Icon: AlertTriangle, tone: "text-red-200" },
               { label: "Families affected", value: formatNumber(nationalSnapshot.families), Icon: Users, tone: "text-sky-200" },
             ].map(({ label, value, Icon, tone }) => (
-              <article key={label} className="rounded-xl border border-white/10 bg-[#111B2B]/80 p-3 sm:p-4">
+              <article key={label} className="w-full max-w-full min-w-0 box-border rounded-xl border border-white/10 bg-[#111B2B]/80 p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">{label}</p>
                   <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${tone}`} />
@@ -155,7 +155,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl min-w-0 box-border space-y-8 overflow-x-hidden px-4 pt-6 pb-24 sm:px-6 sm:pt-8 sm:pb-16">
         {selectionDestination && (
           <p role="status" className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm font-medium text-amber-100">
             Select a disaster pin on the map to open its {selectionDestination === "disaster"
@@ -199,7 +199,7 @@ export default function DashboardPage() {
           </div>
 
           {visibleCampaignReports.length ? (
-            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            <div className="mt-4 grid w-full max-w-full min-w-0 box-border gap-3 lg:grid-cols-2">
               {visibleCampaignReports.map((report) => {
                 const funding = getDisasterTrackedFunding(report, donations, families);
                 const gap = Math.max(0, (report.totalVerifiedNeedPhp ?? report.estimatedImpactPhp) - funding);
@@ -208,18 +208,18 @@ export default function DashboardPage() {
                     key={report.id}
                     to={`/disaster/${encodeURIComponent(report.id)}`}
                     onClick={() => enterFocusMode(report.id)}
-                    className="rounded-2xl border border-white/10 bg-[#111B2B] p-4 transition-colors hover:border-amber-300/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+                    className="box-border w-full max-w-full min-w-0 rounded-2xl border border-white/10 bg-[#111B2B] p-4 sm:p-6 transition-colors hover:border-amber-300/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-mono text-[9px] uppercase tracking-widest text-slate-400">{report.id} · {islandGroup(report)}</p>
-                        <h3 className="mt-1 truncate font-display text-lg font-bold text-white">{report.title}</h3>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-slate-300">
+                        <h3 className="mt-1 break-words font-display text-lg font-bold text-white">{report.title}</h3>
+                        <p className="mt-1 flex flex-wrap items-center gap-1 break-words text-xs text-slate-300">
                           <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                           {report.cityMunicipality}, {report.province}
                         </p>
                       </div>
-                      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                      <span className={`max-w-full shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
                         report.severity === "Very High Priority" ? "border-red-300/40 bg-red-500/15 text-red-100"
                           : report.severity === "High Priority" ? "border-orange-300/40 bg-orange-500/15 text-orange-100"
                             : report.severity === "Moderate Priority" ? "border-amber-300/40 bg-amber-500/15 text-amber-100"
@@ -233,14 +233,14 @@ export default function DashboardPage() {
                       </span>
                       <span>{formatNumber(report.affectedFamiliesCount)} families affected</span>
                     </div>
-                    <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-3">
-                      <div>
+                    <div className="mt-4 grid w-full min-w-0 grid-cols-2 gap-3 border-t border-white/10 pt-3">
+                      <div className="min-w-0">
                         <p className="text-[9px] uppercase tracking-wide text-slate-400">Tracked relief pool</p>
-                        <p className="mt-1 font-mono text-sm font-bold text-white">{formatPhp(funding, { compact: true })}</p>
+                        <p className="mt-1 break-words font-mono text-sm font-bold text-white">{formatPhp(funding, { compact: true })}</p>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-[9px] uppercase tracking-wide text-amber-200">Funding gap</p>
-                        <p className="mt-1 font-mono text-sm font-bold text-amber-100">{formatPhp(gap, { compact: true })}</p>
+                        <p className="mt-1 break-words font-mono text-sm font-bold text-amber-100">{formatPhp(gap, { compact: true })}</p>
                       </div>
                     </div>
                     <p className="mt-3 text-right text-xs font-semibold text-amber-200">Open Disaster Watch →</p>
@@ -267,31 +267,31 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-700/70 bg-[#0F172A]/95">
+        <section className="box-border w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-slate-700/70 bg-[#0F172A]/95">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
             <button
               type="button"
               onClick={() => setShowCampaignCoverage((show) => !show)}
               aria-expanded={showCampaignCoverage}
               aria-controls="disaster-campaign-coverage"
-              className="flex min-h-11 items-center gap-3 text-left"
+              className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
             >
               {showCampaignCoverage ? <ChevronUp aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-300" /> : <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-300" />}
-              <span>
+              <span className="min-w-0 flex-1 break-words">
                 <span className="block text-sm font-bold text-white">Disaster Campaign Coverage</span>
                 <span className="mt-0.5 block text-xs text-slate-300">Regional and provincial campaign tags across Luzon, Visayas, and Mindanao</span>
               </span>
             </button>
-            <Link to="/donate" className="text-sm font-semibold text-amber-300 underline transition-colors hover:text-amber-200">Support a campaign →</Link>
+            <Link to="/donate" className="min-w-0 text-sm font-semibold text-amber-300 underline transition-colors hover:text-amber-200">Support a campaign →</Link>
           </div>
           {showCampaignCoverage && (
-            <div id="disaster-campaign-coverage" className="space-y-5 border-t border-slate-700/70 p-4">
+            <div id="disaster-campaign-coverage" className="box-border w-full max-w-full min-w-0 space-y-5 border-t border-slate-700/70 p-4">
               {campaignCoverageReports.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                   {campaignCoverageReports.map((report) => {
                     const tracked = getDisasterTrackedFunding(report, donations, families);
                     return (
-                      <article key={report.id} className="rounded-xl border border-slate-700/80 bg-slate-900/90 p-4 transition-colors hover:border-amber-400/50">
+                      <article key={report.id} className="box-border w-full max-w-full min-w-0 rounded-xl border border-slate-700/80 bg-slate-900/90 p-4 transition-colors hover:border-amber-400/50">
                         <p className="text-xs font-semibold uppercase tracking-wider !text-slate-300">{islandGroup(report)} · {report.region}</p>
                         <h3 className="mt-2 text-base font-bold !text-white">{report.title}</h3>
                         <p className="mt-1 text-sm !text-slate-300">{report.cityMunicipality}, {report.province} · {report.barangaysAffected.join(", ")}</p>
@@ -306,11 +306,11 @@ export default function DashboardPage() {
               )}
               <div>
                 <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-300">Regional funding coverage</h3>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
                   {regionalCoverage.map((region) => {
                     const percent = region.target > 0 ? Math.min(100, (region.funded / region.target) * 100) : 0;
                     return (
-                      <article key={region.group} className="rounded-xl border border-slate-700/80 bg-slate-900/90 p-3">
+                      <article key={region.group} className="box-border w-full max-w-full min-w-0 rounded-xl border border-slate-700/80 bg-slate-900/90 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="text-sm font-bold text-white">{region.group}</h4>
                           <span className="text-[10px] text-slate-300">{region.count} campaigns</span>
