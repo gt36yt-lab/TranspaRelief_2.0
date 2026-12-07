@@ -22,11 +22,11 @@ type CompletePsgcLocation = PsgcLocationSelection & {
 };
 
 const ROLE_COPY: Record<UserRole, { label: string; description: string }> = {
-  donor: { label: "Donor", description: "Contributes to verified disaster funds and tracks how every peso is spent." },
+  donor: { label: "Public User", description: "Browse disasters, donate transparently, and verify on-chain deliveries under one public account." },
   family: { label: "Registered Household", description: "Requests assistance, messages agency officers, and confirms relief receipt." },
-  lgu: { label: "Authorized Agencies", description: "Apply for joint LGU, CDRRMO, or DSWD field operations access in your region." },
-  super_admin: { label: "System Administrator", description: "Manages nationwide disaster map pinpoints, agency approvals, and system settings." },
-  public: { label: "Public User", description: "Explore public transparency features and contribute without documents or a wallet." },
+  lgu: { label: "Authorized Agencies", description: "Government, CDRRMO, and DSWD responders manage centers, assessments, and allocations." },
+  super_admin: { label: "System Administrator", description: "Dedicated governance vault access for audit, permissions, suppliers, and anomaly review." },
+  public: { label: "Public User", description: "Browse disasters, donate transparently, and verify on-chain deliveries under one public account." },
 };
 
 function captureLocation(): Promise<ImpactLocation> {
@@ -76,7 +76,7 @@ function assertCompletePsgcLocation(
 
 export default function LoginPage() {
   const [mode, setMode] = useState<ViewMode>("sign_in");
-  const [role, setRole] = useState<RegistrationRole>("donor");
+  const [role, setRole] = useState<RegistrationRole>("public");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [publicName, setPublicName] = useState("");
@@ -142,7 +142,9 @@ export default function LoginPage() {
     }
     const requestedDestination = (location.state as { from?: string } | null)?.from;
     const isStaff = result.user.role === "lgu" || result.user.role === "super_admin";
-    const destination = result.user.role === "family"
+    const destination = result.user.role === "super_admin"
+      ? requestedDestination?.startsWith("/system-admin") ? requestedDestination : "/system-admin"
+      : result.user.role === "family"
       ? requestedDestination && !requestedDestination.startsWith("/admin") ? requestedDestination : "/help"
       : requestedDestination === "/help"
         ? isStaff ? "/admin" : "/"
@@ -261,24 +263,23 @@ export default function LoginPage() {
 
   function handlePreviewSignIn(previewRole: UserRole, previewAgency?: AgencyType) {
     signInPreview(previewRole, previewAgency);
-    navigate(previewRole === "family" ? "/help" : previewRole === "super_admin" || previewRole === "lgu" ? "/admin" : "/", { replace: true });
+    navigate(previewRole === "family" ? "/help" : previewRole === "super_admin" ? "/system-admin" : previewRole === "lgu" ? "/admin" : "/", { replace: true });
   }
 
-  const registerRoles: RegistrationRole[] = ["public", "donor", "family", "lgu"];
+  const registerRoles: RegistrationRole[] = ["public", "family", "lgu"];
   const previewAccounts: { role: UserRole; label: string; description: string; agency?: AgencyType }[] = [
     { role: "public", label: ROLE_COPY.public.label, description: ROLE_COPY.public.description },
-    { role: "super_admin", label: "System Administrator", description: ROLE_COPY.super_admin.description },
-    { role: "lgu", label: "Authorized Agencies", description: "Joint LGU, CDRRMO, and DSWD field operations access.", agency: "LGU" },
     { role: "family", label: "Registered Household", description: ROLE_COPY.family.description },
-    { role: "donor", label: "Donor", description: ROLE_COPY.donor.description },
+    { role: "lgu", label: ROLE_COPY.lgu.label, description: ROLE_COPY.lgu.description, agency: "LGU" },
+    { role: "super_admin", label: ROLE_COPY.super_admin.label, description: ROLE_COPY.super_admin.description },
   ];
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1fr_440px] md:items-center">
+    <div className="mx-auto grid max-w-5xl items-start gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1fr_440px]">
       <div>
         <span className="font-mono text-[11px] tracking-wide text-khaki-600">TranspaRelief</span>
         <h1 className="mt-2 max-w-xl font-display text-4xl font-bold text-ink-950">Take part in the response.</h1>
-        <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">LGUs, CDRRMO, and DSWD personnel can apply for verified access. Affected families from across the Philippines can register for inspection, and donors can support disaster campaigns.</p>
+        <p className="mt-4 max-w-lg text-sm leading-relaxed text-khaki-700">Public users can browse disasters, donate transparently, and verify deliveries. Households register for inspection, while authorized agencies manage local response and system administrators govern access.</p>
         <div className="mt-6 rounded-xl border border-signal-500/30 bg-signal-500/5 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-950"><ShieldCheck className="h-4 w-4 text-signal-600" /> Local workflow preview</div>
           <p className="mt-1 text-xs leading-relaxed text-khaki-700">These shortcuts are for local review only. They are not authenticated accounts and must not be used for real relief operations.</p>

@@ -153,6 +153,13 @@
       radial-gradient(ellipse 700px 500px at 10% 110%, rgba(255, 138, 31, 0.16), transparent 60%);
   }
 
+  .homepage-radar-glow {
+    background-color: #0B111E;
+    background-image:
+      radial-gradient(circle at 78% 22%, rgba(234, 88, 12, 0.34) 0%, rgba(194, 65, 12, 0.14) 36%, transparent 68%),
+      radial-gradient(circle at 18% 15%, rgba(245, 158, 11, 0.16) 0%, transparent 52%);
+  }
+
   /* dashed tear-off perforation between manifest-style sections */
   .perforated-top {
     position: relative;
@@ -192,11 +199,6 @@
   100% { opacity: 0; transform: translateZ(0) scale(2.1); }
 }
 
-@keyframes selected-pin-float {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -4px; }
-}
-
 @keyframes spring-pop {
   0% { transform: scale(0.7); }
   70% { transform: scale(1.16); }
@@ -220,10 +222,6 @@
     content: "";
     pointer-events: none;
     animation: calamity-ring 1.8s ease-out infinite;
-  }
-
-  .disaster-pin-selected {
-    animation: selected-pin-float 2.4s ease-in-out infinite;
   }
 
   .agency-card-icon {
@@ -499,6 +497,11 @@ html, body, #root {
 
 .theme-operational main.disaster-detail-page {
   color: #F8FAFC;
+}
+
+.theme-operational main.disaster-detail-page [data-contrast-surface="dark"] {
+  color: #F1F5F9 !important;
+  opacity: 1 !important;
 }
 
 .theme-operational main.disaster-detail-page [class~="bg-[#111B2B]"] [class~="text-slate-100"],

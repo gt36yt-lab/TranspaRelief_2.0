@@ -1,4 +1,4 @@
-import { MapPin, Minus, Plus, ShieldCheck, Siren } from "lucide-react";
+import { MapPin, Minus, Plus, Search, ShieldCheck, Siren } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from "react";
@@ -16,9 +16,13 @@ interface PhilippinesDisasterMapProps {
   selectedDisaster: DisasterReport | null;
   selectedIslandGroup: "all" | IslandGroup;
   onSelectDisaster: (disaster: DisasterReport) => void;
+  onOpenDisaster: (disaster: DisasterReport, destination: "disaster" | "families" | "ledger") => void;
   onSelectIslandGroup: (group: "all" | IslandGroup) => void;
   pickedCoordinates?: { latitude: number; longitude: number } | null;
   onPickCoordinates?: (coordinates: { latitude: number; longitude: number }) => void;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  selectionDestination?: "disaster" | "families" | "ledger" | null;
   pickMode?: boolean;
 }
 
@@ -64,9 +68,13 @@ export function PhilippinesDisasterMap({
   selectedDisaster,
   selectedIslandGroup,
   onSelectDisaster,
+  onOpenDisaster,
   onSelectIslandGroup,
   pickedCoordinates,
   onPickCoordinates,
+  searchValue = "",
+  onSearchChange,
+  selectionDestination = null,
   pickMode = false,
 }: PhilippinesDisasterMapProps) {
   const [zoom, setZoom] = useState(1);
@@ -80,6 +88,7 @@ export function PhilippinesDisasterMap({
     moved: boolean;
   } | null>(null);
   const suppressClickUntilRef = useRef(0);
+  const lastPinClickRef = useRef<{ disasterId: string; timestamp: number } | null>(null);
   const { families } = useFamilyRegistry();
   const { donations } = useDonations();
   const mapReports = disasters.filter(isMappable);
@@ -102,14 +111,15 @@ export function PhilippinesDisasterMap({
     ? getDisasterDonationFunding(selectedDisaster, donations)
     : 0;
   const fundedPhp = householdFunding + campaignDonations;
-  const progress = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
-    ? Math.min(100, (fundedPhp / selectedDisaster.estimatedImpactPhp) * 100)
+  const campaignTarget = selectedDisaster?.totalVerifiedNeedPhp ?? selectedDisaster?.estimatedImpactPhp ?? 0;
+  const progress = campaignTarget > 0
+    ? Math.min(100, (fundedPhp / campaignTarget) * 100)
     : 0;
-  const householdShare = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
-    ? Math.min(100, (householdFunding / selectedDisaster.estimatedImpactPhp) * 100)
+  const householdShare = campaignTarget > 0
+    ? Math.min(100, (householdFunding / campaignTarget) * 100)
     : 0;
-  const publicShare = selectedDisaster && selectedDisaster.estimatedImpactPhp > 0
-    ? Math.min(100 - householdShare, (campaignDonations / selectedDisaster.estimatedImpactPhp) * 100)
+  const publicShare = campaignTarget > 0
+    ? Math.min(100 - householdShare, (campaignDonations / campaignTarget) * 100)
     : 0;
   const shortfallShare = Math.max(0, 100 - householdShare - publicShare);
   const calamityDeclarationLabel = selectedDisaster?.status === "Pending"
@@ -207,14 +217,27 @@ export function PhilippinesDisasterMap({
   return (
     <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]" aria-label="Interactive disaster map">
       <div className={`overflow-hidden rounded-2xl border shadow-xl ${pickMode ? "border-[#E5DEC9] bg-[#FAF6EE] text-[#0F172A]" : "border-white/10 bg-[#0B121E] text-white"}`}>
-        <div className={`flex flex-wrap items-start justify-between gap-3 border-b px-4 py-4 sm:px-5 ${pickMode ? "border-[#E5DEC9]" : "border-white/10"}`}>
+        <div className={`border-b px-4 py-4 sm:px-5 ${pickMode ? "border-[#E5DEC9]" : "border-white/10"}`}>
           <div>
             <h2 className={`font-display text-lg font-bold ${pickMode ? "text-[#0F172A]" : "text-white"}`}>Philippine Disaster Map</h2>
             <p className={`mt-1 text-[10px] ${pickMode ? "text-[#475569]" : "text-slate-300"}`}>
               Geographic locations projected from recorded coordinates · Natural Earth boundary
             </p>
           </div>
-          <div className={`flex flex-wrap gap-2 text-[9px] ${pickMode ? "font-medium text-[#334155]" : "text-slate-200"}`}>
+          {!pickMode && onSearchChange && (
+            <label className="relative mt-3 block w-full max-w-72">
+              <span className="sr-only">Search disasters and locations</span>
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchValue}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder="Search title, province, barangay..."
+                className="w-full rounded-lg border border-white/20 bg-[#0B121E] py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-400 focus:border-orange-300 focus:outline-none"
+              />
+            </label>
+          )}
+          <div className={`mt-2 flex flex-wrap justify-start gap-2 text-[9px] ${pickMode ? "font-medium text-[#334155]" : "text-slate-200"}`}>
             {(["Very High Priority", "High Priority", "Moderate Priority", "Low Priority"] as UrgencyLevel[]).map((level) => (
               <span key={level} className="inline-flex items-center gap-1">
                 <i className={`h-2 w-2 rounded-full ${SEVERITY_PIN[level].split(" ")[0]}`} />
@@ -222,6 +245,11 @@ export function PhilippinesDisasterMap({
               </span>
             ))}
           </div>
+          {!pickMode && (
+            <p className="mt-2 text-xs text-slate-300">
+              Press once on a disaster pin to preview its summary on the right · Press twice to open its full Disaster Watch.
+            </p>
+          )}
         </div>
 
         <div
@@ -306,19 +334,34 @@ export function PhilippinesDisasterMap({
             if (!coordinates) return null;
             const point = projectLatLngToSvg(coordinates.latitude, coordinates.longitude, MAP_WIDTH, MAP_HEIGHT);
             const selected = selectedDisaster?.id === disaster.id;
-            const title = `${disaster.title} · ${disaster.cityMunicipality}, ${disaster.province} · ${formatNumber(disaster.affectedFamiliesCount)} families · Last updated ${formatTimestamp(disaster.lastUpdatedAt)}`;
             return (
-              <Link
+              <button
                 key={disaster.id}
-                to={`/disaster/${encodeURIComponent(disaster.id)}`}
-                onClick={() => onSelectDisaster(disaster)}
-                aria-label={`Open ${disaster.title}, ${disaster.severity}, ${disaster.cityMunicipality}`}
-                title={title}
-                className={`absolute z-20 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white shadow-lg transition-transform hover:scale-125 focus-visible:outline-white ${isDragging ? "cursor-grabbing" : "cursor-grab"} ${SEVERITY_PIN[disaster.severity]} ${disaster.stateOfCalamity ? "calamity-pin ring-2 ring-red-300/70" : "ring-2"} ${selected ? "disaster-pin-selected scale-125" : ""}`}
+                onClick={(event) => {
+                  const now = Date.now();
+                  const previousClick = lastPinClickRef.current;
+                  if (event.detail >= 2 || (previousClick?.disasterId === disaster.id && now - previousClick.timestamp <= 500)) {
+                    lastPinClickRef.current = null;
+                    onOpenDisaster(disaster, "disaster");
+                    return;
+                  }
+                  lastPinClickRef.current = { disasterId: disaster.id, timestamp: now };
+                  onSelectDisaster(disaster);
+                }}
+                onDoubleClick={() => {
+                  if (lastPinClickRef.current?.disasterId !== disaster.id) return;
+                  lastPinClickRef.current = null;
+                  onOpenDisaster(disaster, "disaster");
+                }}
+                aria-label={`Select ${disaster.title}, ${disaster.severity}, ${disaster.cityMunicipality}; double-click to open Disaster Watch`}
+                className={`group absolute z-20 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white shadow-lg transition-transform hover:z-30 hover:scale-125 focus-visible:z-30 focus-visible:outline-white ${isDragging ? "cursor-grabbing" : "cursor-pointer"} ${SEVERITY_PIN[disaster.severity]} ${disaster.stateOfCalamity ? "calamity-pin ring-2 ring-red-300/70" : "ring-2"} ${selected ? "ring-4 ring-amber-300" : ""}`}
                 style={{ left: `${(point.x / MAP_WIDTH) * 100}%`, top: `${(point.y / MAP_HEIGHT) * 100}%` }}
               >
                 <MapPin className="h-4 w-4 text-white" />
-              </Link>
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-lg border border-amber-400/60 bg-slate-950/95 px-2.5 py-1 text-xs font-semibold !text-white opacity-0 shadow-lg transition-all duration-150 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                  {disaster.title}
+                </span>
+              </button>
             );
           })}
             {pickMode && pickedCoordinates && (() => {
@@ -380,7 +423,7 @@ export function PhilippinesDisasterMap({
                 <span className="font-mono text-[9px] uppercase tracking-widest text-slate-400">
                   {selectedDisaster.id} · {selectedDisaster.disasterType}
                 </span>
-                <h3 className="mt-1 font-display text-xl font-bold text-white">{selectedDisaster.title}</h3>
+                <h3 className="mt-1 font-display text-xl font-bold text-white">At-a-Glance · {selectedDisaster.title}</h3>
               </div>
               {selectedDisaster.stateOfCalamity && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-red-300/30 bg-red-300/10 px-2.5 py-1 text-[9px] font-bold text-red-200">
@@ -407,7 +450,7 @@ export function PhilippinesDisasterMap({
               <p className="leading-relaxed text-slate-300">{latestSituationUpdate?.summary ?? selectedDisaster.impactSummary}</p>
               <div className="grid grid-cols-2 gap-3 rounded-lg bg-white/5 p-3">
                 <div><p className="text-[9px] uppercase tracking-wide text-slate-400">Affected families</p><p className="mt-1 font-mono text-sm font-bold text-white">{formatNumber(selectedDisaster.affectedFamiliesCount)}</p></div>
-                <div><p className="text-[9px] uppercase tracking-wide text-slate-400">Estimated impact</p><p className="mt-1 font-mono text-sm font-bold text-white">{formatPhp(selectedDisaster.estimatedImpactPhp, { compact: true })}</p></div>
+                <div><p className="text-[9px] uppercase tracking-wide text-slate-400">Funds needed / gap</p><p className="mt-1 font-mono text-sm font-bold text-white">{formatPhp(Math.max(0, campaignTarget - fundedPhp), { compact: true })}</p></div>
               </div>
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -417,23 +460,49 @@ export function PhilippinesDisasterMap({
                 <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`Tracked progress ${progress.toFixed(1)} percent: household allocations, public and donor contributions, remaining shortfall`}>
                   <span className="h-full bg-sky-400 transition-[width] duration-700" style={{ width: `${householdShare}%` }} title={`Household allocations: ${formatPhp(householdFunding)}`} />
                   <span className="h-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${publicShare}%` }} title={`Public and donor contributions: ${formatPhp(campaignDonations)}`} />
-                  <span className="h-full bg-orange-300/30 transition-[width] duration-700" style={{ width: `${shortfallShare}%` }} title={`Remaining shortfall: ${formatPhp(Math.max(0, selectedDisaster.estimatedImpactPhp - fundedPhp))}`} />
+                  <span className="h-full bg-orange-300/30 transition-[width] duration-700" style={{ width: `${shortfallShare}%` }} title={`Remaining shortfall: ${formatPhp(Math.max(0, campaignTarget - fundedPhp))}`} />
                 </div>
                 <p className="mt-1 flex justify-between text-[10px] text-slate-300">
                   <span>{formatPhp(fundedPhp)} tracked locally</span>
-                  <span>{progress.toFixed(1)}% of estimated impact</span>
+                  <span>{progress.toFixed(1)}% of verified target need</span>
                 </p>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-[9px] leading-snug text-slate-300">
                   <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-400" />Household allocations<br /><strong className="font-mono tabular-nums text-white">{formatPhp(householdFunding, { compact: true })}</strong></span>
                   <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />Public &amp; donor<br /><strong className="font-mono tabular-nums text-white">{formatPhp(campaignDonations, { compact: true })}</strong></span>
-                  <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-orange-300/50" />Remaining shortfall<br /><strong className="font-mono tabular-nums text-white">{formatPhp(Math.max(0, selectedDisaster.estimatedImpactPhp - fundedPhp), { compact: true })}</strong></span>
+                  <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-orange-300/50" />Remaining shortfall<br /><strong className="font-mono tabular-nums text-white">{formatPhp(Math.max(0, campaignTarget - fundedPhp), { compact: true })}</strong></span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  {relatedFamilies.length > 0 && <Link to="/families" className="text-[10px] font-semibold text-orange-200 underline underline-offset-2">View family registry</Link>}
+                  {relatedFamilies.length > 0 && selectionDestination !== "families" && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDisaster(selectedDisaster, "families")}
+                      className="text-[10px] font-semibold text-orange-200 underline underline-offset-2"
+                    >
+                      View family registry
+                    </button>
+                  )}
+                  {selectionDestination === "families" && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDisaster(selectedDisaster, "families")}
+                      className="rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1.5 text-[10px] font-semibold text-amber-100 hover:bg-amber-300/20"
+                    >
+                      Open Affected Families →
+                    </button>
+                  )}
+                  {selectionDestination === "ledger" && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDisaster(selectedDisaster, "ledger")}
+                      className="rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1.5 text-[10px] font-semibold text-amber-100 hover:bg-amber-300/20"
+                    >
+                      Open Public Ledger →
+                    </button>
+                  )}
                   {selectedDisaster.status !== "Pending" && selectedDisaster.status !== "Rejected" && selectedDisaster.status !== "Closed" && (
                     <Link to={`/donate?disaster=${encodeURIComponent(selectedDisaster.id)}`} className="text-[10px] font-semibold text-emerald-300 underline underline-offset-2">Support this disaster campaign</Link>
                   )}
-                  <Link to={`/disaster/${encodeURIComponent(selectedDisaster.id)}`} className="text-[10px] font-semibold text-white underline underline-offset-2">Open local command view</Link>
+                  <button type="button" onClick={() => onOpenDisaster(selectedDisaster, "disaster")} className="text-[10px] font-semibold text-white underline underline-offset-2">Open Disaster Watch →</button>
                 </div>
               </div>
               {selectedDisaster.stateOfCalamity && (
@@ -443,7 +512,7 @@ export function PhilippinesDisasterMap({
                 </div>
               )}
               <p className="border-t border-white/10 pt-3 text-[10px] text-slate-400">
-                Submitted by {selectedDisaster.submittedByLgu}{selectedDisaster.verifiedBy ? ` · Verified by ${selectedDisaster.verifiedBy}` : ""}
+                Submitted by {selectedDisaster.submittedByLgu.replace(/LGU/gi, "Government")}{selectedDisaster.verifiedBy ? ` · Verified by ${selectedDisaster.verifiedBy}` : ""}
               </p>
               <p className="text-[10px] font-semibold text-slate-300">Last updated: {formatTimestamp(selectedDisaster.lastUpdatedAt)}</p>
             </div>
@@ -453,7 +522,7 @@ export function PhilippinesDisasterMap({
             <MapPin className={`h-7 w-7 ${pickMode ? "text-[#B83A14]" : "text-slate-400"}`} />
             <h3 className={`mt-3 font-display text-lg font-bold ${pickMode ? "text-[#0F172A]" : "text-white"}`}>{pickMode ? "Choose a map location" : "Select a disaster pin"}</h3>
             <p className={`mt-1 max-w-xs text-xs leading-relaxed ${pickMode ? "text-[#475569]" : "text-slate-300"}`}>
-              {pickMode ? "Click the map to set exact coordinates for the report." : "Pins open the corresponding disaster command view. Reports without coordinates remain in the updates feed."}
+              {pickMode ? "Click the map to set exact coordinates for the report." : "Select a pin for an at-a-glance summary. Double-click a pin to open its Disaster Watch."}
             </p>
           </div>
         )}

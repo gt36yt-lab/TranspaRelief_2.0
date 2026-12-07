@@ -290,6 +290,7 @@ export function DisasterManagementPanel() {
             selectedDisaster={null}
             selectedIslandGroup={location.islandGroup}
             onSelectDisaster={() => undefined}
+            onOpenDisaster={() => undefined}
             onSelectIslandGroup={() => undefined}
             pickedCoordinates={coordinates}
             onPickCoordinates={setCoordinates}

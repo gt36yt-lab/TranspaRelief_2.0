@@ -21,7 +21,7 @@ export function Footer() {
             <div className="mt-4">
               <p className="font-mono text-[9px] font-semibold uppercase tracking-widest !text-amber-300">Frontline coordinating agencies</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {["LGUs", "CDRRMO", "DSWD"].map((agency) => (
+                {["Government", "CDRRMO", "DSWD"].map((agency) => (
                   <span key={agency} className="rounded-full border border-white/20 bg-orange-200/10 px-2.5 py-1 text-[10px] font-semibold !text-slate-200">{agency}</span>
                 ))}
               </div>

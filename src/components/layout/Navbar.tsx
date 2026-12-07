@@ -1,18 +1,31 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
-import { Compass, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { BookOpenCheck, ChevronDown, HandCoins, Menu, Radar, Users, X } from "lucide-react";
 import { WalletButton } from "../ui/WalletButton";
 import { useAuth } from "../../context/AuthContext";
+import { useDisasters } from "../../context/DisasterContext";
+import { useFocusMode } from "../../context/FocusModeContext";
+
+type PrimaryDestination = "disaster" | "families" | "ledger";
+type ChoiceMode = "specific" | "all";
 
 const PRIMARY_LINKS = [
-  { to: "/", label: "Disaster Watch" },
-  { to: "/families", label: "Affected Families" },
-  { to: "/ledger", label: "Public Ledger" },
-];
+  { to: "/", label: "Disaster Watch", destination: "disaster", icon: Radar },
+  { to: "/families", label: "Affected Families", destination: "families", icon: Users },
+  { to: "/ledger", label: "Public Ledger", destination: "ledger", icon: BookOpenCheck },
+] as const;
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openMenuFor, setOpenMenuFor] = useState<PrimaryDestination | null>(null);
   const { user, signOut } = useAuth();
+  const { disasters } = useDisasters();
+  const { focusedDisasterId, exitFocusMode } = useFocusMode();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const headerRef = useRef<HTMLElement | null>(null);
+  const isHomePage = location.pathname === "/";
+  const focusedDisaster = disasters.find((disaster) => disaster.id === focusedDisasterId);
   const accountLabel = user?.role === "family"
     ? "Registered Household"
     : user?.role === "donor" && user.displayNamePublic === false
@@ -27,13 +40,81 @@ export function Navbar() {
       : user?.role === "family"
         ? "Registered Household"
         : user?.role === "donor"
-          ? "Donor"
+          ? "Public User"
           : user?.role === "public"
             ? "Public User"
             : null;
 
   function closeMobileMenu() {
     setMobileOpen(false);
+    setOpenMenuFor(null);
+  }
+
+  useEffect(() => {
+    if (!openMenuFor) return undefined;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setOpenMenuFor(null);
+      }
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuFor(null);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [openMenuFor]);
+
+  useEffect(() => {
+    if (focusedDisasterId) setOpenMenuFor(null);
+  }, [focusedDisasterId]);
+
+  function chooseMenuOption(destination: PrimaryDestination, mode: ChoiceMode) {
+    setOpenMenuFor(null);
+    setMobileOpen(false);
+    if (mode === "specific") {
+      navigate({ pathname: "/", search: `?destination=${destination}`, hash: "#philippine-disaster-map" });
+      return;
+    }
+    if (destination === "disaster") {
+      navigate({ pathname: "/", hash: "#philippine-disaster-map" });
+    } else {
+      navigate(destination === "families" ? "/families" : "/ledger");
+    }
+  }
+
+  function navigateToFocusedDestination(destination: PrimaryDestination, disasterId: string) {
+    const encodedId = encodeURIComponent(disasterId);
+    if (destination === "disaster") {
+      navigate(`/disaster/${encodedId}`);
+    } else {
+      navigate(`/${destination}?disaster=${encodedId}`);
+    }
+  }
+
+  function exitFocusModeToMap() {
+    exitFocusMode();
+    closeMobileMenu();
+    navigate({ pathname: "/", hash: "#philippine-disaster-map" });
+  }
+
+  function isPrimaryActive(destination: PrimaryDestination) {
+    if (destination === "disaster") return location.pathname.startsWith("/disaster/");
+    return location.pathname === (destination === "families" ? "/families" : "/ledger");
+  }
+
+  function primaryLinkClass(isActive: boolean, mobile: boolean, destination: PrimaryDestination) {
+    const base = mobile
+      ? "flex min-h-11 w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium"
+      : "inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5";
+    const active = destination === "disaster"
+      ? "border border-amber-400/50 bg-amber-400/15 !text-amber-300 font-semibold"
+      : "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30";
+    const inactive = "!text-slate-200 hover:bg-ink-800 hover:!text-white";
+    return `${base} ${isActive ? active : inactive}`;
   }
 
   function linkClass(isActive: boolean) {
@@ -44,34 +125,126 @@ export function Navbar() {
     }`;
   }
 
+  function renderPrimaryLinks(mobile: boolean) {
+    return PRIMARY_LINKS.map((link) => {
+      const isOpen = openMenuFor === link.destination;
+      const active = isPrimaryActive(link.destination);
+      const Icon = link.icon;
+      const menuModes: ChoiceMode[] = link.destination === "disaster"
+        ? ["specific"]
+        : ["specific", "all"];
+      return (
+        <div key={link.destination} className={`relative ${mobile ? "w-full" : ""}`}>
+          <button
+            type="button"
+            aria-haspopup={focusedDisasterId ? undefined : "menu"}
+            aria-expanded={focusedDisasterId ? undefined : isOpen}
+            aria-controls={focusedDisasterId ? undefined : `primary-menu-${link.destination}`}
+            onClick={() => {
+              if (focusedDisasterId) {
+                closeMobileMenu();
+                navigateToFocusedDestination(link.destination, focusedDisasterId);
+                return;
+              }
+              setOpenMenuFor((current) => current === link.destination ? null : link.destination);
+            }}
+            className={primaryLinkClass(active, mobile, link.destination)}
+          >
+            <span className="inline-flex items-center">
+              <Icon aria-hidden="true" className={mobile ? "mr-2 h-4 w-4" : "mr-1 h-4 w-4"} />
+              {link.label}
+            </span>
+            {!focusedDisasterId && <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`} />}
+          </button>
+          {!focusedDisasterId && isOpen && (
+            <div
+              id={`primary-menu-${link.destination}`}
+              role="menu"
+              aria-label={`${link.label} options`}
+              className={`z-50 rounded-xl border border-white/15 bg-[#111B2B] p-2 text-white shadow-xl ${
+                mobile ? "relative mt-1 w-full" : "absolute left-0 top-full mt-2 w-64"
+              }`}
+            >
+              {menuModes.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => chooseMenuOption(link.destination, mode)}
+                  className="block w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+                >
+                  <span className="block text-xs font-semibold text-white">
+                    {mode === "specific" ? "1. Choose a Specific Disaster" : "2. All Data in the System"}
+                  </span>
+                  <span className="mt-1 block text-[10px] leading-relaxed text-slate-300">
+                    {mode === "specific"
+                      ? "Select a calamity on the national map first."
+                      : "Open the full system-wide records for this section."}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    });
+  }
+
+  function renderFocusExit(mobile: boolean) {
+    if (!focusedDisasterId) return null;
+    const disasterName = focusedDisaster?.title ?? focusedDisasterId;
+    return (
+      <button
+        type="button"
+        onClick={exitFocusModeToMap}
+        title="Click to exit focus mode"
+        aria-label={`${disasterName} · Exit Focus Mode`}
+        className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-300/10 px-3 py-1.5 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-300/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 ${mobile ? "w-full justify-start" : "max-w-64"}`}
+      >
+        <span className="min-w-0 truncate">{disasterName}</span>
+        <span className="hidden shrink-0 sm:inline">· Exit Focus Mode</span>
+        <span aria-hidden="true" className="shrink-0 text-base leading-none">×</span>
+        <span className="sr-only">Click to exit focus mode</span>
+      </button>
+    );
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-800 bg-ink-950/95 backdrop-blur">
+    <header ref={headerRef} className="sticky top-0 z-40 border-b border-ink-800 bg-ink-950/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <NavLink to="/" className="group flex shrink-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-dashed border-signal-500 text-signal-400">
-            <Compass className="h-4.5 w-4.5 transition-transform duration-200 group-hover:rotate-12 group-hover:scale-110" strokeWidth={2.25} />
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="font-display text-base !font-bold tracking-tight !text-white">
-              TranspaRelief
+        {isHomePage ? (
+          <NavLink
+            to="/"
+            className="group flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl border border-amber-400/45 bg-amber-400/15 px-3 py-1.5 shadow-[0_0_16px_rgba(251,191,36,0.12)] transition-colors"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-amber-300 text-amber-300">
+              <Radar className="h-4.5 w-4.5 transition-transform duration-200 group-hover:scale-110" strokeWidth={2.25} />
             </span>
-            <span className="text-[10px] font-medium !text-slate-300">
-              Philippine Disaster Watch &amp; Tracker
+            <span className="flex flex-col leading-tight">
+              <span className="font-display text-base !font-bold tracking-tight !text-white">TranspaRelief</span>
+              <span className="text-[10px] font-medium !text-slate-300">Philippine Disaster Watch &amp; Tracker</span>
             </span>
-          </span>
-        </NavLink>
+          </NavLink>
+        ) : (
+          <NavLink
+            to="/"
+            aria-label="TranspaRelief homepage"
+            title="TranspaRelief homepage"
+            className="group inline-flex h-10 shrink-0 items-center rounded-full border border-amber-400/50 bg-slate-900/90 text-amber-300 transition-colors hover:bg-slate-800"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
+              <Radar aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+            </span>
+            <span className="max-w-0 -translate-x-2 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2.5 group-hover:max-w-[220px] group-hover:translate-x-0 group-hover:opacity-100">
+              <span className="block font-display text-sm font-bold text-white">TranspaRelief</span>
+              <span className="block text-[10px] font-medium text-slate-300">Philippine Disaster Watch &amp; Tracker</span>
+            </span>
+          </NavLink>
+        )}
 
         <nav className="hidden items-center gap-1 xl:flex" aria-label="Primary navigation">
-          {PRIMARY_LINKS.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.to === "/"}
-              className={({ isActive }) => linkClass(isActive)}
-            >
-              {link.label}
-            </NavLink>
-          ))}
+          {renderFocusExit(false)}
+          {renderPrimaryLinks(false)}
           {user?.role === "family" && (
             <NavLink to="/help" className={({ isActive }) => linkClass(isActive)}>
               Family Support Desk
@@ -127,6 +300,7 @@ export function Navbar() {
               to="/donate"
               className="whitespace-nowrap rounded-full bg-[#D94832] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#B83A14]"
             >
+              <HandCoins aria-hidden="true" className="mr-1 inline h-4 w-4 align-[-3px]" />
               Donate
             </NavLink>
             <WalletButton />
@@ -148,23 +322,8 @@ export function Navbar() {
       {mobileOpen && (
         <div className="animate-rise-in border-t border-ink-800 bg-[#0B121E] px-4 pb-4 pt-2 xl:hidden">
           <nav className="flex flex-col gap-1" aria-label="Primary navigation">
-            {PRIMARY_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.to === "/"}
-                onClick={closeMobileMenu}
-                className={({ isActive }) =>
-                  `min-h-11 rounded-md px-3 py-2 text-sm font-medium ${
-                    isActive
-                      ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-400/30"
-                      : "!text-slate-200 hover:bg-ink-800 hover:!text-white"
-                  }`
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
+            {renderFocusExit(true)}
+            {renderPrimaryLinks(true)}
             {user?.role === "family" && (
               <NavLink
                 to="/help"
@@ -238,6 +397,7 @@ export function Navbar() {
                 onClick={closeMobileMenu}
                 className="whitespace-nowrap rounded-full bg-[#D94832] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#B83A14]"
               >
+                <HandCoins aria-hidden="true" className="mr-1 inline h-4 w-4 align-[-3px]" />
                 Donate
               </NavLink>
               <WalletButton />

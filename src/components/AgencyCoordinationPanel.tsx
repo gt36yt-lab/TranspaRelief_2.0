@@ -57,12 +57,14 @@ interface AgencyCoordinationPanelProps {
   disasters: DisasterReport[];
   selectedAgency: AgencyType | null;
   onSelectAgency: (agency: AgencyType | null) => void;
+  generalizeGovernment?: boolean;
 }
 
 export function AgencyCoordinationPanel({
   disasters,
   selectedAgency,
   onSelectAgency,
+  generalizeGovernment = false,
 }: AgencyCoordinationPanelProps) {
   return (
     <section aria-labelledby="agency-coordination-heading" className="rounded-2xl border border-white/15 bg-[#0E1624] p-4 shadow-sm sm:p-5">
@@ -71,7 +73,7 @@ export function AgencyCoordinationPanel({
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-300">Frontline interagency collaboration</p>
           <h2 id="agency-coordination-heading" className="mt-1 font-display text-xl font-bold text-white">Coordinating Agencies</h2>
         </div>
-        <p className="text-[10px] text-slate-300">Select an agency to filter attributed disaster reports.</p>
+        <p data-contrast-surface="dark" className="text-[10px] !text-slate-100 font-medium" style={{ color: "#f1f5f9", opacity: 1 }}>Select an agency to filter attributed disaster reports.</p>
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -92,7 +94,7 @@ export function AgencyCoordinationPanel({
               <span className="flex items-center justify-between gap-2">
                 <span className={`inline-flex items-center gap-2 font-display text-base font-semibold ${agency.titleClass}`}>
                   <Icon aria-hidden="true" className={`agency-card-icon h-4 w-4 ${agency.titleClass}`} />
-                  {agency.label}
+                  {generalizeGovernment && agency.id === "LGU" ? "Government" : agency.label}
                 </span>
                 <span className={`rounded-full px-2 py-1 font-mono text-[10px] font-bold tabular-nums ${agency.pillClass}`}>
                   {operationCount} open {operationCount === 1 ? "operation" : "operations"}

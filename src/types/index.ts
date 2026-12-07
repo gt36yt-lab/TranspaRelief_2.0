@@ -228,6 +228,8 @@ export interface AppUser {
   role: UserRole;
   name: string;
   email?: string;
+  createdAt?: string;
+  lastActiveAt?: string;
   walletAddress?: string;
   displayNamePublic?: boolean;
   verificationStatus?: LguVerificationStatus | FamilyVerificationStatus;

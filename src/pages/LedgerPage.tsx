@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Radio, Search, X } from "lucide-react";
 import { ledgerEntries } from "../data/mockData";
 import { formatDate, formatPhp } from "../lib/format";
@@ -8,26 +8,28 @@ import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { ReceiptProofViewer } from "../components/relief/ReceiptProofViewer";
 import { formatPhilippineLocation } from "../data/philippineLocations";
 import { useDisasters } from "../context/DisasterContext";
-import { Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getReliefSourceLabel } from "../lib/agencies";
 import { AGENCY_TYPES, type AgencyType } from "../types";
-import { getDisasterTrackedFunding, getWholeSystemAllocationEntries } from "../utils/wholeSystemAllocation";
+import { getWholeSystemAllocationEntries } from "../utils/wholeSystemAllocation";
 import { illustrativeLedgerOutflows } from "../data/illustrativeDisasterRecords";
-import { DataScopeFilterBar, type DataScope, type ScopeLocation } from "../components/DataScopeFilterBar";
+import { useFocusMode } from "../context/FocusModeContext";
 
 type Filter = "all" | "inflow" | "outflow";
-type TransactionScope = "all" | "general_pool" | "specific";
-const GENERAL_POOL_FILTER = "general_pool";
-const GENERAL_POOL_LABEL = "Nationwide Disaster Response Fund (General Pool)";
 
 export default function LedgerPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialDisaster = searchParams.get("disaster") ?? "";
-  const [scope, setScope] = useState<DataScope>(initialDisaster ? "specific" : "general");
-  const [scopeDisasterId, setScopeDisasterId] = useState(initialDisaster);
-  const [scopeLocation, setScopeLocation] = useState<ScopeLocation>("all");
-  const [transactionScope, setTransactionScope] = useState<TransactionScope>(initialDisaster ? "specific" : "all");
+  const { focusedDisasterId, exitFocusMode } = useFocusMode();
+  const navigate = useNavigate();
+  const isFocusMode = focusedDisasterId !== null;
+  const searchLabel = isFocusMode
+    ? "Search transaction hash"
+    : "Search calamity, location, or transaction hash";
+  const searchPlaceholder = isFocusMode
+    ? "Search transaction hash..."
+    : "Search calamity, city, or transaction hash...";
+  const scopeDisasterId = focusedDisasterId ?? searchParams.get("disaster") ?? "";
   const initialAgency = searchParams.get("agency");
   const [agencyFilter, setAgencyFilter] = useState<AgencyType | "all">(
     () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? "all",
@@ -37,6 +39,14 @@ export default function LedgerPage() {
   const { donations } = useDonations();
   const { disasters } = useDisasters();
   const { families, reliefAllocations } = useFamilyRegistry();
+
+  useEffect(() => {
+    if (!focusedDisasterId || searchParams.get("disaster") === focusedDisasterId) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("disaster", focusedDisasterId);
+    setSearchParams(nextParams, { replace: true });
+  }, [focusedDisasterId, searchParams, setSearchParams]);
+
   const normalizedSearch = calamitySearch.trim().toLocaleLowerCase("en");
   const searchMatchingDisasters = normalizedSearch
     ? disasters.filter((disaster) =>
@@ -47,15 +57,9 @@ export default function LedgerPage() {
   const searchSelectedDisaster = searchMatchingDisasters.length === 1
     ? searchMatchingDisasters[0]
     : undefined;
-  const activeCalamityId = transactionScope === "general_pool"
-    ? GENERAL_POOL_FILTER
-    : transactionScope === "specific"
-      ? scopeDisasterId || searchSelectedDisaster?.id || "no_selection"
-      : "all";
+  const activeCalamityId = scopeDisasterId || "all";
   const activeDisaster = disasters.find((disaster) => disaster.id === activeCalamityId);
-  const activeCalamityName = activeCalamityId === GENERAL_POOL_FILTER
-    ? GENERAL_POOL_LABEL
-    : activeDisaster?.title ?? "Selected calamity";
+  const activeCalamityName = activeDisaster?.title ?? "All System Data";
   const searchSelectsActiveDisaster = Boolean(searchSelectedDisaster && searchSelectedDisaster.id === activeCalamityId);
 
   const publicDonations = useMemo(
@@ -77,27 +81,12 @@ export default function LedgerPage() {
     if (activeCalamityId === "all") return true;
     if (!activeDisaster) return false;
     const family = families.find((record) => record.id.toUpperCase() === familyId.toUpperCase());
-    const sameCampaign = family?.disasterName.trim().toLocaleLowerCase("en")
+    return family?.disasterName.trim().toLocaleLowerCase("en")
       === activeDisaster.title.trim().toLocaleLowerCase("en");
-    if (!sameCampaign || !family) return false;
-    if (scopeLocation === "city") {
-      return family.cityMunicipality?.trim().toLocaleLowerCase("en") === activeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
-        && family.province?.trim().toLocaleLowerCase("en") === activeDisaster.province.trim().toLocaleLowerCase("en");
-    }
-    return scopeLocation === "all" || family.barangay.trim().toLocaleLowerCase("en")
-      === scopeLocation.slice("barangay:".length).trim().toLocaleLowerCase("en");
   }
 
   function entryMatchesActiveCalamity(entry: (typeof sorted)[number]) {
     if (activeCalamityId === "all") return true;
-
-    if (activeCalamityId === GENERAL_POOL_FILTER) {
-      if (entry.type === "inflow") {
-        return entry.destination === "general_fund" && !entry.disasterId && !entry.familyId;
-      }
-      return entry.type === "system_auto_allocation" && entry.allocation.unallocatedPhp > 0;
-    }
-
     if (!activeDisaster) return false;
     if (entry.type === "outflow" && entry.disasterId === activeDisaster.id) return true;
     const normalizedTitle = activeDisaster.title.trim().toLocaleLowerCase("en");
@@ -129,34 +118,6 @@ export default function LedgerPage() {
     return entry.purpose.toLocaleLowerCase("en").includes(normalizedTitle)
       || sameCity
       || sharesAffectedBarangay;
-  }
-
-  function entryMatchesScopeLocation(entry: (typeof sorted)[number]) {
-    if (transactionScope !== "specific" || scopeLocation === "all" || !activeDisaster) return true;
-    if (entry.type === "system_auto_allocation") return scopeLocation === "city";
-    if (entry.type === "outflow") {
-      if (scopeLocation === "city") {
-        return entry.cityMunicipality?.trim().toLocaleLowerCase("en") === activeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
-          && entry.province?.trim().toLocaleLowerCase("en") === activeDisaster.province.trim().toLocaleLowerCase("en");
-      }
-      return entry.barangaysServed.some((barangay) =>
-        barangay.trim().toLocaleLowerCase("en") === scopeLocation.slice("barangay:".length).trim().toLocaleLowerCase("en"),
-      );
-    }
-    if (entry.familyId) {
-      const family = families.find((record) => record.id.toUpperCase() === entry.familyId?.toUpperCase());
-      if (family) {
-        return scopeLocation === "city"
-          ? family.cityMunicipality?.trim().toLocaleLowerCase("en") === activeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
-            && family.province?.trim().toLocaleLowerCase("en") === activeDisaster.province.trim().toLocaleLowerCase("en")
-          : family.barangay.trim().toLocaleLowerCase("en") === scopeLocation.slice("barangay:".length).trim().toLocaleLowerCase("en");
-      }
-    }
-    if (entry.disasterId === activeDisaster.id || entry.destination === activeDisaster.title) {
-      return scopeLocation === "city"
-        || entry.destination.toLocaleLowerCase("en").includes(scopeLocation.slice("barangay:".length).toLocaleLowerCase("en"));
-    }
-    return false;
   }
 
   function entryMatchesSearch(entry: (typeof sorted)[number]) {
@@ -211,7 +172,7 @@ export default function LedgerPage() {
   const filtered = sorted.filter((e) =>
     (filter === "all" || (filter === "inflow" ? e.type !== "outflow" : e.type === filter))
     && (agencyFilter === "all" || (e.type === "outflow" && (e.fulfillingAgency ?? "LGU") === agencyFilter)),
-  ).filter((entry) => entryMatchesActiveCalamity(entry) && entryMatchesScopeLocation(entry) && entryMatchesSearch(entry));
+  ).filter((entry) => entryMatchesActiveCalamity(entry) && entryMatchesSearch(entry));
   const allClaimedAllocations = reliefAllocations
     .filter((allocation) => allocation.status === "claimed_verified"
       && (agencyFilter === "all" || allocation.sourceAgency === agencyFilter))
@@ -264,81 +225,20 @@ export default function LedgerPage() {
     .filter((e) => e.type === "outflow")
     .reduce((s, e) => s + e.phpAmount, 0)
     + visibleClaims.reduce((sum, allocation) => sum + allocation.allocatedAmountPhp, 0);
-  const openCampaigns = disasters.filter((report) =>
-    report.status === "Verified" || report.status === "Active Response" || report.status === "Recovery",
-  );
-  const visibleCampaigns = transactionScope === "specific" && activeDisaster
-    ? [activeDisaster]
-    : openCampaigns;
-
   function clearCalamityFilter() {
-    setTransactionScope("all");
-    setScope("general");
-    setScopeDisasterId("");
-    setScopeLocation("all");
     setCalamitySearch("");
     setPage(1);
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete("disaster");
-    setSearchParams(nextParams, { replace: true });
-  }
-
-  function chooseScopeDisaster(disasterId: string) {
-    setScopeDisasterId(disasterId);
-    setScopeLocation("all");
-    setTransactionScope("specific");
-    setCalamitySearch("");
-    setPage(1);
-    const nextParams = new URLSearchParams(searchParams);
-    if (disasterId) nextParams.set("disaster", disasterId);
-    else nextParams.delete("disaster");
-    setSearchParams(nextParams, { replace: true });
-  }
-
-  function changePageScope(nextScope: DataScope) {
-    setScope(nextScope);
-    setTransactionScope(nextScope === "specific" ? "specific" : "all");
-    setPage(1);
-    if (nextScope === "specific" && !scopeDisasterId) {
-      setScopeDisasterId(openCampaigns[0]?.id ?? disasters[0]?.id ?? "");
-    }
-    const nextParams = new URLSearchParams(searchParams);
-    if (nextScope === "specific") {
-      const selectedId = scopeDisasterId || openCampaigns[0]?.id || disasters[0]?.id;
-      if (selectedId) nextParams.set("disaster", selectedId);
-    } else {
-      nextParams.delete("disaster");
-    }
-    setSearchParams(nextParams, { replace: true });
-  }
-
-  function changeTransactionScope(nextScope: TransactionScope) {
-    setTransactionScope(nextScope);
-    const nextPageScope: DataScope = nextScope === "specific" ? "specific" : "general";
-    setScope(nextPageScope);
-    if (nextScope === "specific" && !scopeDisasterId) {
-      setScopeDisasterId(openCampaigns[0]?.id ?? disasters[0]?.id ?? "");
-    }
-    if (nextScope !== "specific") setScopeLocation("all");
-    setPage(1);
-    const nextParams = new URLSearchParams(searchParams);
-    if (nextScope === "specific") {
-      const selectedId = scopeDisasterId || openCampaigns[0]?.id || disasters[0]?.id;
-      if (selectedId) nextParams.set("disaster", selectedId);
-    } else {
-      nextParams.delete("disaster");
-    }
-    setSearchParams(nextParams, { replace: true });
+    exitFocusMode();
+    navigate({ pathname: "/", hash: "#philippine-disaster-map" });
   }
 
   function showAllTransactions() {
-    clearCalamityFilter();
     setFilter("all");
     setAgencyFilter("all");
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete("agency");
-    nextParams.delete("disaster");
-    setSearchParams(nextParams, { replace: true });
+    setCalamitySearch("");
+    setPage(1);
+    exitFocusMode();
+    navigate({ pathname: "/", hash: "#philippine-disaster-map" });
   }
 
   return (
@@ -359,22 +259,16 @@ export default function LedgerPage() {
       </p>
       <p className="mt-2 text-[10px] text-khaki-600">Included supplier and transaction-hash examples are illustrative sample records. New household and disaster campaign entries show their Philippine location when recorded.</p>
 
-      <div className="mt-5">
-        <DataScopeFilterBar
-          disasters={disasters}
-          scope={scope}
-          selectedDisasterId={scopeDisasterId}
-          selectedLocation={scopeLocation}
-          onScopeChange={changePageScope}
-          onDisasterChange={chooseScopeDisaster}
-          onLocationChange={(location) => {
-            setScopeLocation(location);
-            setPage(1);
-          }}
-        />
-      </div>
+      {activeDisaster && (
+        <div className="mt-5 inline-flex flex-wrap items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900" role="status">
+          <span>Viewing: <strong>{activeDisaster.title} · {activeDisaster.cityMunicipality}, {activeDisaster.province}</strong></span>
+          <button type="button" onClick={clearCalamityFilter} className="font-semibold underline underline-offset-2 hover:text-orange-800">
+            Clear filter
+          </button>
+        </div>
+      )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className={`${activeDisaster ? "mt-5" : "mt-6"} grid gap-4 sm:grid-cols-2`}>
         <div className="rounded-xl border-2 border-emerald-700 bg-emerald-50/80 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="font-mono text-[10px] uppercase tracking-widest text-emerald-900">
             Total inflow
@@ -393,61 +287,16 @@ export default function LedgerPage() {
         </div>
       </div>
 
-      <div className="mt-5 inline-flex flex-wrap gap-1 rounded-full border border-paper-300 bg-paper-100 p-1" aria-label="Ledger data scope">
-        {([
-          ["all", "All Transactions"],
-          ["general_pool", "General Nationwide Pool"],
-          ["specific", "Specific Calamity"],
-        ] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={transactionScope === value} onClick={() => changeTransactionScope(value)} className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${transactionScope === value ? "bg-ink-950 text-white" : "text-khaki-700 hover:text-ink-950"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <section className="mt-5 rounded-xl border border-[#0F172A] bg-white p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div><h2 className="font-display text-base font-bold text-ink-950">Disaster campaign coverage</h2><p className="mt-1 text-[10px] text-khaki-600">Regional and provincial campaign tags across Luzon, Visayas, and Mindanao.</p></div>
-          <Link to="/donate" className="text-[10px] font-semibold text-signal-700 underline underline-offset-2">Support a campaign</Link>
-        </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {visibleCampaigns.map((report) => {
-            const campaignFunding = getDisasterTrackedFunding(report, donations, families);
-            const isSelected = activeCalamityId === report.id;
-            return <article key={report.id} className={`rounded-lg border bg-white p-3 transition-colors ${isSelected ? "border-orange-500 ring-2 ring-orange-300" : "border-[#0F172A] hover:border-signal-500"}`}>
-              <button
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => {
-                  setScope("specific");
-                  chooseScopeDisaster(report.id);
-                }}
-                className="block w-full text-left"
-              >
-                <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
-                <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
-                <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.barangaysAffected.join(", ")}</span>
-                <span className="mt-2 block font-mono-num text-[10px] font-semibold text-verified-700">{formatPhp(campaignFunding)} tracked</span>
-              </button>
-              <Link to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="mt-2 inline-block text-[10px] font-semibold text-signal-700 underline underline-offset-2">
-                Support campaign
-              </Link>
-            </article>;
-          })}
-          {visibleCampaigns.length === 0 && <p className="text-xs text-khaki-600">No open disaster campaigns.</p>}
-        </div>
-      </section>
-
       <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(14rem,0.8fr)]">
         <div>
           <label className="block text-xs font-medium text-ink-950">
-            Search calamity, location, or transaction hash
+            {searchLabel}
             <span className="relative mt-1.5 block">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-khaki-500" />
               <input
                 type="text"
-                aria-label="Search calamity, city, or transaction hash"
-                placeholder="Search calamity, city, or transaction hash..."
+                aria-label={searchLabel}
+                placeholder={searchPlaceholder}
                 value={calamitySearch}
                 onChange={(event) => { setCalamitySearch(event.target.value); setPage(1); }}
                 className="w-full rounded-lg border border-paper-300 bg-paper-50 py-2 pl-9 pr-10 text-sm text-ink-950"
@@ -485,15 +334,6 @@ export default function LedgerPage() {
           </select>
         </label>
       </div>
-
-      {activeCalamityId !== "all" && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-950">
-          <span>Viewing: <strong>{activeCalamityName}{scopeLocation === "city" && activeDisaster ? ` · ${activeDisaster.cityMunicipality}, ${activeDisaster.province}` : scopeLocation.startsWith("barangay:") ? ` · ${scopeLocation.slice("barangay:".length)}` : ""}</strong></span>
-          <button type="button" onClick={clearCalamityFilter} className="font-semibold underline underline-offset-2 hover:text-orange-700">
-            Clear filter
-          </button>
-        </div>
-      )}
 
       <div className="mt-4 inline-flex rounded-full border border-paper-300 bg-paper-100 p-1">
         {(["all", "inflow", "outflow"] as Filter[]).map((f) => (
@@ -573,7 +413,7 @@ export default function LedgerPage() {
                 : "No ledger entries match the selected type, agency, and search filters."}</p>
             {activeCalamityId !== "all" && (
               <button type="button" onClick={showAllTransactions} className="mt-3 rounded-full bg-ink-950 px-4 py-2 text-xs font-semibold text-white hover:bg-ink-800">
-                Show all transactions
+                Exit Focus Mode
               </button>
             )}
           </div>

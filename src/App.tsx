@@ -17,6 +17,7 @@ import { HelpRequestProvider } from "./context/HelpRequestContext";
 import { PayoutApprovalProvider } from "./context/PayoutApprovalContext";
 import { MessageProvider } from "./context/MessageContext";
 import { DisasterProvider } from "./context/DisasterContext";
+import { FocusModeProvider } from "./context/FocusModeContext";
 import DisasterDetailPage from "./pages/DisasterDetailPage";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { useAuth } from "./context/AuthContext";
@@ -24,6 +25,9 @@ import { SupportChatbotWidget } from "./components/SupportChatbotWidget";
 import { SystemGovernanceProvider } from "./context/SystemGovernanceContext";
 import SystemAdminPage from "./pages/SystemAdminPage";
 import { DemoDisclaimerModal } from "./components/DemoDisclaimerModal";
+
+const HOME_PATH = "/";
+const DISASTER_FOCUS_PATH = "/disaster/:disasterId";
 
 function RegisteredHouseholdHelpRoute() {
   const { user } = useAuth();
@@ -38,9 +42,19 @@ function SystemAdminRoute() {
   return <Navigate to={user ? "/" : "/login"} replace />;
 }
 
+function AgencyPortalRoute() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" state={{ from: "/admin" }} replace />;
+  if (user.role === "public") return <Navigate to="/" replace />;
+  if (user.role !== "lgu" && user.role !== "super_admin") {
+    return <Navigate to="/login" state={{ from: "/admin" }} replace />;
+  }
+  return <AdminPage />;
+}
+
 export default function App() {
   const location = useLocation();
-  const isNavyRoute = location.pathname === "/" || location.pathname === "/help";
+  const isNavyRoute = location.pathname === HOME_PATH || location.pathname === "/help";
   const rootTheme = isNavyRoute ? "theme-navy-grid" : "theme-white-grid theme-operational";
 
   return (
@@ -53,19 +67,20 @@ export default function App() {
           <DonationProvider>
           <HelpRequestProvider>
           <PayoutApprovalProvider>
+          <FocusModeProvider>
         <div className={`${rootTheme} flex min-h-screen flex-col`}>
           <DemoDisclaimerModal />
           <Navbar />
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<DashboardPage />} />
+              <Route path={HOME_PATH} element={<DashboardPage />} />
               <Route path="/families" element={<FamiliesPage />} />
               <Route path="/ledger" element={<LedgerPage />} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin" element={<AgencyPortalRoute />} />
               <Route path="/system-admin" element={<SystemAdminRoute />} />
               <Route path="/donate" element={<DonatePage />} />
               <Route path="/help" element={<RegisteredHouseholdHelpRoute />} />
-              <Route path="/disaster/:disasterId" element={<DisasterDetailPage />} />
+              <Route path={DISASTER_FOCUS_PATH} element={<DisasterDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
@@ -74,6 +89,7 @@ export default function App() {
           <ToastViewport />
           <SupportChatbotWidget />
         </div>
+          </FocusModeProvider>
           </PayoutApprovalProvider>
           </HelpRequestProvider>
           </DonationProvider>

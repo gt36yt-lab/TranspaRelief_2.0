@@ -44,7 +44,7 @@ export default function AdminPage() {
     return <Navigate to="/login" state={{ from: "/admin" }} replace />;
   }
   if (user.role === "public") return <Navigate to="/" replace />;
-  if (user.role !== "super_admin" && user.role !== "lgu") {
+  if (user.role !== "lgu" && user.role !== "super_admin") {
     return <Navigate to="/login" state={{ from: "/admin" }} replace />;
   }
 
@@ -95,10 +95,10 @@ export default function AdminPage() {
       </div>
       <h1 className="mt-2 font-display text-3xl font-bold text-ink-950">Agency Portal</h1>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-khaki-700">
-        Workspace for LGU, CDRRMO, and DSWD personnel to verify disaster reports, assess household needs, and coordinate relief delivery.
+        Workspace for Government, CDRRMO, and DSWD personnel to verify disaster reports, assess household needs, and coordinate relief delivery.
       </p>
       <p className="mt-2 max-w-2xl text-xs leading-relaxed text-khaki-600">
-        Signed in as <strong className="text-ink-950">{user.name}</strong> ({user.role === "lgu" ? `${user.agency ?? "LGU"} · ${user.officeName ?? "verified personnel"}` : "System Administrator · National Interagency Command"}). Records currently persist in this browser profile.
+        Signed in as <strong className="text-ink-950">{user.name}</strong> ({user.agency === "LGU" ? "Government" : user.agency ?? "Government"} · {user.officeName ?? "verified personnel"}). Records currently persist in this browser profile.
       </p>
       <section aria-label="Offline field sync queue" className={`mt-4 flex flex-wrap items-center gap-3 rounded-xl border p-3 ${simulatedOffline || !isOnline ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${simulatedOffline || !isOnline ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>

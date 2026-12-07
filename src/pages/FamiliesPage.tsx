@@ -1,15 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { FamilyCard } from "../components/families/FamilyCard";
 import { PsgcLocationPicker, type PsgcLocationSelection } from "../components/PsgcLocationPicker";
 import { getIslandGroupForRegion, normalizeRegionLabel } from "../data/philippineLocations";
+import { formatNumber } from "../lib/format";
 import { formatUrgencyLabel, normalizeUrgencyValue, URGENCY_LEVELS } from "../lib/urgency";
 import { AGENCY_TYPES, type AgencyType, type Family } from "../types";
-import { useSearchParams } from "react-router-dom";
-import { DataScopeFilterBar, type DataScope, type ScopeLocation } from "../components/DataScopeFilterBar";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useDisasters } from "../context/DisasterContext";
 import { sortFamiliesByUrgency } from "../lib/familyUrgency";
+import { useFocusMode } from "../context/FocusModeContext";
 
 type FulfillmentFilter = "all" | "queue" | "received";
 
@@ -28,12 +29,11 @@ function isAwaitingRelief(family: Family) {
 export default function FamiliesPage() {
   const { families } = useFamilyRegistry();
   const { disasters: disasterReports } = useDisasters();
+  const { focusedDisasterId, exitFocusMode } = useFocusMode();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialAgency = searchParams.get("agency");
-  const initialDisaster = searchParams.get("disaster") ?? "";
-  const [scope, setScope] = useState<DataScope>(initialDisaster ? "specific" : "general");
-  const [scopeDisasterId, setScopeDisasterId] = useState(initialDisaster);
-  const [scopeLocation, setScopeLocation] = useState<ScopeLocation>("all");
+  const scopeDisasterId = focusedDisasterId ?? searchParams.get("disaster") ?? "";
   const [agencyFilter, setAgencyFilter] = useState<AgencyType | "all">(
     () => AGENCY_TYPES.find((agency) => agency === initialAgency) ?? "all",
   );
@@ -47,27 +47,28 @@ export default function FamiliesPage() {
   });
   const [urgency, setUrgency] = useState<string>("all");
   const [fulfillmentFilter, setFulfillmentFilter] = useState<FulfillmentFilter>("all");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const scopeDisaster = disasterReports.find((report) => report.id === scopeDisasterId);
+
+  useEffect(() => {
+    if (!focusedDisasterId || searchParams.get("disaster") === focusedDisasterId) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("disaster", focusedDisasterId);
+    setSearchParams(nextParams, { replace: true });
+  }, [focusedDisasterId, searchParams, setSearchParams]);
+
   const scopeFamilies = useMemo(() => {
-    if (scope !== "specific") return families;
+    if (!scopeDisasterId) return families;
     if (!scopeDisaster) return [];
     return families.filter((family) => {
       const familyDisaster = family.disasterName.trim().toLocaleLowerCase("en");
       if (familyDisaster !== scopeDisaster.title.trim().toLocaleLowerCase("en")
         && familyDisaster !== scopeDisaster.id.trim().toLocaleLowerCase("en")) return false;
-      if (scopeLocation === "city") {
-        return family.cityMunicipality?.trim().toLocaleLowerCase("en") === scopeDisaster.cityMunicipality.trim().toLocaleLowerCase("en")
-          && family.province?.trim().toLocaleLowerCase("en") === scopeDisaster.province.trim().toLocaleLowerCase("en");
-      }
-      if (scopeLocation.startsWith("barangay:")) {
-        return family.barangay.trim().toLocaleLowerCase("en")
-          === scopeLocation.slice("barangay:".length).trim().toLocaleLowerCase("en");
-      }
       return true;
     });
-  }, [families, scope, scopeDisaster, scopeLocation]);
+  }, [families, scopeDisasterId, scopeDisaster]);
+  const verifiedScopeCount = scopeFamilies.filter((family) => family.verificationStatus === "verified").length;
 
   const activeFilters = [
     query.trim() ? `Search: ${query.trim()}` : "",
@@ -92,6 +93,12 @@ export default function FamiliesPage() {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("agency");
     setSearchParams(nextParams, { replace: true });
+  }
+
+  function clearDisasterFilter() {
+    setPage(1);
+    exitFocusMode();
+    navigate({ pathname: "/", hash: "#philippine-disaster-map" });
   }
 
   const filtered = useMemo(() => sortFamiliesByUrgency(scopeFamilies.filter((f) => {
@@ -125,11 +132,15 @@ export default function FamiliesPage() {
 
     const queueCount = filtered.filter(isAwaitingRelief).length;
     const receivedCount = filtered.filter(hasReceivedRelief).length;
+    const verifiedProfiles = useMemo(
+      () => filtered.filter((family) => family.verificationStatus === "verified"),
+      [filtered],
+    );
     const fulfillmentFamilies = useMemo(() => {
       if (fulfillmentFilter === "queue") return sortFamiliesByUrgency(filtered.filter(isAwaitingRelief));
       if (fulfillmentFilter === "received") return sortFamiliesByUrgency(filtered.filter(hasReceivedRelief));
-      return filtered;
-    }, [filtered, fulfillmentFilter]);
+        return verifiedProfiles;
+      }, [filtered, fulfillmentFilter, verifiedProfiles]);
 
   const pageSize = 6;
     const pageCount = Math.max(1, Math.ceil(fulfillmentFamilies.length / pageSize));
@@ -151,42 +162,23 @@ export default function FamiliesPage() {
         </p>
       </div>
 
-      <div className="mt-6">
-        <DataScopeFilterBar
-          disasters={disasterReports}
-          scope={scope}
-          selectedDisasterId={scopeDisasterId}
-          selectedLocation={scopeLocation}
-          onScopeChange={(nextScope) => {
-            setScope(nextScope);
-            setScopeLocation("all");
-            setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
-            setPage(1);
-            const nextParams = new URLSearchParams(searchParams);
-            if (nextScope === "general") nextParams.delete("disaster");
-            else if (scopeDisasterId) nextParams.set("disaster", scopeDisasterId);
-            setSearchParams(nextParams, { replace: true });
-          }}
-          onDisasterChange={(id) => {
-            setScopeDisasterId(id);
-            setScopeLocation("all");
-            setLocation({ islandGroup: "all", region: "", province: "", cityMunicipality: "", barangay: "" });
-            setPage(1);
-            const nextParams = new URLSearchParams(searchParams);
-            if (id) nextParams.set("disaster", id);
-            else nextParams.delete("disaster");
-            setSearchParams(nextParams, { replace: true });
-          }}
-          onLocationChange={(nextLocation) => {
-            setScopeLocation(nextLocation);
-            setPage(1);
-          }}
-        />
-      </div>
+      {scopeDisaster && (
+        <div className="mt-5 inline-flex flex-wrap items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900" role="status">
+          <span>Viewing: <strong>{scopeDisaster.title} · {scopeDisaster.cityMunicipality}, {scopeDisaster.province}</strong></span>
+          {focusedDisasterId !== null && (
+            <span className="font-medium text-slate-700">
+              {formatNumber(verifiedScopeCount)} verified profiles of {formatNumber(scopeDisaster.affectedFamiliesCount)} reported families
+            </span>
+          )}
+          <button type="button" onClick={clearDisasterFilter} className="font-semibold underline underline-offset-2 hover:text-orange-800">
+            Clear filter
+          </button>
+        </div>
+      )}
 
-      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter households by relief fulfillment">
+      <div className={`${scopeDisaster ? "mt-4" : "mt-6"} flex flex-wrap gap-2`} role="tablist" aria-label="Filter households by relief fulfillment">
         {([
-          { id: "all", label: "All Affected Families", count: filtered.length },
+          { id: "all", label: "Verified Registry Households", count: verifiedProfiles.length },
           { id: "queue", label: "On Queue / Pending Delivery", count: queueCount },
           { id: "received", label: "Already Received Relief Goods", count: receivedCount },
         ] as const).map((item) => (
@@ -214,6 +206,8 @@ export default function FamiliesPage() {
         ))}
       </div>
 
+      {focusedDisasterId === null && (
+        <>
       <div className="sticky top-[88px] z-30 -mx-4 mt-8 border-y border-[#E4DDD0] bg-[#F6F1E7]/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#D6CEC0] bg-[#FCF9F2] px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-orange-300/60 hover:bg-[#F0EBE0]">
@@ -276,6 +270,8 @@ export default function FamiliesPage() {
           <span className="ml-auto font-mono text-xs text-khaki-600">{filtered.length} of {scopeFamilies.length} scoped families · urgency-first</span>
         </div>
       </div>}
+        </>
+      )}
 
       {fulfillmentFamilies.length === 0 ? (
         <div className="mt-12 rounded-2xl border border-dashed border-white/15 bg-white/5 px-5 py-10 text-center" role="tabpanel" aria-labelledby={`families-fulfillment-${fulfillmentFilter}`}>

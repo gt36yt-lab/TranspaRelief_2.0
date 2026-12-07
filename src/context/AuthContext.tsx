@@ -47,6 +47,8 @@ function normalizeUser(value: unknown): AppUser | null {
     role,
     name: value.name,
     ...(typeof value.email === "string" ? { email: value.email } : {}),
+    ...(typeof value.createdAt === "string" ? { createdAt: value.createdAt } : {}),
+    ...(typeof value.lastActiveAt === "string" ? { lastActiveAt: value.lastActiveAt } : {}),
     ...(typeof value.walletAddress === "string" ? { walletAddress: value.walletAddress } : {}),
     ...(typeof value.displayNamePublic === "boolean" ? { displayNamePublic: value.displayNamePublic } : role === "donor" ? { displayNamePublic: true } : {}),
     ...(role === "lgu"
@@ -162,24 +164,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { ok: false as const, error: "That email belongs to another local account. Use a different email address." };
     }
     if (existingAccount) {
-      const returningUser = { ...existingAccount, name: normalizedName, email: normalizedEmail, verificationStatus: "verified" as const };
-      if (
-        returningUser.name !== existingAccount.name
-        || returningUser.email !== existingAccount.email
-        || existingAccount.verificationStatus !== "verified"
-      ) {
-        commitUsers(registeredUsers.map((candidate) => candidate.id === existingAccount.id ? returningUser : candidate));
-      }
+      const returningUser = {
+        ...existingAccount,
+        name: normalizedName,
+        email: normalizedEmail,
+        verificationStatus: "verified" as const,
+        lastActiveAt: new Date().toISOString(),
+      };
+      commitUsers(registeredUsers.map((candidate) => candidate.id === existingAccount.id ? returningUser : candidate));
       setUser(returningUser);
       return { ok: true as const, user: returningUser };
     }
 
+    const now = new Date().toISOString();
     const publicUser: AppUser = {
       id: makeUserId("public"),
       role: "public",
       name: normalizedName,
       email: normalizedEmail,
       verificationStatus: "verified",
+      createdAt: now,
+      lastActiveAt: now,
     };
     addRegisteredUser(publicUser);
     return { ok: true as const, user: publicUser };
@@ -192,8 +197,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .some((value) => value?.toLowerCase() === normalizedIdentifier),
     );
     if (!found) return { ok: false as const, error: "No local account matches that email, employee ID, family ID, or name." };
-    setUser(found);
-    return { ok: true as const, user: found };
+    const activeUser = { ...found, lastActiveAt: new Date().toISOString() };
+    commitUsers(registeredUsers.map((candidate) => candidate.id === found.id ? activeUser : candidate));
+    setUser(activeUser);
+    return { ok: true as const, user: activeUser };
   }
 
   function addRegisteredUser(newUser: AppUser) {

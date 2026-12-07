@@ -23,7 +23,8 @@ import {
 import { getFamilyReliefAllocation } from "../utils/reliefAllocation";
 import { notifyToast } from "../lib/toast";
 
-type Module = "audit" | "rbac" | "treasury" | "integrity";
+type Module = "audit" | "rbac" | "treasury" | "integrity" | "accounts";
+type AccountCategory = "families" | "agencies" | "public";
 type SupplierForm = Omit<WhitelistedSupplier, "id" | "verified" | "active">;
 
 const EMPTY_SUPPLIER: SupplierForm = {
@@ -32,6 +33,14 @@ const EMPTY_SUPPLIER: SupplierForm = {
   payoutAddress: "",
   category: "Food & Water",
 };
+
+function formatAccountDate(value?: string): string {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Not recorded"
+    : date.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+}
 
 function getDuplicateCases(families: ReturnType<typeof useFamilyRegistry>["families"]) {
   const grouped = new Map<string, typeof families>();
@@ -82,7 +91,7 @@ function getDuplicateCases(families: ReturnType<typeof useFamilyRegistry>["famil
 }
 
 export default function SystemAdminPage() {
-  const { user } = useAuth();
+  const { user, registeredUsers } = useAuth();
   const { families } = useFamilyRegistry();
   const {
     auditEntries,
@@ -98,6 +107,7 @@ export default function SystemAdminPage() {
     resolveAnomaly,
   } = useSystemGovernance();
   const [module, setModule] = useState<Module>("audit");
+  const [accountCategory, setAccountCategory] = useState<AccountCategory>("families");
   const [search, setSearch] = useState("");
   const [auditFilter, setAuditFilter] = useState("all");
   const [integrity, setIntegrity] = useState<"unchecked" | "valid" | "invalid">("unchecked");
@@ -124,6 +134,28 @@ export default function SystemAdminPage() {
       entry.actor, entry.agency, entry.actionType, entry.targetId, entry.before, entry.after,
     ].some((value) => value.toLowerCase().includes(search.toLowerCase()))), [auditEntries, auditFilter, search]);
   const actionTypes = useMemo(() => [...new Set(auditEntries.map((entry) => entry.actionType))].sort(), [auditEntries]);
+  const familyRecordsById = useMemo(
+    () => new Map(families.map((family) => [family.id.toUpperCase(), family])),
+    [families],
+  );
+  const verifiedFamilyAccounts = useMemo(
+    () => registeredUsers
+      .filter((account) => account.role === "family" && account.verificationStatus === "verified")
+      .sort((first, second) => first.name.localeCompare(second.name)),
+    [registeredUsers],
+  );
+  const verifiedAgencyAccounts = useMemo(
+    () => registeredUsers
+      .filter((account) => account.role === "lgu" && account.verificationStatus === "verified")
+      .sort((first, second) => first.name.localeCompare(second.name)),
+    [registeredUsers],
+  );
+  const publicAccounts = useMemo(
+    () => registeredUsers
+      .filter((account) => account.role === "public" || account.role === "donor")
+      .sort((first, second) => first.name.localeCompare(second.name)),
+    [registeredUsers],
+  );
 
   async function handlePermissionChange(role: GovernanceRole, action: GovernanceAction, allowed: boolean) {
     try {
@@ -208,12 +240,13 @@ export default function SystemAdminPage() {
           </div>
           <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">System Administrator only</span>
         </div>
-        <div className="mt-5 grid gap-2 sm:grid-cols-4">
+        <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {([
-            ["audit", "Immutable Admin Audit Log", ClipboardList],
-            ["rbac", "RBAC Matrix", Users],
-            ["treasury", "Treasury & Suppliers", Landmark],
-            ["integrity", "Duplicate & Anomaly Queue", Search],
+            ["audit", "Tamper-Proof Audit Log", ClipboardList],
+            ["rbac", "Agency Permissions (RBAC Matrix)", Users],
+            ["treasury", "Verified Local Supplier Whitelist", Landmark],
+            ["integrity", "Duplicate Family Anomaly Queue", Search],
+            ["accounts", "Existing Accounts", Users],
           ] as const).map(([id, label, Icon]) => (
             <button type="button" key={id} onClick={() => setModule(id)} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${module === id ? "border-[#B83A14] bg-white text-[#7C2D12] shadow-sm" : "border-[#E5DEC9] bg-white/70 text-[#334155] hover:bg-white"}`}>
               <Icon className="h-4 w-4" /> {label}
@@ -227,7 +260,7 @@ export default function SystemAdminPage() {
         <section className="mt-6 rounded-2xl border border-[#E5DEC9] bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-xl font-bold text-[#0F172A]">Immutable Admin Audit Log</h2>
+              <h2 className="font-display text-xl font-bold text-[#0F172A]">Tamper-Proof Audit Log</h2>
               <p className="mt-1 text-xs text-[#475569]">Append-only, SHA-256 hash-chained local audit records. Browser storage is demonstrative and is not a production immutable ledger.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -320,7 +353,7 @@ export default function SystemAdminPage() {
           </form>
 
           <section className="rounded-2xl border border-[#E5DEC9] bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2"><BadgeCheck className="h-5 w-5 text-emerald-700" /><h2 className="font-display text-xl font-bold text-[#0F172A]">Local Supplier Whitelist</h2></div>
+            <div className="flex items-center gap-2"><BadgeCheck className="h-5 w-5 text-emerald-700" /><h2 className="font-display text-xl font-bold text-[#0F172A]">Verified Local Supplier Whitelist</h2></div>
             <p className="mt-1 text-xs text-[#475569]">Only verified, active suppliers can be selected in Agency Portal payouts.</p>
             <form onSubmit={(event) => void submitSupplier(event)} className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold text-slate-800">Supplier name<input value={supplierDraft.name} onChange={(event) => setSupplierDraft({ ...supplierDraft, name: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" required /></label>
@@ -370,6 +403,112 @@ export default function SystemAdminPage() {
             })}
             {anomalies.length === 0 && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">No household duplicates or unusually large supply requests detected in the current registry.</p>}
           </div>
+        </section>
+      )}
+
+      {module === "accounts" && (
+        <section className="mt-6 rounded-2xl border border-[#E5DEC9] bg-white p-5 shadow-sm">
+          <div>
+            <h2 className="font-display text-xl font-bold text-[#0F172A]">Existing Accounts</h2>
+            <p className="mt-1 text-xs text-[#475569]">Verified family and agency accounts are listed separately from pending applications. Public accounts are tracked automatically.</p>
+            <p className="mt-1 text-xs text-[#475569]">Pending registrations remain in User &amp; Verification Approvals until approved.</p>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Existing account categories">
+            {([
+              ["families", "Verified Family Accounts", verifiedFamilyAccounts.length],
+              ["agencies", "Verified Agency Personnel", verifiedAgencyAccounts.length],
+              ["public", "Public Users", publicAccounts.length],
+            ] as const).map(([category, label, count]) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={accountCategory === category}
+                onClick={() => setAccountCategory(category)}
+                className={`rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${
+                  accountCategory === category
+                    ? "border-[#B83A14] bg-[#FFF7ED] text-[#7C2D12]"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {label} <span className="ml-1 font-mono">({count})</span>
+              </button>
+            ))}
+          </div>
+
+          {accountCategory === "families" && (
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {verifiedFamilyAccounts.map((account) => {
+                const family = familyRecordsById.get((account.familyId ?? "").toUpperCase());
+                const location = [
+                  account.barangay ?? family?.barangay,
+                  account.cityMunicipality ?? family?.cityMunicipality,
+                  account.province ?? family?.province,
+                ].filter(Boolean).join(", ");
+                return (
+                  <article key={account.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-xs font-bold text-slate-900">{account.familyId ?? "Family ID not provided"}</p>
+                        <h3 className="mt-1 text-sm font-bold text-slate-900">{family?.householdHeadName ?? account.name}</h3>
+                      </div>
+                      <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">Verified / Approved</span>
+                    </div>
+                    <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                      <div><dt className="font-semibold text-slate-500">Barangay / City</dt><dd className="mt-0.5 text-slate-800">{location || "Location not provided"}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">Assigned Disaster</dt><dd className="mt-0.5 text-slate-800">{family?.disasterName ?? "Not linked"}</dd></div>
+                    </dl>
+                  </article>
+                );
+              })}
+              {verifiedFamilyAccounts.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-5 text-center text-xs text-slate-600 md:col-span-2">No verified family accounts yet. Pending households are kept in the approvals queue.</p>}
+            </div>
+          )}
+
+          {accountCategory === "agencies" && (
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {verifiedAgencyAccounts.map((account) => {
+                const jurisdiction = [account.cityMunicipality, account.province, account.region].filter(Boolean).join(" · ");
+                const agency = account.agency === "LGU" ? "Government" : account.agency ?? "Government";
+                return (
+                  <article key={account.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{account.name}</h3>
+                        <p className="mt-1 text-xs text-slate-700">{agency} · {account.officeName ?? "Participating Office"}</p>
+                      </div>
+                      <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">Verified / Approved</span>
+                    </div>
+                    <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                      <div><dt className="font-semibold text-slate-500">Jurisdiction</dt><dd className="mt-0.5 text-slate-800">{jurisdiction || "Not specified"}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">Role</dt><dd className="mt-0.5 text-slate-800">{account.position ?? "Agency Personnel"}</dd></div>
+                    </dl>
+                  </article>
+                );
+              })}
+              {verifiedAgencyAccounts.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-5 text-center text-xs text-slate-600 md:col-span-2">No verified agency personnel accounts yet. Pending applications are kept in the approvals queue.</p>}
+            </div>
+          )}
+
+          {accountCategory === "public" && (
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {publicAccounts.map((account) => (
+                <article key={account.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">{account.name}</h3>
+                      <p className="mt-1 break-all text-xs text-slate-700">{account.email ?? "Email not provided"}</p>
+                    </div>
+                    <span className="rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-800">Auto-Tracked Public Account</span>
+                  </div>
+                  <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                    <div><dt className="font-semibold text-slate-500">Joined</dt><dd className="mt-0.5 text-slate-800">{formatAccountDate(account.createdAt)}</dd></div>
+                    <div><dt className="font-semibold text-slate-500">Last Active</dt><dd className="mt-0.5 text-slate-800">{formatAccountDate(account.lastActiveAt)}</dd></div>
+                  </dl>
+                </article>
+              ))}
+              {publicAccounts.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-5 text-center text-xs text-slate-600 md:col-span-2">No public user accounts have been registered.</p>}
+            </div>
+          )}
         </section>
       )}
     </div>

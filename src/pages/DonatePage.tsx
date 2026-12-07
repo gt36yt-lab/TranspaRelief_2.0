@@ -14,6 +14,8 @@ import {
   Banknote,
   Wallet,
   Zap,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useWallet } from "../context/useWallet";
 import { useDonations } from "../context/DonationContext";
@@ -25,7 +27,7 @@ import { assetRates } from "../data/mockData";
 import { formatAsset, formatPhp, phpToAsset, truncateAddress } from "../lib/format";
 import { formatPhilippineLocation } from "../data/philippineLocations";
 import { notifyToast } from "../lib/toast";
-import { RELIEF_POOL_CATEGORIES, type ReliefPoolCategory, type WholeSystemAllocation } from "../types";
+import { RELIEF_POOL_CATEGORIES, type DisasterReport, type Family, type ReliefPoolCategory, type WholeSystemAllocation } from "../types";
 import { calculateWholeSystemAllocation, getDisasterTrackedFunding } from "../utils/wholeSystemAllocation";
 import {
   CONTRACT_ID,
@@ -102,11 +104,35 @@ function isOpenCampaign(status: string): boolean {
   return status === "Verified" || status === "Active Response" || status === "Recovery";
 }
 
+function getCategoryEquivalent(category: ReliefPoolCategory, campaign: DisasterReport, families: Family[]): string | null {
+  const keywords: Record<ReliefPoolCategory, RegExp> = {
+    "Food & Water": /food|rice|water/i,
+    "Shelter & Roofing": /shelter|tarpaulin|roof|sheet/i,
+    "Medical & Hygiene": /medical|medicine|hygiene|sanitary/i,
+    "Livelihood Recovery": /livelihood|seed|tool|fishing/i,
+  };
+  const needs = families
+    .filter((family) => {
+      const disasterName = family.disasterName.trim().toLocaleLowerCase("en");
+      return disasterName === campaign.title.trim().toLocaleLowerCase("en")
+        || disasterName === campaign.id.trim().toLocaleLowerCase("en");
+    })
+    .flatMap((family) => family.needs)
+    .filter((need) => need.unitCostPhp > 0 && keywords[category].test(need.label));
+  const example = needs[0];
+  if (!example) return null;
+  const units = Math.floor(2500 / example.unitCostPhp);
+  return units > 0 ? `₱2,500 ≈ ${units} × ${example.label} at verified request unit cost` : null;
+}
+
 export default function DonatePage() {
   const [params] = useSearchParams();
   const disasterId = params.get("disaster");
   const [poolSelection, setPoolSelection] = useState<{ disasterId: string | null; pool: ReliefPoolCategory } | null>(null);
   const [wholeSystemSelected, setWholeSystemSelected] = useState(false);
+  const [selectedPath, setSelectedPath] = useState<"national" | "campaign" | null>(null);
+  const activePath = selectedPath ?? (disasterId ? "campaign" : "national");
+  const [categoryMode, setCategoryMode] = useState(false);
   const selectedPool = poolSelection?.disasterId === disasterId ? poolSelection.pool : null;
   const { families } = useFamilyRegistry();
   const { disasters } = useDisasters();
@@ -115,7 +141,7 @@ export default function DonatePage() {
     () => disasters.find((report) => report.id === disasterId && isOpenCampaign(report.status)) ?? null,
     [disasterId, disasters],
   );
-  const activeCampaign = selectedPool || wholeSystemSelected ? null : disasterCampaign;
+  const activeCampaign = wholeSystemSelected ? null : disasterCampaign;
 
   function selectReliefPool(pool: ReliefPoolCategory | null) {
     setWholeSystemSelected(false);
@@ -147,15 +173,16 @@ export default function DonatePage() {
   const assetAmount = phpToAsset(phpAmount, rate);
 
   const memoText = activeCampaign
-    ? `${activeCampaign.id} relief`
+    ? `${activeCampaign.id}${selectedPool ? ` ${selectedPool}` : ""} relief`
     : selectedPool ? `${selectedPool} relief pool` : wholeSystemSelected ? "TranspaRelief whole-system relief pool" : "TranspaRelief donation";
 
   const openCampaigns = disasters.filter((report) => isOpenCampaign(report.status));
   const campaignFunding = activeCampaign
     ? getDisasterTrackedFunding(activeCampaign, donations, families)
     : 0;
-  const campaignProgress = activeCampaign && activeCampaign.estimatedImpactPhp > 0
-    ? Math.min(100, (campaignFunding / activeCampaign.estimatedImpactPhp) * 100)
+  const campaignTarget = activeCampaign?.totalVerifiedNeedPhp ?? activeCampaign?.estimatedImpactPhp ?? 0;
+  const campaignProgress = campaignTarget > 0
+    ? Math.min(100, (campaignFunding / campaignTarget) * 100)
     : 0;
 
   async function handleFriendbot() {
@@ -356,105 +383,115 @@ export default function DonatePage() {
       <h1 className="mt-1 font-display text-3xl font-bold text-ink-950">{heading}</h1>
       <p className="mt-2 max-w-xl text-sm text-khaki-700">{subhead}</p>
 
-      {activeCampaign ? (
-        <section className="mt-5 rounded-xl border border-alert-500/30 bg-alert-500/5 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-alert-700">Option 2 · Selected verified campaign · {activeCampaign.id} · {activeCampaign.status}</span>
-              <p className="mt-1 text-xs text-khaki-700">{formatPhilippineLocation(activeCampaign)} · {activeCampaign.barangaysAffected.join(", ")}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setWholeSystemSelected(true)} className="text-xs font-semibold text-verified-700 underline underline-offset-2">Use whole-system pool</button>
-              <Link to="/" className="text-xs font-semibold text-signal-700 underline underline-offset-2">View Disaster Watch</Link>
-            </div>
-          </div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-200"><div className="h-full rounded-full bg-verified-500" style={{ width: `${campaignProgress}%` }} /></div>
-          <p className="mt-1 flex justify-between text-[10px] text-khaki-600"><span>{formatPhp(campaignFunding)} tracked in this browser</span><span>{campaignProgress.toFixed(1)}% of estimated impact</span></p>
-          <p className="mt-2 text-[10px] leading-relaxed text-khaki-600">Campaign contributions are sent to the configured treasury address and tagged with this disaster ID; local browser campaign totals are tracking data, not a segregated bank account.</p>
-        </section>
-      ) : selectedPool ? (
-        <section className="mt-5 rounded-xl border border-verified-500/30 bg-verified-500/5 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-base font-bold text-ink-950">Option 3 · Selected needs category · {selectedPool}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-khaki-700">This pooled contribution is not assigned to a named household. Relief eligibility remains needs-assessed.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => selectReliefPool(null)} className="min-h-11 rounded-lg border border-paper-300 px-3 py-2 text-sm font-semibold text-ink-950 hover:border-signal-500">
-                Choose another giving option
-              </button>
-              <button type="button" onClick={() => { setPoolSelection(null); setWholeSystemSelected(true); }} className="min-h-11 rounded-lg border border-verified-500/40 px-3 py-2 text-sm font-semibold text-verified-700 hover:bg-verified-500/10">
-                Choose whole-system pool
-              </button>
-            </div>
-          </div>
-        </section>
-      ) : wholeSystemSelected ? (
-        <section className="mt-5 space-y-3 rounded-xl border-2 border-verified-500/50 bg-verified-500/5 p-4 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-display text-base font-bold text-ink-950">Option 1 · Whole-System Relief Pool (Total Inflow — Auto-Allocated)</h2>
-              <span className="mt-2 inline-flex rounded-full border border-verified-500/40 bg-verified-500/10 px-2.5 py-1 font-mono text-[9px] font-bold tracking-widest text-verified-700">AUTOMATIC PRIORITY DISTRIBUTION</span>
-              <p className="mt-2 max-w-2xl text-xs leading-relaxed text-khaki-700">Contributions go directly into TranspaRelief&apos;s Total Inflow and are automatically allocated by the system across active verified disasters based on Priority Tier (Wave 1 Very High Priority first) and current funding shortfall.</p>
-            </div>
-            <button type="button" onClick={() => setWholeSystemSelected(false)} className="min-h-11 rounded-lg border border-paper-300 px-3 py-2 text-sm font-semibold text-ink-950 hover:border-signal-500">
-              Choose another giving option
-            </button>
-          </div>
-          {wholeSystemPreview && <WholeSystemAllocationPreview allocation={wholeSystemPreview} />}
-        </section>
-      ) : (
-        <section className="mt-5 rounded-xl border border-paper-300 bg-paper-50 p-4 shadow-sm transition-all duration-200 hover:shadow-lg">
-          <div className="rounded-xl border-2 border-verified-500/40 bg-verified-500/5 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-base font-bold text-ink-950">Option 1 · Whole-System Relief Pool (Total Inflow — Auto-Allocated)</h2>
-                <span className="mt-2 inline-flex rounded-full border border-verified-500/40 bg-verified-500/10 px-2.5 py-1 font-mono text-[9px] font-bold tracking-widest text-verified-700">AUTOMATIC PRIORITY DISTRIBUTION</span>
-                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-khaki-700">Contributions go directly into TranspaRelief&apos;s Total Inflow and are automatically allocated by the system across active verified disasters based on Priority Tier (Wave 1 Very High Priority first) and current funding shortfall.</p>
-              </div>
-              <button type="button" onClick={() => {
-                setPoolSelection(null);
-                setWholeSystemSelected(true);
-                setSendState("idle");
-                setErrorMsg(null);
-              }} className="min-h-11 rounded-full bg-verified-500 px-4 py-2 text-sm font-semibold text-ink-1000 hover:bg-verified-400">
-                Donate to whole system
-              </button>
-            </div>
+      <section className="mt-5 space-y-3">
+        <button
+          type="button"
+          aria-expanded={activePath === "national"}
+          onClick={() => {
+            setSelectedPath("national");
+            setWholeSystemSelected(true);
+            setPoolSelection(null);
+            setCategoryMode(false);
+            setSendState("idle");
+            setErrorMsg(null);
+          }}
+          className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left ${activePath === "national" ? "border-emerald-500/50 bg-emerald-500/10" : "border-paper-300 bg-paper-50"}`}
+        >
+          <span>
+            <span className="block text-sm font-bold text-ink-950">Path A — National Rapid Response Pool</span>
+            <span className="mt-1 block text-xs text-khaki-700">Flexible reserve for the most urgent verified funding gap.</span>
+          </span>
+          {activePath === "national" ? <ChevronUp className="h-4 w-4 text-emerald-700" /> : <ChevronDown className="h-4 w-4 text-khaki-600" />}
+        </button>
+        {activePath === "national" && (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+            <span className="inline-flex rounded-full border border-verified-500/40 bg-verified-500/10 px-2.5 py-1 font-mono text-[9px] font-bold tracking-widest text-verified-700">AUTOMATIC PRIORITY DISTRIBUTION</span>
+            <p className="mt-2 text-xs leading-relaxed text-khaki-700">Administrators deploy this flexible reserve to the active calamity with the most urgent verified shortfall. No household receives a direct donation.</p>
             {wholeSystemPreview && <div className="mt-3"><WholeSystemAllocationPreview allocation={wholeSystemPreview} /></div>}
-          </div>
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div><h2 className="font-display text-base font-bold text-ink-950">Option 2 · Choose a verified disaster campaign</h2><p className="mt-1 text-[11px] text-khaki-600">Browse verified response and recovery campaigns in all island groups.</p></div>
-            <Link to="/" className="text-[11px] font-semibold text-signal-700 underline underline-offset-2">Explore Disaster Watch</Link>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {openCampaigns.map((report) => <Link key={report.id} onClick={() => { setWholeSystemSelected(false); setPoolSelection(null); }} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 transition-colors hover:border-signal-500">
-              <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
-              <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
-              <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.status}</span>
-              <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-verified-700">Support this campaign <ArrowRight className="h-3 w-3" /></span>
-            </Link>)}
-            {openCampaigns.length === 0 && <p className="text-xs text-khaki-600">No open disaster campaigns are available.</p>}
-          </div>
-        </section>
-      )}
-
-      <section className="mt-4 rounded-xl border border-paper-300 bg-paper-50 p-4">
-        <h2 className="font-display text-base font-bold text-ink-950">Option 3 · Choose a needs category pool</h2>
-        <p className="mt-1 text-xs leading-relaxed text-khaki-700">Funds are pooled for prioritized relief. Individual household donations are not available.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {RELIEF_POOL_CATEGORIES.map((pool) => (
-            <button
-              key={pool}
-              type="button"
-              onClick={() => { selectReliefPool(pool); setSendState("idle"); setErrorMsg(null); }}
-              aria-pressed={selectedPool === pool}
-              className={`min-h-11 rounded-lg border p-3 text-left text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 ${selectedPool === pool ? "border-verified-400 bg-verified-500/10 text-ink-950 ring-1 ring-verified-400/40" : "border-paper-300 bg-paper-100 text-ink-950 hover:border-verified-500"}`}
-            >
-              {pool}
+            <button type="button" onClick={() => { setWholeSystemSelected(true); setPoolSelection(null); }} className="mt-3 min-h-11 rounded-full bg-verified-500 px-4 py-2 text-sm font-semibold text-ink-1000 hover:bg-verified-400">
+              {wholeSystemSelected ? "National pool selected" : "Select National Rapid Response Pool"}
             </button>
-          ))}
-        </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          aria-expanded={activePath === "campaign"}
+          onClick={() => {
+            setSelectedPath("campaign");
+            setWholeSystemSelected(false);
+          }}
+          className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left ${activePath === "campaign" ? "border-orange-400/50 bg-orange-50" : "border-paper-300 bg-paper-50"}`}
+        >
+          <span>
+            <span className="block text-sm font-bold text-ink-950">Path B — Specific Disaster Campaign</span>
+            <span className="mt-1 block text-xs text-khaki-700">Fund the campaign directly or choose a local relief category.</span>
+          </span>
+          {activePath === "campaign" ? <ChevronUp className="h-4 w-4 text-orange-800" /> : <ChevronDown className="h-4 w-4 text-khaki-600" />}
+        </button>
+        {activePath === "campaign" && (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
+            {activeCampaign ? (
+              <div className="rounded-lg border border-orange-200 bg-white p-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-orange-800">{activeCampaign.id} · {activeCampaign.status}</span>
+                    <h2 className="mt-1 text-sm font-bold text-ink-950">{activeCampaign.title}</h2>
+                    <p className="mt-1 text-xs text-khaki-700">{formatPhilippineLocation(activeCampaign)} · {activeCampaign.barangaysAffected.join(", ")}</p>
+                  </div>
+                  <Link to="/" className="text-xs font-semibold text-signal-700 underline underline-offset-2">Disaster Watch</Link>
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-200"><div className="h-full rounded-full bg-verified-500" style={{ width: `${campaignProgress}%` }} /></div>
+                <p className="mt-1 flex justify-between text-[10px] text-khaki-600"><span>{formatPhp(campaignFunding)} tracked</span><span>{campaignProgress.toFixed(1)}% of target need</span></p>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-khaki-700">Choose an open, verified disaster campaign. Donate from a Disaster Watch page to preselect its campaign.</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {openCampaigns.map((report) => <Link key={report.id} onClick={() => { setWholeSystemSelected(false); setPoolSelection(null); setSelectedPath("campaign"); }} to={`/donate?disaster=${encodeURIComponent(report.id)}`} className="rounded-lg border border-paper-300 bg-white p-3 transition-colors hover:border-signal-500">
+                    <span className="font-mono text-[9px] uppercase tracking-wide text-khaki-500">{report.islandGroup} · {report.region}</span>
+                    <span className="mt-1 block text-xs font-semibold text-ink-950">{report.title}</span>
+                    <span className="mt-1 block text-[10px] text-khaki-600">{report.cityMunicipality}, {report.province} · {report.status}</span>
+                    <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-verified-700">Select campaign <ArrowRight className="h-3 w-3" /></span>
+                  </Link>)}
+                  {openCampaigns.length === 0 && <p className="text-xs text-khaki-600">No open disaster campaigns are available.</p>}
+                </div>
+              </>
+            )}
+
+            {activeCampaign && (
+              <div className="mt-4">
+                <p className="text-xs font-semibold text-ink-950">Choose how your campaign contribution is allocated</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <button type="button" onClick={() => { setCategoryMode(false); selectReliefPool(null); }} aria-pressed={!categoryMode} className={`rounded-lg border p-3 text-left ${!categoryMode ? "border-verified-500 bg-verified-500/10" : "border-paper-300 bg-white"}`}>
+                    <span className="block text-xs font-bold text-ink-950">Most Urgent Needs</span>
+                    <span className="mt-1 block text-[10px] text-khaki-700">Default · local responders allocate by verified ground priorities.</span>
+                  </button>
+                  <button type="button" onClick={() => setCategoryMode(true)} aria-pressed={categoryMode} className={`rounded-lg border p-3 text-left ${categoryMode ? "border-verified-500 bg-verified-500/10" : "border-paper-300 bg-white"}`}>
+                    <span className="block text-xs font-bold text-ink-950">Specific Relief Category</span>
+                    <span className="mt-1 block text-[10px] text-khaki-700">Tag the campaign transaction for Proof-of-Delivery tracking.</span>
+                  </button>
+                </div>
+                {categoryMode && (
+                  <div className="mt-3 rounded-lg border border-paper-200 bg-white p-3">
+                    <p className="text-[11px] text-khaki-700">Select a verified local shortage. The campaign ID and category are recorded together for ledger and delivery tracking.</p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {RELIEF_POOL_CATEGORIES.map((pool) => (
+                        <button key={pool} type="button" onClick={() => { selectReliefPool(pool); setSendState("idle"); setErrorMsg(null); }} aria-pressed={selectedPool === pool} className={`min-h-11 rounded-lg border p-3 text-left text-xs font-semibold text-ink-950 ${selectedPool === pool ? "border-verified-500 bg-verified-500/10 ring-1 ring-verified-400/40" : "border-paper-300 hover:border-verified-500"}`}>
+                          <span className="block">{pool}</span>
+                          <span className="mt-1 block text-[10px] font-medium text-khaki-700">
+                            {getCategoryEquivalent(pool, activeCampaign, families) ?? "Unit equivalent unavailable: no verified priced request is linked."}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {selectedPool && <p className="mt-2 text-xs font-semibold text-verified-700">Selected: {selectedPool} · PoD tracking enabled for this campaign contribution.</p>}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {(activeCampaign || selectedPool || wholeSystemSelected) && <>

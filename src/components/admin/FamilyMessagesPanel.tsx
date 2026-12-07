@@ -79,13 +79,13 @@ export function FamilyMessagesPanel() {
                     key={familyId}
                     type="button"
                     onClick={() => setSelectedFamilyId(familyId)}
-                    className={`w-full rounded-lg p-2.5 text-left ${selectedFamilyId === familyId ? "bg-ink-950 text-paper-50" : "text-ink-950 hover:bg-paper-100"}`}
+                    className={`w-full rounded-xl border p-2.5 text-left ${selectedFamilyId === familyId ? "border-slate-700 bg-slate-900" : "border-transparent text-ink-950 hover:bg-paper-100"}`}
                   >
                     <span className="flex items-center justify-between gap-2 text-xs font-semibold">
-                      {familyId}
+                      <span className={selectedFamilyId === familyId ? "!text-white font-bold" : "text-ink-950"}>{familyId}</span>
                       {unread > 0 && <span className="rounded-full bg-alert-500 px-2 py-0.5 text-[10px] text-ink-1000">{unread} unread</span>}
                     </span>
-                    <span className={`mt-1 block truncate text-[10px] ${selectedFamilyId === familyId ? "text-paper-200" : "text-khaki-600"}`}>
+                    <span className={`mt-1 block truncate text-[10px] ${selectedFamilyId === familyId ? "!text-slate-300" : "text-khaki-600"}`}>
                       {latest?.senderLabel}: {latest?.text}
                     </span>
                   </button>
@@ -119,18 +119,21 @@ export function FamilyMessagesPanel() {
               <div className="mt-3 max-h-96 space-y-3 overflow-y-auto rounded-xl border border-paper-200 bg-paper-100 p-3" aria-live="polite" aria-label="Family and LGU message history">
                 {selectedMessages.length === 0 ? (
                   <p className="py-8 text-center text-xs text-khaki-600">No messages in this thread. You can send the first response or follow-up.</p>
-                ) : selectedMessages.map((message) => (
-                  <article key={message.id} className={`max-w-[88%] rounded-2xl border p-3 ${message.senderRole === "family" ? "mr-auto border-white/10 bg-[#131C2E]" : "ml-auto border-orange-400/20 bg-orange-500/15"}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-ink-950">{message.senderLabel}</span>
-                      <span className="flex items-center gap-2 text-[10px] text-khaki-500">
-                        {unreadRole && message.unreadFor.includes(unreadRole) && <span className="rounded-full bg-alert-500/10 px-2 py-0.5 font-semibold text-alert-700">Unread</span>}
-                        {formatDate(message.sentAt)}
-                      </span>
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-khaki-800">{message.text}</p>
-                  </article>
-                ))}
+                ) : selectedMessages.map((message) => {
+                  const isFamilyMessage = message.senderRole === "family";
+                  return (
+                    <article key={message.id} className={`max-w-[88%] rounded-2xl border p-3 ${isFamilyMessage ? "mr-auto border-slate-700 bg-slate-900" : "ml-auto border-amber-300 bg-amber-50"}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className={`text-xs font-bold ${isFamilyMessage ? "!text-amber-300" : "!text-slate-950"}`}>{message.senderLabel}</span>
+                        <span className={`flex items-center gap-2 text-xs ${isFamilyMessage ? "!text-slate-300" : "!text-slate-600"}`}>
+                          {unreadRole && message.unreadFor.includes(unreadRole) && <span className="rounded-full bg-alert-500/10 px-2 py-0.5 font-semibold text-alert-700">Unread</span>}
+                          {formatDate(message.sentAt)}
+                        </span>
+                      </div>
+                      <p className={`mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed ${isFamilyMessage ? "!text-white" : "!text-slate-900"}`}>{message.text}</p>
+                    </article>
+                  );
+                })}
                 <div ref={messagesEndRef} />
               </div>
 
