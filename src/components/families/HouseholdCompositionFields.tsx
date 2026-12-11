@@ -4,7 +4,7 @@ const DEPENDENT_FIELDS = [
   { key: "infantsToddlers", label: "Infants/Toddlers (0–3 yrs)" },
   { key: "seniors", label: "Seniors (60+)" },
   { key: "pwds", label: "PWDs" },
-  { key: "femaleMenstruatingAge", label: "Female Members (Menstruating Age)" },
+  { key: "femaleMenstruatingAge", label: "Pregnant Woman/Women" },
 ] as const;
 
 export function HouseholdCompositionFields({

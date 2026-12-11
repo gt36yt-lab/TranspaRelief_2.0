@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { BookOpenCheck, ChevronDown, HandCoins, Menu, Radar, Users, X } from "lucide-react";
 import { WalletButton } from "../ui/WalletButton";
+import { TranspaReliefLogo } from "../ui/TranspaReliefLogo";
 import { useAuth } from "../../context/AuthContext";
 import { useDisasters } from "../../context/DisasterContext";
 import { useFocusMode } from "../../context/FocusModeContext";
@@ -217,8 +218,8 @@ export function Navbar() {
             to="/"
             className="group flex min-w-0 shrink items-center gap-2.5 rounded-xl border border-amber-400/45 bg-amber-400/15 px-3 py-1.5 shadow-[0_0_16px_rgba(251,191,36,0.12)] transition-colors"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-amber-300 text-amber-300">
-              <Radar className="h-4.5 w-4.5 transition-transform duration-200 group-hover:scale-110" strokeWidth={2.25} />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full">
+              <TranspaReliefLogo className="h-9 w-9 transition-transform duration-200 group-hover:scale-110" />
             </span>
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="font-display text-base !font-bold tracking-tight !text-white">TranspaRelief</span>
@@ -233,7 +234,7 @@ export function Navbar() {
             className="group inline-flex h-10 min-w-0 shrink-0 items-center rounded-full border border-amber-400/50 bg-slate-900/90 text-amber-300 transition-colors hover:bg-slate-800"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
-              <Radar aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+              <TranspaReliefLogo className="h-9 w-9" />
             </span>
             <span className="max-w-0 -translate-x-2 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2.5 group-hover:max-w-[220px] group-hover:translate-x-0 group-hover:opacity-100">
               <span className="block font-display text-sm font-bold text-white">TranspaRelief</span>
