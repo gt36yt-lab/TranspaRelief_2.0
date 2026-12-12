@@ -575,12 +575,15 @@ html, body, #root {
   }
 
   #donation-receipt,
-  #donation-receipt * {
+  #donation-receipt *,
+  #in-kind-delivery-pass,
+  #in-kind-delivery-pass * {
     visibility: visible !important;
     color: #0f172a !important;
   }
 
-  #donation-receipt {
+  #donation-receipt,
+  #in-kind-delivery-pass {
     position: absolute;
     inset: 0 auto auto 0;
     width: 100%;
@@ -591,7 +594,8 @@ html, body, #root {
     box-shadow: none !important;
   }
 
-  #donation-receipt .receipt-actions {
+  #donation-receipt .receipt-actions,
+  #in-kind-delivery-pass .receipt-actions {
     display: none !important;
   }
 }

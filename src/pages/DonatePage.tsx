@@ -23,6 +23,7 @@ import { useAuth } from "../context/AuthContext";
 import { useFamilyRegistry } from "../context/FamilyRegistryContext";
 import { useDisasters } from "../context/DisasterContext";
 import { DonorContributionUpdates } from "../components/donations/DonorContributionUpdates";
+import { InKindDonationForm } from "../components/donations/InKindDonationForm";
 import { assetRates } from "../data/mockData";
 import { formatAsset, formatPhp, phpToAsset, truncateAddress } from "../lib/format";
 import { formatPhilippineLocation } from "../data/philippineLocations";
@@ -126,7 +127,8 @@ function getCategoryEquivalent(category: ReliefPoolCategory, campaign: DisasterR
 }
 
 export default function DonatePage() {
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
+  const [donationMode, setDonationMode] = useState<"monetary" | "in-kind">("monetary");
   const disasterId = params.get("disaster");
   const [poolSelection, setPoolSelection] = useState<{ disasterId: string | null; pool: ReliefPoolCategory } | null>(null);
   const [wholeSystemSelected, setWholeSystemSelected] = useState(false);
@@ -146,6 +148,22 @@ export default function DonatePage() {
   function selectReliefPool(pool: ReliefPoolCategory | null) {
     setWholeSystemSelected(false);
     setPoolSelection(pool ? { disasterId, pool } : null);
+  }
+
+  function selectMonetaryCampaign(campaignId: string) {
+    const nextParams = new URLSearchParams(params);
+    if (campaignId) {
+      nextParams.set("disaster", campaignId);
+      setSelectedPath("campaign");
+      setWholeSystemSelected(false);
+    } else {
+      nextParams.delete("disaster");
+      setSelectedPath("national");
+      setWholeSystemSelected(true);
+    }
+    setPoolSelection(null);
+    setCategoryMode(false);
+    setSearchParams(nextParams, { replace: true });
   }
   const { address, status, balances, network, connect } = useWallet();
   const { donations, addDonation } = useDonations();
@@ -378,11 +396,50 @@ export default function DonatePage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
       <span className="font-mono text-[11px] uppercase tracking-widest text-khaki-600">
-        Donate via Stellar
+        {donationMode === "monetary" ? "Donate via Stellar" : "In-Kind Relief Goods Pledge"}
       </span>
-      <h1 className="mt-1 font-display text-3xl font-bold text-ink-950">{heading}</h1>
-      <p className="mt-2 max-w-xl text-sm text-khaki-700">{subhead}</p>
+      <h1 className="mt-1 font-display text-3xl font-bold text-ink-950">
+        {donationMode === "monetary" ? heading : "Pledge Specific Relief Goods"}
+      </h1>
+      <p className="mt-2 max-w-xl text-sm text-khaki-700">
+        {donationMode === "monetary" ? subhead : "Provide goods directly to a selected active disaster campaign. No monetary payment is collected in this flow."}
+      </p>
 
+      <section aria-label="Donation type" className="mt-5 rounded-2xl border-2 border-slate-950 bg-slate-950 p-2 shadow-md">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            aria-pressed={donationMode === "monetary"}
+            onClick={() => setDonationMode("monetary")}
+            className={`min-h-14 rounded-xl px-4 py-3 text-left text-sm font-bold transition-colors ${donationMode === "monetary" ? "bg-white text-slate-950 ring-2 ring-emerald-300" : "bg-slate-800 text-white hover:bg-slate-700"}`}
+          >
+            Monetary Donation (PHP / Crypto)
+          </button>
+          <button
+            type="button"
+            aria-pressed={donationMode === "in-kind"}
+            onClick={() => setDonationMode("in-kind")}
+            className={`min-h-14 rounded-xl px-4 py-3 text-left text-sm font-bold transition-colors ${donationMode === "in-kind" ? "bg-emerald-300 text-slate-950 ring-2 ring-white" : "bg-slate-800 text-white hover:bg-slate-700"}`}
+          >
+            Specific Relief Goods (In-Kind)
+          </button>
+        </div>
+      </section>
+
+      {donationMode === "monetary" ? <>
+      <label className="mt-4 block rounded-xl border border-paper-300 bg-paper-50 p-4 text-xs font-semibold text-ink-950">
+        Target disaster campaign <span className="font-normal text-khaki-600">(optional for the national rapid-response pool)</span>
+        <select
+          value={activeCampaign?.id ?? ""}
+          onChange={(event) => selectMonetaryCampaign(event.target.value)}
+          className="mt-2 w-full rounded-lg border border-paper-300 bg-white px-3 py-3 text-sm text-ink-950"
+        >
+          <option value="">No specific campaign — use the national pool or choose Path B below</option>
+          {openCampaigns.map((report) => (
+            <option key={report.id} value={report.id}>{report.id} · {report.title}</option>
+          ))}
+        </select>
+      </label>
       <section className="mt-5 space-y-3">
         <button
           type="button"
@@ -821,10 +878,13 @@ export default function DonatePage() {
         )}
       </section>
       </>}
+      </> : <InKindDonationForm />}
+      {donationMode === "monetary" && (
       <DonorContributionUpdates
         connectedAddress={address ?? null}
         enteredDonorName={publicDonorName}
       />
+      )}
     </div>
   );
 }

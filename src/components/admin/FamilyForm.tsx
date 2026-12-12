@@ -111,7 +111,10 @@ export function FamilyForm() {
       String(composition.infantsToddlers),
       String(composition.seniors),
       String(composition.pwds),
-      String(composition.femaleMenstruatingAge),
+      // Preserve the legacy FAM3 slot; current readers also receive both independent counts.
+      String(composition.femaleCount),
+      String(composition.femaleCount),
+      String(composition.pregnantCount),
     ].map((part, index) => index < 3 ? part : encodeURIComponent(part)).join("|"));
     setIdentityReference("");
     setNeeds([{ id: "draft-after-submit", label: "", quantity: 1, unitCostPhp: 0 }]);
@@ -137,7 +140,8 @@ export function FamilyForm() {
           encodedProvince, encodedProvinceCode, encodedCity, encodedCityCode,
           encodedBarangay, encodedBarangayCode, importedSize, encodedUrgency,
           encodedNeeds, encodedDisaster, encodedInfants = "0", encodedSeniors = "0",
-          encodedPwds = "0", encodedFemaleMenstruatingAge = "0",
+          encodedPwds = "0", encodedLegacyFemaleCount = "0",
+          encodedFemaleCount = encodedLegacyFemaleCount, encodedPregnantCount = "0",
         ] = parts;
         const importedGroup = decodeURIComponent(encodedGroup) as IslandGroup;
         if (!["Luzon", "Visayas", "Mindanao"].includes(importedGroup)) throw new Error("Invalid island group");
@@ -160,7 +164,9 @@ export function FamilyForm() {
           infantsToddlers: Number(decodeURIComponent(encodedInfants)) || 0,
           seniors: Number(decodeURIComponent(encodedSeniors)) || 0,
           pwds: Number(decodeURIComponent(encodedPwds)) || 0,
-          femaleMenstruatingAge: Number(decodeURIComponent(encodedFemaleMenstruatingAge)) || 0,
+          femaleCount: Number(decodeURIComponent(encodedFemaleCount)) || 0,
+          pregnantCount: Number(decodeURIComponent(encodedPregnantCount)) || 0,
+          femaleMenstruatingAge: Number(decodeURIComponent(encodedLegacyFemaleCount)) || 0,
           urgency: normalizeUrgencyValue(decodeURIComponent(encodedUrgency)),
           needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
             const [label, quantity] = entry.split(":");
@@ -198,6 +204,8 @@ export function FamilyForm() {
           infantsToddlers: 0,
           seniors: 0,
           pwds: 0,
+          femaleCount: 0,
+          pregnantCount: 0,
           femaleMenstruatingAge: 0,
           urgency: normalizeUrgencyValue(decodeURIComponent(importedUrgency)),
           needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {
@@ -228,6 +236,8 @@ export function FamilyForm() {
         infantsToddlers: 0,
         seniors: 0,
         pwds: 0,
+        femaleCount: 0,
+        pregnantCount: 0,
         femaleMenstruatingAge: 0,
         urgency: normalizeUrgencyValue(importedUrgency),
         needs: importedNeeds.split(",").filter(Boolean).map((entry, index) => {

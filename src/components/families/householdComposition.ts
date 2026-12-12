@@ -2,7 +2,7 @@ import type { Family } from "../../types";
 
 export type HouseholdComposition = Pick<
   Family,
-  "members" | "householdSize" | "infantsToddlers" | "seniors" | "pwds" | "femaleMenstruatingAge"
+  "members" | "householdSize" | "infantsToddlers" | "seniors" | "pwds" | "femaleCount" | "pregnantCount"
 >;
 
 export const DEFAULT_HOUSEHOLD_COMPOSITION: HouseholdComposition = {
@@ -11,5 +11,6 @@ export const DEFAULT_HOUSEHOLD_COMPOSITION: HouseholdComposition = {
   infantsToddlers: 0,
   seniors: 0,
   pwds: 0,
-  femaleMenstruatingAge: 0,
+  femaleCount: 0,
+  pregnantCount: 0,
 };

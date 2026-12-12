@@ -1,15 +1,25 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { RELIEF_POOL_CATEGORIES, type DonorContributionStatus, type DonorContributionUpdate, type LedgerInflow } from "../types";
+import {
+  RELIEF_POOL_CATEGORIES,
+  type DonorContributionStatus,
+  type DonorContributionUpdate,
+  type InKindPledge,
+  type LedgerInflow,
+} from "../types";
 import { writeLocalStorageJson } from "../lib/localStorage";
 import { illustrativeDonations } from "../data/illustrativeDisasterRecords";
 
 const STORAGE_KEY = "transparelief.confirmed-donations";
 const DONOR_UPDATES_KEY = "transparelief.donor-contribution-updates";
+const IN_KIND_PLEDGES_KEY = "transparelief.in-kind-pledges";
 
 interface DonationContextValue {
   donations: LedgerInflow[];
   donorUpdates: DonorContributionUpdate[];
+  inKindPledges: InKindPledge[];
   addDonation: (donation: LedgerInflow) => void;
+  addInKindPledge: (pledge: InKindPledge) => void;
+  markInKindPledgeReceived: (pledgeId: string, receivedBy: string) => void;
   recordAllocationUpdate: (familyId: string, allocationId: string, relatedDonationIds?: string[], timestamp?: string) => void;
   recordClaimUpdate: (familyId: string, allocationId: string, relatedDonationIds?: string[], timestamp?: string) => void;
 }
@@ -66,6 +76,49 @@ function readStoredDonorUpdates(): DonorContributionUpdate[] {
   }
 }
 
+function isInKindPledge(value: unknown): value is InKindPledge {
+  if (typeof value !== "object" || value === null) return false;
+  const pledge = value as Record<string, unknown>;
+  return typeof pledge.id === "string"
+    && typeof pledge.disasterId === "string"
+    && typeof pledge.disasterTitle === "string"
+    && typeof pledge.itemsDescription === "string"
+    && (pledge.deliveryMethod === "drop_off" || pledge.deliveryMethod === "direct_delivery")
+    && typeof pledge.donorIdentityName === "string"
+    && typeof pledge.donorPublic === "boolean"
+    && typeof pledge.donorMobile === "string"
+    && typeof pledge.donorEmail === "string"
+    && typeof pledge.donorOriginCity === "string"
+    && pledge.conditionConfirmed === true
+    && pledge.inspectionAuthorized === true
+    && typeof pledge.signature === "string"
+    && typeof pledge.signatureAt === "string"
+    && (pledge.status === "pledged" || pledge.status === "received_verified")
+    && typeof pledge.timestamp === "string"
+    && (pledge.hubId === undefined || typeof pledge.hubId === "string")
+    && (pledge.hubName === undefined || typeof pledge.hubName === "string")
+    && (pledge.hubAddress === undefined || typeof pledge.hubAddress === "string")
+    && (pledge.hubOperatingHours === undefined || typeof pledge.hubOperatingHours === "string")
+    && (pledge.hubReceivingContact === undefined || typeof pledge.hubReceivingContact === "string")
+    && (pledge.dropOffDate === undefined || typeof pledge.dropOffDate === "string")
+    && (pledge.dropOffTimeWindow === undefined || typeof pledge.dropOffTimeWindow === "string")
+    && (pledge.courierDetails === undefined || typeof pledge.courierDetails === "string")
+    && (pledge.destination === undefined || typeof pledge.destination === "string")
+    && (pledge.expectedArrival === undefined || typeof pledge.expectedArrival === "string")
+    && (pledge.receivedAt === undefined || typeof pledge.receivedAt === "string")
+    && (pledge.receivedBy === undefined || typeof pledge.receivedBy === "string");
+}
+
+function readStoredInKindPledges(): InKindPledge[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(IN_KIND_PLEDGES_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter(isInKindPledge) : [];
+  } catch {
+    return [];
+  }
+}
+
 function createDonorUpdate(
   donation: LedgerInflow,
   status: DonorContributionStatus,
@@ -95,13 +148,20 @@ function createDonorUpdate(
 export function DonationProvider({ children }: { children: ReactNode }) {
   const [donations, setDonations] = useState<LedgerInflow[]>(readStoredDonations);
   const [donorUpdates, setDonorUpdates] = useState<DonorContributionUpdate[]>(readStoredDonorUpdates);
+  const [inKindPledges, setInKindPledges] = useState<InKindPledge[]>(readStoredInKindPledges);
   const donationsRef = useRef(donations);
   const donorUpdatesRef = useRef(donorUpdates);
+  const inKindPledgesRef = useRef(inKindPledges);
 
   useEffect(() => {
     writeLocalStorageJson(STORAGE_KEY, donations);
     donationsRef.current = donations;
   }, [donations]);
+
+  useEffect(() => {
+    writeLocalStorageJson(IN_KIND_PLEDGES_KEY, inKindPledges);
+    inKindPledgesRef.current = inKindPledges;
+  }, [inKindPledges]);
 
   useEffect(() => {
     function handleStorage(event: StorageEvent) {
@@ -114,6 +174,11 @@ export function DonationProvider({ children }: { children: ReactNode }) {
         const nextUpdates = readStoredDonorUpdates();
         donorUpdatesRef.current = nextUpdates;
         setDonorUpdates(nextUpdates);
+      }
+      if (event.key === IN_KIND_PLEDGES_KEY) {
+        const nextPledges = readStoredInKindPledges();
+        inKindPledgesRef.current = nextPledges;
+        setInKindPledges(nextPledges);
       }
     }
     window.addEventListener("storage", handleStorage);
@@ -134,6 +199,31 @@ export function DonationProvider({ children }: { children: ReactNode }) {
       setDonorUpdates(nextUpdates);
       writeLocalStorageJson(DONOR_UPDATES_KEY, nextUpdates);
     }
+  }
+
+  function addInKindPledge(pledge: InKindPledge) {
+    if (!isInKindPledge(pledge)) throw new Error("The in-kind pledge is incomplete or invalid.");
+    if (inKindPledgesRef.current.some((item) => item.id === pledge.id)) {
+      throw new Error("That in-kind pledge tracking ID is already in use.");
+    }
+    const nextPledges = [pledge, ...inKindPledgesRef.current];
+    writeLocalStorageJson(IN_KIND_PLEDGES_KEY, nextPledges);
+    inKindPledgesRef.current = nextPledges;
+    setInKindPledges(nextPledges);
+  }
+
+  function markInKindPledgeReceived(pledgeId: string, receivedBy: string) {
+    const pledge = inKindPledgesRef.current.find((item) => item.id === pledgeId);
+    if (!pledge) throw new Error("The in-kind pledge could not be found.");
+    if (pledge.status === "received_verified") return;
+    const nextPledges = inKindPledgesRef.current.map((item) =>
+      item.id === pledgeId
+        ? { ...item, status: "received_verified" as const, receivedAt: new Date().toISOString(), receivedBy }
+        : item,
+    );
+    writeLocalStorageJson(IN_KIND_PLEDGES_KEY, nextPledges);
+    inKindPledgesRef.current = nextPledges;
+    setInKindPledges(nextPledges);
   }
 
   function recordLifecycleUpdate(
@@ -172,7 +262,16 @@ export function DonationProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <DonationContext.Provider value={{ donations, donorUpdates, addDonation, recordAllocationUpdate, recordClaimUpdate }}>
+    <DonationContext.Provider value={{
+      donations,
+      donorUpdates,
+      inKindPledges,
+      addDonation,
+      addInKindPledge,
+      markInKindPledgeReceived,
+      recordAllocationUpdate,
+      recordClaimUpdate,
+    }}>
       {children}
     </DonationContext.Provider>
   );

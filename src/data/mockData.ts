@@ -163,6 +163,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 1,
     seniors: 1,
     pwds: 0,
+    femaleCount: 2,
+    pregnantCount: 1,
     femaleMenstruatingAge: 2,
     urgency: "Very High Priority",
     needs: [
@@ -184,6 +186,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 0,
     seniors: 1,
     pwds: 0,
+    femaleCount: 1,
+    pregnantCount: 0,
     femaleMenstruatingAge: 1,
     urgency: "High Priority",
     needs: [
@@ -205,6 +209,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 2,
     seniors: 0,
     pwds: 1,
+    femaleCount: 3,
+    pregnantCount: 1,
     femaleMenstruatingAge: 3,
     urgency: "Very High Priority",
     needs: [
@@ -226,6 +232,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 0,
     seniors: 1,
     pwds: 0,
+    femaleCount: 2,
+    pregnantCount: 0,
     femaleMenstruatingAge: 2,
     urgency: "Moderate Priority",
     needs: [
@@ -246,6 +254,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 1,
     seniors: 0,
     pwds: 0,
+    femaleCount: 2,
+    pregnantCount: 1,
     femaleMenstruatingAge: 2,
     urgency: "High Priority",
     needs: [
@@ -266,6 +276,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 0,
     seniors: 1,
     pwds: 0,
+    femaleCount: 1,
+    pregnantCount: 0,
     femaleMenstruatingAge: 1,
     urgency: "Moderate Priority",
     needs: [
@@ -286,6 +298,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 2,
     seniors: 1,
     pwds: 1,
+    femaleCount: 4,
+    pregnantCount: 1,
     femaleMenstruatingAge: 4,
     urgency: "Very High Priority",
     needs: [
@@ -307,6 +321,8 @@ const initialFamilies: Family[] = [
     infantsToddlers: 0,
     seniors: 0,
     pwds: 0,
+    femaleCount: 2,
+    pregnantCount: 0,
     femaleMenstruatingAge: 2,
     urgency: "High Priority",
     needs: [

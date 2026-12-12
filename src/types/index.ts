@@ -117,6 +117,8 @@ export interface NeedsAssessment {
   infantsToddlers?: number;
   seniors?: number;
   pwds?: number;
+  femaleCount?: number;
+  pregnantCount?: number;
   femaleMenstruatingAge?: number;
   observations: string;
   assessedByAgency?: AgencyType;
@@ -155,8 +157,10 @@ export interface Family {
   infantsToddlers: number;
   seniors: number;
   pwds: number;
+  femaleCount: number;
+  pregnantCount: number;
   pregnantOrLactatingMembers?: number;
-  femaleMenstruatingAge: number;
+  femaleMenstruatingAge?: number;
   urgency: UrgencyLevel;
   needs: FamilyNeedItem[];
   amountFundedPhp: number;
@@ -270,6 +274,40 @@ export interface LedgerInflow {
   reliefPool?: ReliefPoolCategory;
   wholeSystemAllocation?: WholeSystemAllocation;
   isIllustrative?: boolean;
+}
+
+export type InKindPledgeStatus = "pledged" | "received_verified";
+export type InKindDeliveryMethod = "drop_off" | "direct_delivery";
+
+export interface InKindPledge {
+  id: string;
+  disasterId: string;
+  disasterTitle: string;
+  itemsDescription: string;
+  deliveryMethod: InKindDeliveryMethod;
+  hubId?: string;
+  hubName?: string;
+  hubAddress?: string;
+  hubOperatingHours?: string;
+  hubReceivingContact?: string;
+  dropOffDate?: string;
+  dropOffTimeWindow?: string;
+  courierDetails?: string;
+  destination?: string;
+  expectedArrival?: string;
+  donorIdentityName: string;
+  donorPublic: boolean;
+  donorMobile: string;
+  donorEmail: string;
+  donorOriginCity: string;
+  conditionConfirmed: boolean;
+  inspectionAuthorized: boolean;
+  signature: string;
+  signatureAt: string;
+  status: InKindPledgeStatus;
+  timestamp: string;
+  receivedAt?: string;
+  receivedBy?: string;
 }
 
 export interface WholeSystemAllocationShare {

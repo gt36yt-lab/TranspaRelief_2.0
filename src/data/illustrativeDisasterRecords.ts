@@ -23,6 +23,8 @@ const FAMILY_PROFILES = [
     seniors: 0,
     pwds: 0,
     pregnantOrLactatingMembers: 0,
+    femaleCount: 2,
+    pregnantCount: 0,
     femaleMenstruatingAge: 2,
     urgencyRatings: { propertyDamage: 5, basicNeedsUrgency: 5, householdVulnerability: 4, livelihoodLoss: 4 },
     deliveryStatus: "in_transit",
@@ -33,6 +35,8 @@ const FAMILY_PROFILES = [
     seniors: 1,
     pwds: 0,
     pregnantOrLactatingMembers: 1,
+    femaleCount: 1,
+    pregnantCount: 1,
     femaleMenstruatingAge: 1,
     urgencyRatings: { propertyDamage: 4, basicNeedsUrgency: 4, householdVulnerability: 3, livelihoodLoss: 3 },
     deliveryStatus: "delivered",
@@ -43,6 +47,8 @@ const FAMILY_PROFILES = [
     seniors: 1,
     pwds: 1,
     pregnantOrLactatingMembers: 0,
+    femaleCount: 3,
+    pregnantCount: 0,
     femaleMenstruatingAge: 3,
     urgencyRatings: { propertyDamage: 3, basicNeedsUrgency: 3, householdVulnerability: 2, livelihoodLoss: 2 },
     deliveryStatus: "pending",
@@ -76,7 +82,7 @@ function createIllustrativeFamily(
   const weightedScore = calculateWeightedNeedsScore(profile.urgencyRatings);
   const priorityLevel = getNeedsPriorityLevel(weightedScore);
   const assessmentAt = new Date(Date.now() - (disasterIndex * 12 + profileIndex * 5 + 2) * 60 * 60 * 1000).toISOString();
-  const maternalNote = profile.pregnantOrLactatingMembers
+  const maternalNote = profile.pregnantCount
     ? " One pregnant or lactating member is included in the care plan."
     : "";
   const anomalyNote = ANOMALY_SAMPLE_FAMILY_IDS.has(familyId)
@@ -106,6 +112,8 @@ function createIllustrativeFamily(
     seniors: profile.seniors,
     pwds: profile.pwds,
     pregnantOrLactatingMembers: profile.pregnantOrLactatingMembers,
+    femaleCount: profile.femaleCount,
+    pregnantCount: profile.pregnantCount,
     femaleMenstruatingAge: profile.femaleMenstruatingAge,
     urgency: NEEDS_PRIORITY_LABELS[priorityLevel],
     needs: [],
@@ -135,6 +143,8 @@ function createIllustrativeFamily(
       infantsToddlers: profile.infantsToddlers,
       seniors: profile.seniors,
       pwds: profile.pwds,
+      femaleCount: profile.femaleCount,
+      pregnantCount: profile.pregnantCount,
       femaleMenstruatingAge: profile.femaleMenstruatingAge,
       observations: `Illustrative household assessment for ${disaster.title}; property condition and immediate needs verified for prototype display.${maternalNote}${anomalyNote}`,
       assessedByAgency: assessor,
@@ -147,6 +157,8 @@ function createIllustrativeFamily(
     infantsToddlers: family.infantsToddlers,
     seniors: family.seniors,
     pwds: family.pwds,
+    femaleCount: family.femaleCount,
+    pregnantCount: family.pregnantCount,
     pregnantOrLactatingMembers: family.pregnantOrLactatingMembers,
     femaleMenstruatingAge: family.femaleMenstruatingAge,
   });

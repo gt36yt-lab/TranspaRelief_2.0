@@ -4,7 +4,8 @@ const DEPENDENT_FIELDS = [
   { key: "infantsToddlers", label: "Infants/Toddlers (0–3 yrs)" },
   { key: "seniors", label: "Seniors (60+)" },
   { key: "pwds", label: "PWDs" },
-  { key: "femaleMenstruatingAge", label: "Pregnant Woman/Women" },
+  { key: "femaleCount", label: "Female Members (Menstruating Age)" },
+  { key: "pregnantCount", label: "Pregnant Woman/Women" },
 ] as const;
 
 export function HouseholdCompositionFields({
@@ -23,12 +24,13 @@ export function HouseholdCompositionFields({
       infantsToddlers: Math.min(value.infantsToddlers, members),
       seniors: Math.min(value.seniors, members),
       pwds: Math.min(value.pwds, members),
-      femaleMenstruatingAge: Math.min(value.femaleMenstruatingAge, members),
+      femaleCount: Math.min(value.femaleCount, members),
+      pregnantCount: Math.min(value.pregnantCount, members),
     });
   }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+    <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
       <label className="text-xs font-medium text-ink-950">
         Household Size
         <input

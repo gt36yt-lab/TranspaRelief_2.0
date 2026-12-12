@@ -1,6 +1,16 @@
 import type { ReliefAllocationPlan, ReliefPack } from "../../utils/reliefAllocation";
 import { formatPhp } from "../../lib/format";
 
+function getPackQuantityLabel(pack: ReliefPack) {
+  if (pack.id === "sanitary-napkin-pack") {
+    return `${pack.label} — ${pack.quantity} ${pack.quantity === 1 ? "pack" : "packs"} (1 per female member)`;
+  }
+  if (pack.id === "maternal-care-pack") {
+    return `${pack.label} — ${pack.quantity} ${pack.quantity === 1 ? "kit" : "kits"} (1 per pregnant woman)`;
+  }
+  return `${pack.quantity} × ${pack.label}`;
+}
+
 function PackList({ title, packs, darkSurface }: { title: string; packs: ReliefPack[]; darkSurface: boolean }) {
   if (packs.length === 0) return null;
   return (
@@ -9,8 +19,8 @@ function PackList({ title, packs, darkSurface }: { title: string; packs: ReliefP
       <ul className="mt-1 space-y-1">
         {packs.map((pack) => (
           <li key={pack.id} className={`text-[11px] ${darkSurface ? "text-slate-200" : "text-[#334155]"}`}>
-            <span className="font-semibold">{pack.quantity} × {pack.label}</span>
-            <span className={darkSurface ? "text-slate-300" : ""}> · {pack.unitPricePhp > 0 ? `${formatPhp(pack.unitPricePhp)} / unit` : "₱TBD / unit"}</span>
+            <span className="font-semibold">{getPackQuantityLabel(pack)}</span>
+            <span className={darkSurface ? "text-slate-300" : ""}> · {pack.unitPricePhp > 0 ? `${formatPhp(pack.unitPricePhp)} / ${pack.unit}` : `₱TBD / ${pack.unit}`}</span>
           </li>
         ))}
       </ul>
@@ -20,7 +30,7 @@ function PackList({ title, packs, darkSurface }: { title: string; packs: ReliefP
 
 export function ReliefPlanSummary({
   plan,
-  contentsLabel = "View Itemized Pack Contents (A–K)",
+  contentsLabel = "View Itemized Pack Contents (A–M)",
   darkSurface = false,
 }: {
   plan: ReliefAllocationPlan;

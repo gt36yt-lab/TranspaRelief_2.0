@@ -88,6 +88,8 @@ export function FamilyRegistryEditor() {
     infantsToddlers: draft.infantsToddlers,
     seniors: draft.seniors,
     pwds: draft.pwds,
+    femaleCount: draft.femaleCount,
+    pregnantCount: draft.pregnantCount,
     femaleMenstruatingAge: draft.femaleMenstruatingAge,
   });
 
@@ -149,7 +151,8 @@ export function FamilyRegistryEditor() {
         infantsToddlers: draft.infantsToddlers,
         seniors: draft.seniors,
         pwds: draft.pwds,
-        femaleMenstruatingAge: draft.femaleMenstruatingAge,
+        femaleCount: draft.femaleCount,
+        pregnantCount: draft.pregnantCount,
       }}
       onChange={(composition) => update(composition)}
     />

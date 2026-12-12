@@ -171,7 +171,8 @@ export function NeedsAssessmentPanel() {
       infantsToddlers: selected.infantsToddlers,
       seniors: selected.seniors,
       pwds: selected.pwds,
-      femaleMenstruatingAge: selected.femaleMenstruatingAge,
+      femaleCount: selected.femaleCount,
+      pregnantCount: selected.pregnantCount,
     } : DEFAULT_HOUSEHOLD_COMPOSITION);
     setError(null);
     setConfirmation(null);
@@ -188,7 +189,8 @@ export function NeedsAssessmentPanel() {
       infantsToddlers: selected.infantsToddlers,
       seniors: selected.seniors,
       pwds: selected.pwds,
-      femaleMenstruatingAge: selected.femaleMenstruatingAge,
+      femaleCount: selected.femaleCount,
+      pregnantCount: selected.pregnantCount,
     } : DEFAULT_HOUSEHOLD_COMPOSITION);
     setError(null);
     setConfirmation(null);

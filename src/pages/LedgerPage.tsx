@@ -15,7 +15,7 @@ import { getWholeSystemAllocationEntries } from "../utils/wholeSystemAllocation"
 import { illustrativeLedgerOutflows } from "../data/illustrativeDisasterRecords";
 import { useFocusMode } from "../context/FocusModeContext";
 
-type Filter = "all" | "inflow" | "outflow";
+type Filter = "all" | "inflow" | "outflow" | "in-kind";
 
 export default function LedgerPage() {
   const [filter, setFilter] = useState<Filter>("all");
@@ -36,7 +36,7 @@ export default function LedgerPage() {
   );
   const [calamitySearch, setCalamitySearch] = useState("");
   const [page, setPage] = useState(1);
-  const { donations } = useDonations();
+  const { donations, inKindPledges } = useDonations();
   const { disasters } = useDisasters();
   const { families, reliefAllocations } = useFamilyRegistry();
 
@@ -170,9 +170,23 @@ export default function LedgerPage() {
     ? 0
     : sorted.filter((entry) => entryMatchesActiveCalamity(entry)).length;
   const filtered = sorted.filter((e) =>
-    (filter === "all" || (filter === "inflow" ? e.type !== "outflow" : e.type === filter))
+    (filter !== "in-kind" && (filter === "all" || (filter === "inflow" ? e.type !== "outflow" : e.type === filter)))
     && (agencyFilter === "all" || (e.type === "outflow" && (e.fulfillingAgency ?? "LGU") === agencyFilter)),
   ).filter((entry) => entryMatchesActiveCalamity(entry) && entryMatchesSearch(entry));
+  const visiblePledges = (filter === "all" || filter === "in-kind")
+    ? inKindPledges
+      .filter((pledge) => activeCalamityId === "all" || pledge.disasterId === activeCalamityId)
+      .filter((pledge) => !normalizedSearch || searchSelectsActiveDisaster || [
+        pledge.id,
+        pledge.disasterId,
+        pledge.disasterTitle,
+        pledge.itemsDescription,
+        pledge.hubName,
+        pledge.hubAddress,
+        pledge.destination,
+        pledge.donorPublic ? pledge.donorIdentityName : "Anonymous Donor",
+      ].some((value) => value?.toLocaleLowerCase("en").includes(normalizedSearch)))
+    : [];
   const allClaimedAllocations = reliefAllocations
     .filter((allocation) => allocation.status === "claimed_verified"
       && (agencyFilter === "all" || allocation.sourceAgency === agencyFilter))
@@ -203,6 +217,12 @@ export default function LedgerPage() {
       timestamp: allocation.claimedAt ?? "",
       allocation,
     })),
+    ...visiblePledges.map((pledge) => ({
+      kind: "pledge" as const,
+      id: pledge.id,
+      timestamp: pledge.timestamp,
+      pledge,
+    })),
     ...filtered.map((entry) => ({
       kind: "entry" as const,
       id: entry.id,
@@ -216,6 +236,7 @@ export default function LedgerPage() {
   const currentFeedPage = feedItems.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
   const pageDeliveries = currentFeedPage.filter((item) => item.kind === "delivery");
   const pageClaims = currentFeedPage.filter((item) => item.kind === "claim");
+  const pagePledges = currentFeedPage.filter((item) => item.kind === "pledge");
   const pageEntries = currentFeedPage.filter((item) => item.kind === "entry");
 
   const totalInflow = filtered
@@ -336,7 +357,7 @@ export default function LedgerPage() {
       </div>
 
       <div className="mt-4 inline-flex rounded-full border border-paper-300 bg-paper-100 p-1">
-        {(["all", "inflow", "outflow"] as Filter[]).map((f) => (
+        {(["all", "inflow", "outflow", "in-kind"] as Filter[]).map((f) => (
           <button
             key={f}
             type="button"
@@ -345,7 +366,7 @@ export default function LedgerPage() {
               filter === f ? "bg-ink-950 text-paper-50" : "text-khaki-700 hover:text-ink-950"
             }`}
           >
-            {f}
+            {f === "in-kind" ? "In-Kind Relief Pledges" : f}
           </button>
         ))}
       </div>
@@ -401,6 +422,28 @@ export default function LedgerPage() {
           </article>
           );
         })}
+        {pagePledges.map(({ pledge }) => (
+          <article key={pledge.id} className="rounded-xl border-2 border-sky-800 bg-sky-50 p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold ${pledge.status === "received_verified" ? "border-emerald-700 bg-emerald-100 text-emerald-950" : "border-sky-800 bg-white text-sky-950"}`}>
+                  In-Kind Relief Pledge · {pledge.status === "received_verified" ? "Verified & Received at Hub" : "Pledged · Awaiting Drop-Off"}
+                </span>
+                <h2 className="mt-2 text-sm font-bold text-slate-950">{pledge.id} · {pledge.disasterId} — {pledge.disasterTitle}</h2>
+                <p className="mt-1 text-xs text-slate-700">Donor: {pledge.donorPublic ? pledge.donorIdentityName : "Anonymous Donor"} · {formatDate(pledge.timestamp)}</p>
+              </div>
+              <span className="rounded-full border border-sky-800 bg-white px-2.5 py-1 text-[10px] font-bold uppercase text-sky-950">Goods pledge</span>
+            </div>
+            <p className="mt-3 whitespace-pre-wrap rounded-lg border border-sky-200 bg-white p-3 text-xs leading-relaxed text-slate-900">{pledge.itemsDescription}</p>
+            <div className="mt-3 grid gap-2 text-xs text-slate-800 sm:grid-cols-2">
+              <p><strong>Delivery method:</strong> {pledge.deliveryMethod === "drop_off" ? "Drop-Off at Designated LGU / Evacuation Hub" : "Direct Delivery / Courier Dispatch"}</p>
+              <p><strong>Destination:</strong> {pledge.hubName ?? pledge.destination}{pledge.hubAddress ? ` · ${pledge.hubAddress}` : ""}</p>
+              {pledge.dropOffDate && <p><strong>Estimated drop-off:</strong> {pledge.dropOffDate} · {pledge.dropOffTimeWindow}</p>}
+              {pledge.expectedArrival && <p><strong>Expected arrival:</strong> {new Date(pledge.expectedArrival).toLocaleString("en-PH")}</p>}
+              {pledge.status === "received_verified" && <p className="sm:col-span-2"><strong>Verified received:</strong> {pledge.receivedAt ? formatDate(pledge.receivedAt) : ""} · {pledge.receivedBy}</p>}
+            </div>
+          </article>
+        ))}
         {pageEntries.map(({ entry }) => (
           <LedgerEntryRow key={entry.id} entry={entry} />
         ))}

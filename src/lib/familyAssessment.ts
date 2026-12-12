@@ -21,7 +21,7 @@ function isValidRatings(ratings: NeedsAssessmentRatings | undefined): ratings is
 function getDefaultRatings(family: Family): NeedsAssessmentRatings {
   const urgency = normalizeUrgencyValue(family.urgency);
   const vulnerableMembers = family.infantsToddlers + family.seniors + family.pwds
-    + (family.pregnantOrLactatingMembers ?? 0);
+    + family.pregnantCount;
 
   if (urgency === "Very High Priority") {
     return {
@@ -71,8 +71,8 @@ export function getFamilyVulnerabilityNote(family: Family): string {
       ? `${family.seniors} senior citizen${family.seniors === 1 ? "" : "s"}`
       : "",
     family.pwds > 0 ? `${family.pwds} PWD member${family.pwds === 1 ? "" : "s"}` : "",
-    (family.pregnantOrLactatingMembers ?? 0) > 0
-      ? `${family.pregnantOrLactatingMembers} pregnant/lactating mother${family.pregnantOrLactatingMembers === 1 ? "" : "s"}`
+    family.pregnantCount > 0
+      ? `${family.pregnantCount} pregnant/lactating mother${family.pregnantCount === 1 ? "" : "s"}`
       : "",
   ].filter(Boolean);
 
@@ -139,6 +139,8 @@ export function getFamilyPriorityDetails(family: Family): {
     infantsToddlers: existingAssessment?.infantsToddlers ?? family.infantsToddlers,
     seniors: existingAssessment?.seniors ?? family.seniors,
     pwds: existingAssessment?.pwds ?? family.pwds,
+    femaleCount: existingAssessment?.femaleCount ?? family.femaleCount,
+    pregnantCount: existingAssessment?.pregnantCount ?? family.pregnantCount,
     femaleMenstruatingAge: existingAssessment?.femaleMenstruatingAge ?? family.femaleMenstruatingAge,
     observations: existingAssessment?.observations || `Illustrative needs assessment for ${family.disasterName}.`,
     assessedByAgency: assessedBy,

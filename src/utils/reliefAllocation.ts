@@ -8,6 +8,8 @@ export interface ReliefAllocationInput {
   infantsToddlers?: number;
   seniors?: number;
   pwds?: number;
+  femaleCount?: number;
+  pregnantCount?: number;
   pregnantOrLactatingMembers?: number;
   femaleMenstruatingAge?: number;
 }
@@ -23,7 +25,7 @@ export interface ReliefPack {
 }
 
 export interface ItemizedPackContents {
-  letter: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L";
+  letter: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M";
   title: string;
   quantity: number;
   unit: string;
@@ -158,8 +160,9 @@ const PACK_CONTENTS = {
     "1 sachet powdered cereal, malt drink, or coffee",
   ],
   maternalCare: [
-    "Maternal hygiene and recovery supplies",
-    "Sealed nutrition items for a pregnant or lactating member",
+    "Prenatal vitamins with iron and folic acid",
+    "Maternal hygiene and birthing essentials",
+    "Nutritional supplements",
     "Local health-center referral information",
   ],
 } as const;
@@ -181,8 +184,8 @@ export function calculateReliefAllocation(input: ReliefAllocationInput): ReliefA
   const infants = validCount(input.infantsToddlers, members);
   const seniors = validCount(input.seniors, members);
   const pwds = validCount(input.pwds, members);
-  const pregnantOrLactatingMembers = validCount(input.pregnantOrLactatingMembers, members);
-  const menstruatingMembers = validCount(input.femaleMenstruatingAge, members);
+  const femaleCount = validCount(input.femaleCount ?? input.femaleMenstruatingAge, members);
+  const pregnantCount = validCount(input.pregnantCount ?? input.pregnantOrLactatingMembers, members);
   const priorityLevel = input.priorityLevel
     ?? (typeof input.score === "number" && Number.isFinite(input.score)
       ? priorityFromScore(input.score)
@@ -229,20 +232,7 @@ export function calculateReliefAllocation(input: ReliefAllocationInput): ReliefA
     addPack(baseHouseholdPacks, "base", "base-cooking-kit", "Base Cooking & Kitchen Kit", 1, "household kit", PACK_CONTENTS.cooking, "C");
     addPack(perCapitaRations, "per_capita", "individual-full-food-ration", "Individual Full Food Ration", members, "person", PACK_CONTENTS.fullFood, "D");
     addPack(perCapitaRations, "per_capita", "individual-water-ration", "Individual Water Ration", members, "person", PACK_CONTENTS.water, "E");
-    const hygieneContents: string[] = [...PACK_CONTENTS.hygieneSleep];
-    if (menstruatingMembers > 0) hygieneContents.push(`${menstruatingMembers} pack${menstruatingMembers === 1 ? "" : "s"} sanitary napkins (${menstruatingMembers} female member${menstruatingMembers === 1 ? "" : "s"} of menstruating age)`);
-    addPack(perCapitaRations, "per_capita", "individual-hygiene-sleep-kit", "Individual Hygiene & Sleep Kit", members, "person", hygieneContents, "F");
-    if (menstruatingMembers > 0) {
-      perCapitaRations.push({
-        id: "sanitary-napkin-pack",
-        label: "Sanitary Napkin Pack",
-        quantity: menstruatingMembers,
-        unit: "female member",
-        unitPricePhp: PACK_UNIT_PRICE_PHP["sanitary-napkin-pack"],
-        contents: ["1 pack sanitary napkins per female member of menstruating age"],
-        tierGroup: "per_capita",
-      });
-    }
+    addPack(perCapitaRations, "per_capita", "individual-hygiene-sleep-kit", "Individual Hygiene & Sleep Kit", members, "person", PACK_CONTENTS.hygieneSleep, "F");
     addPack(vulnerableCareAddOns, "vulnerable", "infant-toddler-care-pack", "Infant/Toddler Care Pack (0–3 yrs)", infants, "dependent", PACK_CONTENTS.infant, "G");
     addPack(vulnerableCareAddOns, "vulnerable", "senior-pwd-care-pack", "Senior / PWD Care Pack", seniors + pwds, "senior / PWD", PACK_CONTENTS.seniorPwd, "H");
   } else if (priorityLevel === "high") {
@@ -250,20 +240,7 @@ export function calculateReliefAllocation(input: ReliefAllocationInput): ReliefA
     addPack(baseHouseholdPacks, "base", "base-sanitation-kit", "Base Household Sanitation Kit", 1, "household kit", PACK_CONTENTS.sanitation, "B");
     addPack(perCapitaRations, "per_capita", "individual-full-food-ration", "Individual Full Food Ration", members, "person", PACK_CONTENTS.fullFood, "D");
     addPack(perCapitaRations, "per_capita", "individual-water-ration", "Individual Water Ration", members, "person", PACK_CONTENTS.water, "E");
-    const hygieneContents: string[] = [...PACK_CONTENTS.hygieneSleep];
-    if (menstruatingMembers > 0) hygieneContents.push(`${menstruatingMembers} pack${menstruatingMembers === 1 ? "" : "s"} sanitary napkins (${menstruatingMembers} female member${menstruatingMembers === 1 ? "" : "s"} of menstruating age)`);
-    addPack(perCapitaRations, "per_capita", "individual-hygiene-sleep-kit", "Individual Hygiene & Sleep Kit", members, "person", hygieneContents, "F");
-    if (menstruatingMembers > 0) {
-      perCapitaRations.push({
-        id: "sanitary-napkin-pack",
-        label: "Sanitary Napkin Pack",
-        quantity: menstruatingMembers,
-        unit: "female member",
-        unitPricePhp: PACK_UNIT_PRICE_PHP["sanitary-napkin-pack"],
-        contents: ["1 pack sanitary napkins per female member of menstruating age"],
-        tierGroup: "per_capita",
-      });
-    }
+    addPack(perCapitaRations, "per_capita", "individual-hygiene-sleep-kit", "Individual Hygiene & Sleep Kit", members, "person", PACK_CONTENTS.hygieneSleep, "F");
   } else if (priorityLevel === "moderate") {
     addPack(baseHouseholdPacks, "base", "base-sanitation-kit", "Base Household Sanitation Kit", 1, "household kit", PACK_CONTENTS.sanitation, "B");
     addPack(perCapitaRations, "per_capita", "individual-standard-food-ration", "Individual Standard Food Ration", members, "person", PACK_CONTENTS.standardFood, "J", "Moderate Priority Food Ration");
@@ -275,12 +252,22 @@ export function calculateReliefAllocation(input: ReliefAllocationInput): ReliefA
   addPack(
     vulnerableCareAddOns,
     "vulnerable",
-    "maternal-care-pack",
-    "Maternal Care Pack (Pregnant / Lactating Member)",
-    pregnantOrLactatingMembers,
-    "pregnant / lactating member",
-    PACK_CONTENTS.maternalCare,
+    "sanitary-napkin-pack",
+    "Sanitary Napkin Pack",
+    femaleCount,
+    "pack",
+    ["1 pack of sanitary napkins per female member needing menstrual hygiene"],
     "L",
+  );
+  addPack(
+    vulnerableCareAddOns,
+    "vulnerable",
+    "maternal-care-pack",
+    "Maternal & Prenatal Care Kit",
+    pregnantCount,
+    "kit",
+    PACK_CONTENTS.maternalCare,
+    "M",
   );
 
   const packs = [...baseHouseholdPacks, ...perCapitaRations, ...vulnerableCareAddOns];
@@ -325,10 +312,15 @@ export function calculateReliefAllocation(input: ReliefAllocationInput): ReliefA
             `${members} cans sardines`,
             `${members} cereal / malt / coffee sachets`,
           ]),
-    ...(menstruatingMembers > 0 && (priorityLevel === "very_high" || priorityLevel === "high")
-      ? [`${menstruatingMembers} sanitary napkin packs`]
-      : []),
-    ...vulnerableCareAddOns.map((pack) => `${pack.quantity} × ${pack.label}`),
+    ...vulnerableCareAddOns.map((pack) => {
+      if (pack.id === "sanitary-napkin-pack") {
+        return `${pack.label} — ${pack.quantity} ${pack.quantity === 1 ? "pack" : "packs"} (1 per female member)`;
+      }
+      if (pack.id === "maternal-care-pack") {
+        return `${pack.label} — ${pack.quantity} ${pack.quantity === 1 ? "kit" : "kits"} (1 per pregnant woman)`;
+      }
+      return `${pack.quantity} × ${pack.label}`;
+    }),
   ];
 
   return {
@@ -358,6 +350,8 @@ export function getFamilyReliefAllocation(family: Family): ReliefAllocationPlan 
     infantsToddlers: family.infantsToddlers,
     seniors: family.seniors,
     pwds: family.pwds,
+    femaleCount: family.femaleCount,
+    pregnantCount: family.pregnantCount,
     pregnantOrLactatingMembers: family.pregnantOrLactatingMembers,
     femaleMenstruatingAge: family.femaleMenstruatingAge,
   });

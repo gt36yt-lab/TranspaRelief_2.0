@@ -74,6 +74,8 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
   const members = Number.isFinite(family.members) && family.members > 0
     ? Math.floor(family.members)
     : Math.max(1, Math.floor(family.householdSize || 1));
+  const femaleCount = Math.min(members, Math.max(0, Math.floor(family.femaleCount ?? family.femaleMenstruatingAge ?? 0)));
+  const pregnantCount = Math.min(members, Math.max(0, Math.floor(family.pregnantCount ?? family.pregnantOrLactatingMembers ?? 0)));
   const verificationStatus = family.verificationStatus ?? defaultStatus;
   const verifiedByAgency = AGENCY_TYPES.includes(family.verifiedByAgency as AgencyType)
     ? family.verifiedByAgency as AgencyType
@@ -85,8 +87,10 @@ function withLegacyDefaults(family: Family, defaultStatus: FamilyVerificationSta
     infantsToddlers: Math.max(0, Math.floor(family.infantsToddlers ?? 0)),
     seniors: Math.max(0, Math.floor(family.seniors ?? 0)),
     pwds: Math.max(0, Math.floor(family.pwds ?? 0)),
-    pregnantOrLactatingMembers: Math.min(members, Math.max(0, Math.floor(family.pregnantOrLactatingMembers ?? 0))),
-    femaleMenstruatingAge: Math.max(0, Math.floor(family.femaleMenstruatingAge ?? 0)),
+    femaleCount,
+    pregnantCount,
+    pregnantOrLactatingMembers: pregnantCount,
+    femaleMenstruatingAge: femaleCount,
     barangay: LEGACY_BARANGAY_NAMES[family.barangay] ?? family.barangay,
     islandGroup: family.islandGroup ?? getIslandGroupForRegion(region) ?? LEGACY_FAMILY_LOCATION.islandGroup,
     region,
@@ -444,7 +448,14 @@ export function FamilyRegistryProvider({ children }: { children: ReactNode }) {
           ...(savedAssessment.infantsToddlers !== undefined ? { infantsToddlers: savedAssessment.infantsToddlers } : {}),
           ...(savedAssessment.seniors !== undefined ? { seniors: savedAssessment.seniors } : {}),
           ...(savedAssessment.pwds !== undefined ? { pwds: savedAssessment.pwds } : {}),
-          ...(savedAssessment.femaleMenstruatingAge !== undefined ? { femaleMenstruatingAge: savedAssessment.femaleMenstruatingAge } : {}),
+          ...(savedAssessment.femaleCount !== undefined ? {
+            femaleCount: savedAssessment.femaleCount,
+            femaleMenstruatingAge: savedAssessment.femaleCount,
+          } : {}),
+          ...(savedAssessment.pregnantCount !== undefined ? {
+            pregnantCount: savedAssessment.pregnantCount,
+            pregnantOrLactatingMembers: savedAssessment.pregnantCount,
+          } : {}),
         })
         : family);
       writeLocalStorageJson(STORAGE_KEY, nextFamilies);
